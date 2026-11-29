@@ -39,6 +39,7 @@ $orderedMigrations = [
     'migrate_zonal_account_uniqueness.php',
     'migrate_notification_align.php',
     'migrate_report_catalog_cleanup.php',
+    'migrate_password_reset_otp.php',
 ];
 
 echo "=== YouthNexus Master Migration Runner ===\n\n";
