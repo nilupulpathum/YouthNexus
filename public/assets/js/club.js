@@ -407,6 +407,64 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     }
+    // Secretary edit-event modal (pending stays pending; approved/rejected resubmit).
+    const editModal = document.getElementById('club-event-edit-modal');
+    const editForm = document.getElementById('club-event-edit-form');
+    if (editModal && editForm && list) {
+        const editError = document.getElementById('club-event-edit-error');
+        const closeEdit = () => { editModal.hidden = true; editModal.setAttribute('aria-hidden', 'true'); document.body.style.overflow = ''; };
+        list.querySelectorAll('[data-edit-event]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.getElementById('club-event-edit-id').value = btn.dataset.editEvent;
+                document.getElementById('club-event-edit-title-input').value = btn.dataset.title || '';
+                document.getElementById('club-event-edit-type').value = btn.dataset.type || '';
+                document.getElementById('club-event-edit-date').value = btn.dataset.date || '';
+                document.getElementById('club-event-edit-time').value = btn.dataset.time || '';
+                document.getElementById('club-event-edit-location').value = btn.dataset.location || '';
+                document.getElementById('club-event-edit-budget').value = btn.dataset.budget || '';
+                editError.hidden = true;
+                editModal.hidden = false;
+                editModal.setAttribute('aria-hidden', 'false');
+                document.body.style.overflow = 'hidden';
+            });
+        });
+        editModal.querySelectorAll('[data-modal-close]').forEach(b => b.addEventListener('click', closeEdit));
+        editModal.addEventListener('click', (e) => { if (e.target === editModal || e.target.classList.contains('dw-modal__backdrop')) closeEdit(); });
+        editForm.addEventListener('submit', (e) => {
+            const err = editError;
+            const fail = (m) => { e.preventDefault(); err.textContent = m; err.hidden = false; };
+            err.hidden = true;
+            if (!editForm.checkValidity()) return fail('Complete all required fields.');
+            const eventAt = new Date(
+                document.getElementById('club-event-edit-date').value + 'T' + document.getElementById('club-event-edit-time').value
+            );
+            if (Number.isNaN(eventAt.getTime()) || eventAt <= new Date()) {
+                return fail('Choose a date and time in the future.');
+            }
+            const budget = Number(document.getElementById('club-event-edit-budget').value);
+            if (!isFinite(budget) || budget <= 0) {
+                fail('Enter a valid budget amount.');
+            }
+        });
+    }
+
+    // Secretary delete-event modal (rejected only; attendance/RSVP block).
+    const deleteModal = document.getElementById('club-event-delete-modal');
+    if (deleteModal && list) {
+        const closeDelete = () => { deleteModal.hidden = true; deleteModal.setAttribute('aria-hidden', 'true'); document.body.style.overflow = ''; };
+        list.querySelectorAll('[data-delete-event]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.getElementById('club-event-delete-id').value = btn.dataset.deleteEvent;
+                document.getElementById('club-event-delete-name').textContent = 'Delete "' + (btn.dataset.title || '') + '"? Recorded attendance or RSVP responses block deletion.';
+                deleteModal.hidden = false;
+                deleteModal.setAttribute('aria-hidden', 'false');
+                document.body.style.overflow = 'hidden';
+            });
+        });
+        deleteModal.querySelectorAll('[data-modal-close]').forEach(b => b.addEventListener('click', closeDelete));
+        deleteModal.addEventListener('click', (e) => { if (e.target === deleteModal || e.target.classList.contains('dw-modal__backdrop')) closeDelete(); });
+    }
+
     // Mark-complete + evidence modal (secretary) — fills the real POST form.
     const cpModal = document.getElementById('club-complete-modal');
     if (cpModal && list) {

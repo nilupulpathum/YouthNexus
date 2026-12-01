@@ -126,6 +126,22 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                     </div>
                     <div class="dw-record-card__footer">
                         <div class="dw-record-card__actions">
+                            <?php if ($can_create && in_array(($ev['status_key'] ?? ''), ['pending', 'approved', 'rejected'], true)): ?>
+                                <button type="button" class="dw-button dw-button--ghost"
+                                    data-edit-event="<?= (int) ($ev['id'] ?? 0) ?>"
+                                    data-title="<?= $e($ev['title'] ?? '') ?>"
+                                    data-type="<?= $e($ev['type'] ?? '') ?>"
+                                    data-date="<?= $e($ev['raw_date'] ?? '') ?>"
+                                    data-time="<?= $e($ev['raw_time'] ?? '') ?>"
+                                    data-location="<?= $e($ev['location'] ?? '') ?>"
+                                    data-budget="<?= ($ev['budget'] ?? null) !== null ? $e($ev['budget']) : '' ?>"
+                                    data-status="<?= $e($ev['status_key'] ?? '') ?>">Edit</button>
+                                <?php if (($ev['status_key'] ?? '') === 'rejected'): ?>
+                                    <button type="button" class="dw-button dw-button--ghost"
+                                        data-delete-event="<?= (int) ($ev['id'] ?? 0) ?>"
+                                        data-title="<?= $e($ev['title'] ?? '') ?>">Delete</button>
+                                <?php endif; ?>
+                            <?php endif; ?>
                             <?php if ($can_approve && (($ev['status_key'] ?? '') === 'pending')): ?>
                                 <button type="button" class="dw-button dw-button--ghost" data-action="review" data-modal-open="event-decision-modal">Review</button>
                             <?php endif; ?>
@@ -133,6 +149,9 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                                 <button type="button" class="dw-button dw-button--ghost" data-action="complete" data-modal-open="club-complete-modal">Mark complete</button>
                             <?php endif; ?>
                         </div>
+                        <?php if ($can_create && (($ev['status_key'] ?? '') === 'approved')): ?>
+                            <span class="dw-record-card__reference">Editing an approved event sends it back for president approval.</span>
+                        <?php endif; ?>
                     </div>
                 </article>
             <?php endforeach; ?>
@@ -242,6 +261,87 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
             <footer class="dw-modal__footer">
                 <button type="button" class="dw-button dw-button--secondary" data-modal-close>Cancel</button>
                 <button type="submit" class="dw-button dw-button--primary" form="club-complete-form">Mark completed</button>
+            </footer>
+        </div>
+    </div>
+<?php endif; ?>
+
+<?php if ($can_create): ?>
+    <div id="club-event-edit-modal" class="dw-modal" role="dialog" aria-modal="true" aria-labelledby="club-event-edit-title" aria-hidden="true" hidden>
+        <div class="dw-modal__backdrop" data-modal-close></div>
+        <div class="dw-modal__dialog">
+            <header class="dw-modal__header">
+                <div>
+                    <p>Secretary action</p>
+                    <h2 id="club-event-edit-title">Edit Event</h2>
+                </div>
+                <button type="button" class="dw-modal__close" data-modal-close aria-label="Close"><?= yn_icon('close') ?></button>
+            </header>
+            <div class="dw-modal__body">
+                <p>Pending events stay pending. Editing an approved or rejected event sends it back to the president for approval.</p>
+                <form id="club-event-edit-form" action="<?= ROOT ?>/club/updateEvent" method="post" novalidate>
+                    <input type="hidden" name="csrf_token" value="<?= $e($csrf_token ?? '') ?>">
+                    <input type="hidden" id="club-event-edit-id" name="event_id" value="">
+                    <div class="dw-field">
+                        <label for="club-event-edit-title-input">Event Title</label>
+                        <input id="club-event-edit-title-input" name="title" type="text" required maxlength="150" autocomplete="off">
+                    </div>
+                    <div class="dw-field">
+                        <label for="club-event-edit-date">Date</label>
+                        <input id="club-event-edit-date" name="date" type="date" required>
+                    </div>
+                    <div class="dw-field">
+                        <label for="club-event-edit-time">Time</label>
+                        <input id="club-event-edit-time" name="time" type="time" required>
+                    </div>
+                    <div class="dw-field">
+                        <label for="club-event-edit-type">Event Type</label>
+                        <select id="club-event-edit-type" name="type" required>
+                            <option value="">Select type...</option>
+                            <option value="Community Service">Community Service</option>
+                            <option value="Workshop">Workshop</option>
+                            <option value="Meeting">Meeting</option>
+                            <option value="Fundraiser">Fundraiser</option>
+                        </select>
+                    </div>
+                    <div class="dw-field">
+                        <label for="club-event-edit-location">Location</label>
+                        <input id="club-event-edit-location" name="location" type="text" required maxlength="255" autocomplete="off">
+                    </div>
+                    <div class="dw-field">
+                        <label for="club-event-edit-budget">Estimated Budget (LKR)</label>
+                        <input id="club-event-edit-budget" name="budget" type="number" required min="1" step="0.01">
+                    </div>
+                    <div class="dw-alert dw-alert--error" id="club-event-edit-error" role="alert" hidden></div>
+                </form>
+            </div>
+            <footer class="dw-modal__footer">
+                <button type="button" class="dw-button dw-button--secondary" data-modal-close>Cancel</button>
+                <button type="submit" class="dw-button dw-button--primary" form="club-event-edit-form">Save changes</button>
+            </footer>
+        </div>
+    </div>
+
+    <div id="club-event-delete-modal" class="dw-modal" role="dialog" aria-modal="true" aria-labelledby="club-event-delete-title" aria-hidden="true" hidden>
+        <div class="dw-modal__backdrop" data-modal-close></div>
+        <div class="dw-modal__dialog">
+            <header class="dw-modal__header">
+                <div>
+                    <p>Secretary action</p>
+                    <h2 id="club-event-delete-title">Delete rejected event</h2>
+                </div>
+                <button type="button" class="dw-modal__close" data-modal-close aria-label="Close"><?= yn_icon('close') ?></button>
+            </header>
+            <div class="dw-modal__body">
+                <p id="club-event-delete-name" class="dw-muted-copy dw-field--span-2"></p>
+                <form id="club-event-delete-form" action="<?= ROOT ?>/club/deleteEvent" method="post">
+                    <input type="hidden" name="csrf_token" value="<?= $e($csrf_token ?? '') ?>">
+                    <input type="hidden" id="club-event-delete-id" name="event_id" value="">
+                </form>
+            </div>
+            <footer class="dw-modal__footer">
+                <button type="button" class="dw-button dw-button--secondary" data-modal-close>Cancel</button>
+                <button type="submit" class="dw-button dw-button--primary" form="club-event-delete-form">Delete event</button>
             </footer>
         </div>
     </div>

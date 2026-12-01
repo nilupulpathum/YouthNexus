@@ -378,6 +378,8 @@ class Club extends Controller {
                 'id'           => (int) $ev->event_id,
                 'title'        => $ev->title ?? '',
                 'date'         => $start ? date('M d, Y g:i A', $start) : '—',
+                'raw_date'     => $start ? date('Y-m-d', $start) : '',
+                'raw_time'     => $start ? date('H:i', $start) : '',
                 'location'     => $ev->location ?? '—',
                 'type'         => $ev->event_type ?? '—',
                 'budget'       => $ev->budget !== null ? (float) $ev->budget : null,
@@ -492,6 +494,115 @@ class Club extends Controller {
         }
         $this->model('AuditLogModel')->log($_SESSION['user_id'], 'COMPLETE_EVENT', 'Event', $eventId, "Completed with evidence {$evidenceUrl}");
         $this->setFlash('success', 'Event marked complete - evidence saved.');
+        $this->redirect('club/events');
+    }
+
+    /**
+     * Secretary edits a club event. Pending events update in place; approved or
+     * rejected events return to the president's approval queue.
+     */
+    public function updateEvent() {
+        $this->requireRoles(['secretary']);
+
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            $this->redirect('club/events');
+        }
+        if (!$this->verifyCsrf()) {
+            $this->setFlash('error', 'Invalid request. Please try again.');
+            $this->redirect('club/events');
+        }
+
+        $eventId = (int) ($_POST['event_id'] ?? 0);
+        if ($eventId < 1) {
+            $this->setFlash('error', 'Invalid event.');
+            $this->redirect('club/events');
+        }
+
+        $title    = trim($_POST['title'] ?? '');
+        $date     = trim($_POST['date'] ?? '');
+        $time     = trim($_POST['time'] ?? '');
+        $location = trim($_POST['location'] ?? '');
+        $type     = trim($_POST['type'] ?? '');
+        $budget   = trim($_POST['budget'] ?? '');
+        if ($title === '' || $date === '' || $time === '' || $location === '' || $type === '' || $budget === '') {
+            $this->setFlash('error', 'All fields are required.');
+            $this->redirect('club/events');
+        }
+        if (!is_numeric($budget) || (float) $budget <= 0) {
+            $this->setFlash('error', 'Enter a valid budget amount.');
+            $this->redirect('club/events');
+        }
+
+        $start = strtotime($date . ' ' . $time);
+        if (!$start || $start <= time()) {
+            $this->setFlash('error', 'Event date must be in the future.');
+            $this->redirect('club/events');
+        }
+
+        $clubId = (int) ($_SESSION['club_id'] ?? 0);
+        $result = $this->model('EventModel')->updateClubEvent(
+            $clubId,
+            $eventId,
+            [
+                'title'    => substr($title, 0, 150),
+                'type'     => substr($type, 0, 50),
+                'location' => $location,
+                'start'    => date('Y-m-d H:i:s', $start),
+                'end'      => date('Y-m-d H:i:s', $start + 7200),
+                'budget'   => (float) $budget,
+            ],
+            (int) $_SESSION['user_id']
+        );
+        if (empty($result['updated'])) {
+            $this->setFlash('error', ($result['reason'] ?? '') === 'invalid_status'
+                ? 'This event cannot be edited in its current state.'
+                : 'Event not found in your club.');
+            $this->redirect('club/events');
+        }
+
+        $this->setFlash('success', !empty($result['was_pending'])
+            ? 'Pending event updated.'
+            : 'Event updated and sent back to the president for approval.');
+        $this->redirect('club/events');
+    }
+
+    /**
+     * Secretary deletes a rejected club event. Refused when attendance or RSVP
+     * responses still reference it.
+     */
+    public function deleteEvent() {
+        $this->requireRoles(['secretary']);
+
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            $this->redirect('club/events');
+        }
+        if (!$this->verifyCsrf()) {
+            $this->setFlash('error', 'Invalid request. Please try again.');
+            $this->redirect('club/events');
+        }
+
+        $eventId = (int) ($_POST['event_id'] ?? 0);
+        if ($eventId < 1) {
+            $this->setFlash('error', 'Invalid event.');
+            $this->redirect('club/events');
+        }
+
+        $clubId = (int) ($_SESSION['club_id'] ?? 0);
+        $result = $this->model('EventModel')->deleteClubEvent($clubId, $eventId, (int) $_SESSION['user_id']);
+        if (empty($result['deleted'])) {
+            if (!empty($result['blockers'])) {
+                $labels = array_map(
+                    static fn($b) => $b['table'] . ' (' . $b['count'] . ')',
+                    $result['blockers']
+                );
+                $this->setFlash('error', 'Cannot delete — this event is still referenced by ' . implode(', ', $labels) . '.');
+            } else {
+                $this->setFlash('error', 'Rejected event not found in your club.');
+            }
+            $this->redirect('club/events');
+        }
+
+        $this->setFlash('success', 'Rejected event deleted.');
         $this->redirect('club/events');
     }
 
