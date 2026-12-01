@@ -378,6 +378,7 @@ class Club extends Controller {
                 'date'         => $start ? date('M d, Y g:i A', $start) : '—',
                 'location'     => $ev->location ?? '—',
                 'type'         => $ev->event_type ?? '—',
+                'budget'       => $ev->budget !== null ? (float) $ev->budget : null,
                 'submitted_by' => trim(($ev->creator_name ?? '') . ' (' . ($ev->creator_role ?? '') . ')'),
                 'status'       => $label,
                 'status_key'   => $key,
@@ -425,8 +426,13 @@ class Club extends Controller {
         $time     = trim($_POST['time'] ?? '');
         $location = trim($_POST['location'] ?? '');
         $type     = trim($_POST['type'] ?? '');
-        if ($title === '' || $date === '' || $time === '' || $location === '' || $type === '') {
+        $budget   = trim($_POST['budget'] ?? '');
+        if ($title === '' || $date === '' || $time === '' || $location === '' || $type === '' || $budget === '') {
             $this->setFlash('error', 'All fields are required.');
+            $this->redirect('club/events');
+        }
+        if (!is_numeric($budget) || (float) $budget <= 0) {
+            $this->setFlash('error', 'Enter a valid budget amount.');
             $this->redirect('club/events');
         }
 
@@ -440,7 +446,7 @@ class Club extends Controller {
         $club = $this->model('ClubModel')->findById($clubId);
         $eventId = $this->model('EventModel')->createClubEvent(
             $clubId, (int) ($club->division_id ?? 0), (int) $_SESSION['user_id'],
-            substr($title, 0, 150), $type, $location,
+            substr($title, 0, 150), $type, $location, (float) $budget,
             date('Y-m-d H:i:s', $start), date('Y-m-d H:i:s', $start + 7200)
         );
         $this->model('AuditLogModel')->log($_SESSION['user_id'], 'CREATE_EVENT', 'Event', $eventId, "Created '{$title}'");

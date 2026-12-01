@@ -31,6 +31,7 @@ $orderedMigrations = [
     'migrate_manage_assets.php',
     'migrate_divisional_lifecycle.php',
     'migrate_event_rsvp.php',
+    'migrate_event_budget.php',
     'migrate_handover_log.php',
     'migrate_manage_user.php',
     'migrate_cv_skill_endorsement.php',

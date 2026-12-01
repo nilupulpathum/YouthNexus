@@ -121,6 +121,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                     <div class="dw-record-card__details">
                         <span><span class="icon"><?= yn_icon('calendar') ?></span> <?= $e($ev['date'] ?? '') ?> · <span class="icon"><?= yn_icon('pin') ?></span> <?= $e($ev['location'] ?? '') ?></span>
                         <span><?= $e($ev['type'] ?? '') ?> · Submitted by <?= $e($ev['submitted_by'] ?? '') ?></span>
+                        <span>Budget: <?= ($ev['budget'] ?? null) !== null ? 'Rs. ' . number_format((float) $ev['budget'], 2) : '—' ?></span>
                     </div>
                     <div class="dw-record-card__footer">
                         <div class="dw-record-card__actions">

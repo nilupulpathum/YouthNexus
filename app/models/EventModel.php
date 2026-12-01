@@ -11,10 +11,10 @@ class EventModel extends Model {
     public function createEvent(array $data) {
         $sql = "INSERT INTO Event (
                     title, description, event_type, max_attendance,
-                    start_datetime, end_datetime, location,
+                    start_datetime, end_datetime, location, budget,
                     organizer_division_id, organizer_club_id, organizer_zonal_id,
                     target_scope, status, created_by, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())";
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())";
 
         $params = [
             $data['title'],
@@ -24,6 +24,7 @@ class EventModel extends Model {
             $data['start_datetime'],
             $data['end_datetime'],
             $data['location'] ?? null,
+            $data['budget'] ?? null,
             $data['organizer_division_id'] ?? null,
             $data['organizer_club_id'] ?? null,
             $data['organizer_zonal_id'] ?? null,
@@ -751,11 +752,12 @@ class EventModel extends Model {
         return $this->single($sql . " LIMIT 1", $params);
     }
 
-    public function createClubEvent($clubId, $divisionId, $userId, $title, $type, $location, $start, $end) {
+    public function createClubEvent($clubId, $divisionId, $userId, $title, $type, $location, $budget, $start, $end) {
         return $this->createEvent([
             'title'                => $title,
             'event_type'           => $type,
             'location'             => $location,
+            'budget'               => $budget !== null ? (float) $budget : null,
             'start_datetime'       => $start,
             'end_datetime'         => $end,
             'organizer_club_id'    => (int) $clubId,
