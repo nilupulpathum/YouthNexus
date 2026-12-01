@@ -17,6 +17,7 @@ require __DIR__ . '/../partials/icons.view.php';
 
 $stats       = $stats ?? [];
 $clubEvents  = $clubEvents ?? [];
+$club_name   = trim((string) ($club_name ?? '')) ?: 'Your club';
 $can_approve = !empty($can_approve);
 $can_create  = !empty($can_create);
 
@@ -96,7 +97,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
         <header class="dw-panel__header">
             <div>
                 <h2 id="club-events-list-heading">Events</h2>
-                <p>Gampaha Youth Development Club</p>
+                <p><?= $e($club_name) ?></p>
             </div>
             <span class="dw-count"><?= count($clubEvents) ?> <?= count($clubEvents) === 1 ? 'event' : 'events' ?></span>
         </header>

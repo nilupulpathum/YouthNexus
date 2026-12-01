@@ -22,6 +22,7 @@ $divisionRequests = $divisionRequests ?? [];
 $catalog       = $catalog ?? [];
 $categories    = $categories ?? [];
 $custodians    = $custodians ?? [];
+$club_name     = trim((string) ($club_name ?? '')) ?: 'Your club';
 $can_transfer  = !empty($can_transfer);
 $can_register  = !empty($can_register);
 $can_request   = !empty($can_request);
@@ -37,7 +38,7 @@ $pageScripts = [
 ];
 
 $summaryCards = [
-    ['value' => (string) ($stats['units'] ?? 0), 'label' => 'Units on hand', 'note' => 'Gampaha Youth Development Club', 'icon' => 'briefcase', 'tone' => 'blue'],
+    ['value' => (string) ($stats['units'] ?? 0), 'label' => 'Units on hand', 'note' => $club_name, 'icon' => 'briefcase', 'tone' => 'blue'],
     ['value' => (string) ($stats['items'] ?? 0), 'label' => 'Item types', 'note' => 'Catalog items stocked', 'icon' => 'check', 'tone' => 'green'],
     ['value' => (string) ($stats['open_requests'] ?? 0), 'label' => 'Open requests', 'note' => 'Awaiting division decision', 'icon' => 'clock', 'tone' => 'amber'],
 ];
@@ -102,7 +103,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
         <header class="dw-panel__header">
             <div>
                 <h2 id="club-assets-list-heading">Inventory</h2>
-                <p>Gampaha Youth Development Club</p>
+                <p><?= $e($club_name) ?></p>
             </div>
             <span class="dw-count"><?= count($assets) ?> <?= count($assets) === 1 ? 'asset' : 'assets' ?></span>
         </header>

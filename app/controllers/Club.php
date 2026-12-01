@@ -360,6 +360,8 @@ class Club extends Controller {
 
         $clubId = (int) ($_SESSION['club_id'] ?? 0);
         $eventModel = $this->model('EventModel');
+        $club = $this->model('ClubModel')->findById($clubId);
+        $clubName = trim((string) ($club->club_name ?? '')) ?: 'Your club';
 
         $statusMap = [
             'PendingApproval' => ['Pending Approval', 'pending'],
@@ -390,7 +392,7 @@ class Club extends Controller {
         $data = $this->shell(
             'Club Events - YouthNexus Pulse',
             'Club Events',
-            'Events organised by Gampaha Youth Development Club.',
+            'Events organised by ' . $clubName . '.',
             'club/events'
         );
         $data['stats'] = [
@@ -399,6 +401,7 @@ class Club extends Controller {
             'completed' => $counts['Completed'],
         ];
         $data['clubEvents'] = $clubEvents;
+        $data['club_name'] = $clubName;
         $data['can_approve'] = ($this->roleKey() === 'president');
         $data['can_create'] = ($this->roleKey() === 'secretary');
         $data['csrf_token'] = $_SESSION['csrf_token'];
@@ -510,11 +513,13 @@ class Club extends Controller {
 
         $clubId = (int) ($_SESSION['club_id'] ?? 0);
         $attModel = $this->model('AttendanceModel');
+        $club = $this->model('ClubModel')->findById($clubId);
+        $clubName = trim((string) ($club->club_name ?? '')) ?: 'Your club';
 
         $data = $this->shell(
             'Club Attendance - YouthNexus Pulse',
             'Club Attendance',
-            'Attendance records of Gampaha Youth Development Club.',
+            'Attendance records of ' . $clubName . '.',
             'club/attendance'
         );
         $data['csrf_token'] = $_SESSION['csrf_token'];
@@ -704,6 +709,8 @@ class Club extends Controller {
 
         $clubId = (int) ($_SESSION['club_id'] ?? 0);
         $assetModel = $this->model('ClubAssetModel');
+        $club = $this->model('ClubModel')->findById($clubId);
+        $clubName = trim((string) ($club->club_name ?? '')) ?: 'Your club';
 
         $assets = [];
         foreach ($assetModel->getInventory($clubId) as $s) {
@@ -749,7 +756,7 @@ class Club extends Controller {
         $data = $this->shell(
             'Club Assets — YouthNexus Pulse',
             'Club Assets',
-            'Inventory held by Gampaha Youth Development Club.',
+            'Inventory held by ' . $clubName . '.',
             'club/assets'
         );
         $data['stats'] = [
@@ -765,6 +772,7 @@ class Club extends Controller {
         $data['catalog'] = $catalog;
         $data['categories'] = array_keys($categories);
         $data['custodians'] = $custodians;
+        $data['club_name'] = $clubName;
         $data['csrf_token'] = $_SESSION['csrf_token'];
         $data['flash'] = $this->pullFlash();
 
@@ -876,6 +884,8 @@ class Club extends Controller {
         $ledgerModel = $this->model('ClubLedgerModel');
         $ledger = $ledgerModel->ensureClubLedger($clubId);
         $summary = $ledgerModel->getSummary((int) $ledger->ledger_id);
+        $club = $this->model('ClubModel')->findById($clubId);
+        $clubName = trim((string) ($club->club_name ?? '')) ?: 'Your club';
 
         $running = 0.0;
         $transactions = [];
@@ -904,7 +914,7 @@ class Club extends Controller {
         $data = $this->shell(
             'Club Ledger — YouthNexus Pulse',
             'Club Ledger',
-            'Fund position of Gampaha Youth Development Club.',
+            'Fund position of ' . $clubName . '.',
             'club/ledger'
         );
         $data['stats'] = [
@@ -913,6 +923,7 @@ class Club extends Controller {
             'expenses' => $money($summary['expenses']),
         ];
         $data['transactions'] = $transactions;
+        $data['club_name'] = $clubName;
         $data['can_log'] = ($this->roleKey() === 'treasurer');
         $data['csrf_token'] = $_SESSION['csrf_token'];
         $data['flash'] = $this->pullFlash();

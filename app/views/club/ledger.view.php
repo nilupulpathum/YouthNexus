@@ -18,6 +18,7 @@ require __DIR__ . '/../partials/icons.view.php';
 
 $stats        = $stats ?? [];
 $transactions = $transactions ?? [];
+$club_name    = trim((string) ($club_name ?? '')) ?: 'Your club';
 $can_log      = !empty($can_log);
 
 $title = 'Club Ledger - YouthNexus';
@@ -31,7 +32,7 @@ $pageScripts = [
 ];
 
 $summaryCards = [
-    ['value' => (string) ($stats['balance'] ?? ''), 'label' => 'Fund balance', 'note' => 'Gampaha Youth Development Club', 'icon' => 'wallet', 'tone' => 'blue'],
+    ['value' => (string) ($stats['balance'] ?? ''), 'label' => 'Fund balance', 'note' => $club_name, 'icon' => 'wallet', 'tone' => 'blue'],
     ['value' => (string) ($stats['income'] ?? ''), 'label' => 'Total income', 'note' => 'Verified receipts', 'icon' => 'download', 'tone' => 'green'],
     ['value' => (string) ($stats['expenses'] ?? ''), 'label' => 'Total expenses', 'note' => 'Verified payments', 'icon' => 'upload', 'tone' => 'amber'],
 ];
@@ -93,7 +94,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
         <header class="dw-panel__header">
             <div>
                 <h2 id="club-ledger-list-heading">Transactions</h2>
-                <p>Gampaha Youth Development Club</p>
+                <p><?= $e($club_name) ?></p>
             </div>
             <span class="dw-count"><?= count($transactions) ?> <?= count($transactions) === 1 ? 'transaction' : 'transactions' ?></span>
         </header>

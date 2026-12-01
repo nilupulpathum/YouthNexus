@@ -59,6 +59,8 @@ class President extends Controller {
         $userId = (int) ($_SESSION['user_id'] ?? 0);
         $userModel = $this->model('UserModel');
         $eventModel = $this->model('EventModel');
+        $club = $this->model('ClubModel')->findById($clubId);
+        $clubName = trim((string) ($club->club_name ?? '')) ?: 'Your club';
 
         $score = $this->model('DivisionalClubHealthModel')->scoreClub($clubId);
         $health = [
@@ -134,7 +136,7 @@ class President extends Controller {
         $data = $this->shell(
             'President Overview — YouthNexus Pulse',
             'President Overview',
-            'Health, pending approvals and executives of Gampaha Youth Development Club.',
+            'Health, pending approvals and executives of ' . $clubName . '.',
             'president'
         );
         $data['health'] = $health;
@@ -144,6 +146,7 @@ class President extends Controller {
         $data['announcements'] = $announcements;
         $data['upcomingEvents'] = $upcomingEvents;
         $data['socialCv'] = $socialCv;
+        $data['club_name'] = $clubName;
 
         $this->view('president/index', $data);
     }
@@ -297,6 +300,8 @@ class President extends Controller {
         }
 
         $clubId = (int) ($_SESSION['club_id'] ?? 0);
+        $club = $this->model('ClubModel')->findById($clubId);
+        $clubName = trim((string) ($club->club_name ?? '')) ?: 'Your club';
         $roleLabels = [
             'ClubPresident' => 'President',
             'ClubSecretary' => 'Secretary',
@@ -328,7 +333,7 @@ class President extends Controller {
         $data = $this->shell(
             'Leadership Handover - YouthNexus Pulse',
             'Leadership Handover',
-            'Transfer the presidency of Gampaha Youth Development Club.',
+            'Transfer the presidency of ' . $clubName . '.',
             'president/handover'
         );
         $data['members'] = $members;
