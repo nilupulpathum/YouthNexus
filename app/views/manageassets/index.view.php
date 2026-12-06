@@ -380,7 +380,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
 
             <div class="am-popup-footer">
                 <button type="button" class="am-btn-cancel" data-close-modal="addStockModal">Cancel</button>
-                <button style="background-color: #1e40af;"type="submit" class="am-btn-confirm">
+                <button type="submit" class="am-btn-confirm">
                     Add to Inventory
                 </button>
             </div>

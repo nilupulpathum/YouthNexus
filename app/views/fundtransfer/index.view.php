@@ -518,7 +518,7 @@ $budgetFormAmount = (isset($budgetOld['amount']) && $budgetOld['amount'] !== '')
     
             <div class="ft-footer-buttons">
                 <button type="button" class="ft-btn ft-btn-cancel" id="btnCancelAllocModal">Cancel</button>
-                <button style="color: white;"type="submit" form="fundAllocationForm" class="ft-btn ft-btn-authorize" id="btnSubmitAlloc">
+                <button type="submit" form="fundAllocationForm" class="ft-btn ft-btn-authorize" id="btnSubmitAlloc">
                     Authorize Transfer
                 </button>
             </div>

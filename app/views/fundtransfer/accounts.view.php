@@ -238,7 +238,7 @@ $maskAccount = function ($acc) {
 
         <div class="ft-popup-footer">
             <button type="button" class="ft-btn ft-btn-cancel" id="btnCancelAccModal">Cancel</button>
-            <button style="color: white;"type="submit" form="accountForm" class="ft-btn ft-btn-authorize" id="btnSubmitAccount">
+            <button type="submit" form="accountForm" class="ft-btn ft-btn-authorize" id="btnSubmitAccount">
                 Save Account
             </button>
         </div>
