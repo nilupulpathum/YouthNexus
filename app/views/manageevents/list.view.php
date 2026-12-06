@@ -15,7 +15,7 @@ $unreadNotificationCount = (int)($stats['awaiting_approval'] ?? 0);
 $userRole                = $userRole ?? ($_SESSION['user_role'] ?? 'UnassignedUser');
 $isDivisional            = str_starts_with((string)$userRole, 'Divisional');
 $pageStyles              = [
-    ROOT . '/assets/css/manageevents.css?v=20261001',
+    ROOT . '/assets/css/manageevents.css?v=20261130',
     ROOT . '/assets/css/divisional-summary-standard.css?v=20261001',
 ];
 if ($isDivisional) {
@@ -139,11 +139,8 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                         </div>
                     </div>
                     <button type="button" class="me-filter-btn" id="meFilterBtn" aria-expanded="<?= $activeFilters > 0 ? 'true' : 'false' ?>" aria-controls="meFilterPanel">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/></svg>
                         Filters
-                        <?php if ($activeFilters > 0): ?>
-                            <span class="me-filter-count"><?= $activeFilters ?></span>
-                        <?php endif; ?>
+                        <span class="me-filter-count<?= $activeFilters > 0 ? '' : ' hidden' ?>" id="meFilterCount"><?= $activeFilters ?></span>
                     </button>
                 </div>
 

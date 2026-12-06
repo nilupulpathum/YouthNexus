@@ -20,7 +20,7 @@ $currentRoute    = 'announcements';
 $userRole        = $userRole ?? ($_SESSION['user_role'] ?? 'UnassignedUser');
 $isDivisional    = str_starts_with((string)$userRole, 'Divisional');
 $pageStyles      = [
-    ROOT . '/assets/css/announcements.css?v=20261126',
+    ROOT . '/assets/css/announcements.css?v=20261130',
     ROOT . '/assets/css/divisional-summary-standard.css?v=20260924',
 ];
 if ($isDivisional) {
@@ -232,9 +232,11 @@ $roleLabel = function ($role) {
         </label>
 
         <input
-            type="search"
+            type="text"
             id="annSearchInput"
             placeholder="Search announcements..."
+            aria-label="Search announcements"
+            autocomplete="off"
         >
 
         <?= $annIcon('search') ?>
@@ -248,9 +250,7 @@ $roleLabel = function ($role) {
             class="ann-btn ann-btn-secondary"
             id="annFilterBtn"
             aria-expanded="false"
-            aria-controls="annFilterPanel"
-        >
-            <?= $annIcon('filter') ?>
+            aria-controls="annFilterPanel">
             Filters
         </button>
 

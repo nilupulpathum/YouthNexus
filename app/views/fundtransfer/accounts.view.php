@@ -9,7 +9,7 @@ $pageDescription         = $pageDescription ?? 'Configure verified receiving com
 $currentRoute            = 'fundtransfer';
 $transferRoute           = 'fundtransfer';
 $unreadNotificationCount = 0;
-$pageStyles              = [ROOT . '/assets/css/fundtransfer.css?v=20261102'];
+$pageStyles              = [ROOT . '/assets/css/fundtransfer.css?v=20261130'];
 $pageScripts             = [];
 
 require __DIR__ . '/../layouts/dashboard-start.view.php';
@@ -238,7 +238,7 @@ $maskAccount = function ($acc) {
 
         <div class="ft-popup-footer">
             <button type="button" class="ft-btn ft-btn-cancel" id="btnCancelAccModal">Cancel</button>
-            <button type="submit" form="accountForm" class="ft-btn ft-btn-authorize" id="btnSubmitAccount">
+            <button style="color: white;"type="submit" form="accountForm" class="ft-btn ft-btn-authorize" id="btnSubmitAccount">
                 Save Account
             </button>
         </div>

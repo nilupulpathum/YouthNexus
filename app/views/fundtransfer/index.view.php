@@ -11,7 +11,7 @@ $listRoute = $listRoute ?? $transferRoute;
 $isZonalDemo = $isZonalDemo ?? false;
 $currentRoute = $listRoute;
 $unreadNotificationCount = $isZonalDemo ? 2 : 0;
-$pageStyles = [ROOT . '/assets/css/fundtransfer.css?v=20261102'];
+$pageStyles = [ROOT . '/assets/css/fundtransfer.css?v=20261130'];
 
 require __DIR__ . '/../layouts/dashboard-start.view.php';
 
@@ -431,7 +431,7 @@ unset($_SESSION['form_old'], $_SESSION['form_errors']);
     
             <div class="ft-footer-buttons">
                 <button type="button" class="ft-btn ft-btn-cancel" id="btnCancelAllocModal">Cancel</button>
-                <button type="submit" form="fundAllocationForm" class="ft-btn ft-btn-authorize" id="btnSubmitAlloc">
+                <button style="color: white;"type="submit" form="fundAllocationForm" class="ft-btn ft-btn-authorize" id="btnSubmitAlloc">
                     Authorize Transfer
                 </button>
             </div>

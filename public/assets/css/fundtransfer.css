@@ -271,30 +271,31 @@
     display: flex;
     align-items: center;
     background: #ffffff;
-    border: 1px solid var(--ft-border);
+    border: 1px solid var(--db-border, #e2e8f0);
     border-radius: 10px;
     box-shadow: 0 1px 2px rgba(18, 20, 26, 0.04);
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .ft-search-group:hover {
-    border-color: var(--ft-border);
+    border-color: #cbd5e1;
 }
 
 .ft-search-group:focus-within {
-    border-color: var(--ft-primary);
-    box-shadow: 0 0 0 3px rgba(49, 84, 216, 0.10);
+    border-color: #5b82df;
+    box-shadow: 0 0 0 3px rgba(30, 64, 175, 0.10);
 }
 
 .ft-search-icon {
     width: 18px;
     height: 18px;
     margin-right: 14px;
+    margin-left: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex: 0 0 18px;
-    color: var(--ft-muted);
+    color: #94a3b8;
     pointer-events: none;
 }
 
@@ -312,6 +313,7 @@
     display: flex;
     align-items: center;
     margin: 0 !important;
+    /* View Attendance template: 14px before the placeholder text. */
     padding: 0 10px 0 14px !important;
     background: transparent !important;
     border: 0 !important;
@@ -337,22 +339,36 @@
     appearance: none;
     -webkit-appearance: none;
     background: transparent !important;
-    color: var(--ft-text);
+    color: var(--db-text-dark, #111827);
     border: 0 !important;
     border-radius: 0 !important;
     outline: none !important;
+    outline-offset: 0 !important;
     box-shadow: none !important;
     font-family: var(--db-font-family) !important;
     font-size: 14px !important;
+    font-style: normal !important;
     font-weight: 400 !important;
     line-height: normal !important;
+    letter-spacing: normal !important;
+    text-indent: 0 !important;
+    text-transform: none !important;
     transform: none !important;
     transition: none !important;
 }
 
-.dashboard .ft-search-input::placeholder {
-    color: var(--ft-muted);
+.dashboard .ft-search-input::placeholder,
+.dashboard .ft-search-input:hover::placeholder,
+.dashboard .ft-search-input:focus::placeholder,
+.dashboard .ft-search-input:focus-visible::placeholder {
+    color: #94a3b8;
     opacity: 1;
+    font-family: var(--db-font-family) !important;
+    font-size: 14px !important;
+    font-style: normal !important;
+    font-weight: 400 !important;
+    letter-spacing: normal !important;
+    text-transform: none !important;
 }
 
 .ft-filter-btn {
@@ -367,8 +383,8 @@
     margin: 0;
     padding: 0 16px;
     background: #ffffff;
-    color: var(--ft-text);
-    border: 1px solid var(--ft-border);
+    color: var(--db-text-dark, #111827);
+    border: 1px solid var(--db-border, #e2e8f0);
     border-radius: 10px;
     box-shadow: 0 1px 2px rgba(18, 20, 26, 0.04);
     font-family: var(--db-font-family);
@@ -382,9 +398,9 @@
 
 .ft-filter-btn:hover,
 .ft-filter-btn[aria-expanded="true"] {
-    color: var(--ft-primary);
-    background: var(--ft-bg-page);
-    border-color: var(--ft-border);
+    color: var(--db-sidebar-bg, #1e40af);
+    background: #f8fafc;
+    border-color: #b9c8ee;
 }
 
 .ft-filter-count {
@@ -395,7 +411,7 @@
     align-items: center;
     justify-content: center;
     padding: 0 5px;
-    background: var(--ft-primary);
+    background: var(--db-sidebar-bg, #1e40af);
     color: #ffffff;
     border-radius: 999px;
     font-family: var(--db-font-family);

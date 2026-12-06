@@ -873,9 +873,8 @@ function mu_status_badge(string $status): string {
 <!-- ============================================================
      FILTERS + TABLE PANEL
      ============================================================ -->
-<div class="mu-panel">
 
-    <!-- search + collapsible filters (attendance-style) -->
+<!-- search + collapsible filters (attendance-style) -->
     <?php
     $muActiveFilters = 0;
     foreach (['level', 'position', 'status'] as $muKey) {
@@ -957,7 +956,7 @@ function mu_status_badge(string $status): string {
             </div>
         </div>
     </form>
-
+<div class="mu-panel">
     <!-- showing row -->
     <div class="mu-showing">
         Showing <b><?= count($users) ?></b> of <b><?= $total ?></b> users

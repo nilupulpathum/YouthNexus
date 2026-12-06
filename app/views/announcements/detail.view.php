@@ -18,7 +18,7 @@ $pageTitle       = 'Announcement Details';
 $pageDescription = 'View announcement information, recipients and attachments';
 $currentRoute    = 'announcements';
 $pageStyles      = [
-    ROOT . '/assets/css/announcements.css?v=20261126',
+    ROOT . '/assets/css/announcements.css?v=20261130',
     ROOT . '/assets/css/divisional-summary-standard.css?v=20260924',
 ];
 $pageScripts     = [ROOT . '/assets/js/announcements.js?v=20260929'];
@@ -671,12 +671,13 @@ switch ($announcement->level ?? '') {
 
         </div>
 
+    </div>
 
-        <!-- ================================================== -->
-        <!-- Target recipients                                  -->
-        <!-- ================================================== -->
+    <!-- ================================================== -->
+    <!-- Target recipients                                  -->
+    <!-- ================================================== -->
 
-        <div class="ann-side-card">
+    <div class="ann-side-card">
 
             <h3 class="ann-side-heading">
                 Target Recipients
@@ -813,8 +814,6 @@ switch ($announcement->level ?? '') {
             <?php endif; ?>
 
         </div>
-
-    </div>
 
 </div>
 
