@@ -218,14 +218,9 @@ class FundTransferModel extends Model {
         );
 
         // 4. Budget cap from FundBudget table
-        $budgetRow = $this->single(
-            "SELECT total_cap FROM FundBudget
-             WHERE fiscal_year = ? AND quarter = ?
-             LIMIT 1",
-            [$currentYear, $quarterCode]
-        );
-
-        $budgetCap = $budgetRow ? (float)$budgetRow->total_cap : 45000000.00;
+        //    Prefer the year-level ('ANNUAL') row set from the dashboard,
+        //    falling back to the legacy per-quarter row for existing installs.
+        $budgetCap = $this->getBudgetCap($currentYear, $quarterCode);
         $yearTotalAmt = (float)($yearTotal->total ?? 0);
         $remaining = max(0, $budgetCap - $yearTotalAmt);
         $utilizedPct = $budgetCap > 0 ? min(100, round(($yearTotalAmt / $budgetCap) * 100)) : 0;
@@ -240,6 +235,7 @@ class FundTransferModel extends Model {
 
         return [
             'fiscal_year'        => $currentYear,
+            'budget_year'        => $currentYear,
             'quarter_label'      => $quarterCode . ' ' . $currentYear,
             'quarter_total'      => (float)($qTotal->total ?? 0),
             'in_flight_count'    => (int)($inFlight->cnt ?? 0),
@@ -251,6 +247,67 @@ class FundTransferModel extends Model {
             'annual_budget'      => $budgetCap,
             'core_account'       => $coreAccount,
         ];
+    }
+
+    /**
+     * Resolve the budget cap displayed on the dashboard for a fiscal year.
+     *
+     * Order of preference:
+     *   1. Year-level row (`quarter = 'ANNUAL'`) — set from the dashboard.
+     *   2. Legacy per-quarter row for the current quarter.
+     *   3. Zero — no budget configured yet (e.g. a fresh fiscal year).
+     *
+     * @param  int         $year
+     * @param  string|null $quarterCode  e.g. 'Q3'
+     * @return float
+     */
+    public function getBudgetCap(int $year, ?string $quarterCode = null): float {
+        $annual = $this->single(
+            "SELECT total_cap FROM FundBudget
+             WHERE fiscal_year = ? AND quarter = 'ANNUAL'
+             LIMIT 1",
+            [$year]
+        );
+        if ($annual) {
+            return (float)$annual->total_cap;
+        }
+
+        if ($quarterCode !== null) {
+            $quarterly = $this->single(
+                "SELECT total_cap FROM FundBudget
+                 WHERE fiscal_year = ? AND quarter = ?
+                 LIMIT 1",
+                [$year, $quarterCode]
+            );
+            if ($quarterly) {
+                return (float)$quarterly->total_cap;
+            }
+        }
+
+        return 0.0;
+    }
+
+    /**
+     * Create or update the annual budget cap for a fiscal year.
+     *
+     * The cap may be increased (top-up), lowered, or reset to 0 to close
+     * the year. Setting a future fiscal year pre-loads next year's budget.
+     *
+     * @param  int   $year
+     * @param  float $amount
+     * @param  int   $userId  NYSC administrator performing the change
+     * @return void
+     */
+    public function setAnnualBudget(int $year, float $amount, int $userId): void {
+        $pdo = Database::getInstance()->getConnection();
+        $stmt = $pdo->prepare(
+            "INSERT INTO FundBudget (fiscal_year, quarter, total_cap, set_by, created_at)
+             VALUES (?, 'ANNUAL', ?, ?, NOW())
+             ON DUPLICATE KEY UPDATE
+                total_cap = VALUES(total_cap),
+                set_by    = VALUES(set_by)"
+        );
+        $stmt->execute([$year, $amount, $userId]);
     }
 
     /**

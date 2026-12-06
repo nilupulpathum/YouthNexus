@@ -8,6 +8,7 @@
  *   /fundtransfer                   → index()
  *   /fundtransfer/view/{id}         → view($id)
  *   /fundtransfer/create            → create()  [POST]
+ *   /fundtransfer/editbudget        → editbudget() [POST]
  *   /fundtransfer/getreference      → getreference() [GET]
  *   /fundtransfer/exportledger      → exportledger() [GET]
  *   /fundtransfer/receipt/{id}      → receipt($id)   [GET]
@@ -305,6 +306,98 @@ class Fundtransfer extends Controller {
             $_SESSION['form_old']    = $_POST;
             $this->redirect('fundtransfer');
         }
+    }
+
+    // ---------------------------------------------------------------
+    // EDIT BUDGET: Set, top up, or reset the annual budget cap
+    // ---------------------------------------------------------------
+    public function editbudget() {
+        $this->requireNYSCAdmin();
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->redirect('fundtransfer');
+        }
+
+        $isJson = $this->isJsonRequest();
+
+        // 1. CSRF validation
+        if (!isset($_POST['csrf_token']) || !hash_equals($_SESSION['csrf_token'] ?? '', $_POST['csrf_token'])) {
+            if ($isJson) {
+                header('Content-Type: application/json');
+                http_response_code(400);
+                echo json_encode(['success' => false, 'error' => 'Security token expired. Please refresh the page.']);
+                exit();
+            }
+            $_SESSION['budget_errors'] = ['general' => 'Security token expired. Please refresh the page.'];
+            $this->redirect('fundtransfer');
+        }
+
+        $yearRaw   = trim((string)($_POST['fiscal_year'] ?? ''));
+        $amountRaw = trim((string)($_POST['amount'] ?? ''));
+
+        $year        = (int)$yearRaw;
+        $cleanAmount = str_replace([',', ' ', 'LKR', 'lkr'], '', $amountRaw);
+        $amount      = is_numeric($cleanAmount) ? (float)$cleanAmount : 0.0;
+
+        $errors = [];
+
+        if ($year < 2000 || $year > 2100) {
+            $errors['fiscal_year'] = 'Enter a valid fiscal year between 2000 and 2100.';
+        }
+        if ($amountRaw === '' || !is_numeric($cleanAmount)) {
+            $errors['amount'] = 'Enter a valid budget amount.';
+        } elseif ($amount < 0) {
+            $errors['amount'] = 'Budget amount cannot be negative.';
+        } elseif ($amount > 999999999999.99) {
+            $errors['amount'] = 'Budget amount exceeds the maximum allowed value.';
+        }
+
+        if (!empty($errors)) {
+            if ($isJson) {
+                header('Content-Type: application/json');
+                http_response_code(422);
+                echo json_encode(['success' => false, 'errors' => $errors]);
+                exit();
+            }
+            $_SESSION['budget_errors'] = $errors;
+            $_SESSION['budget_old']    = ['fiscal_year' => $yearRaw, 'amount' => $amountRaw];
+            $this->redirect('fundtransfer');
+        }
+
+        try {
+            $this->model('FundTransferModel')->setAnnualBudget($year, $amount, (int)($_SESSION['user_id'] ?? 0));
+        } catch (Exception $e) {
+            $message = 'Could not save the annual budget: ' . $e->getMessage();
+            if ($isJson) {
+                header('Content-Type: application/json');
+                http_response_code(500);
+                echo json_encode(['success' => false, 'error' => $message]);
+                exit();
+            }
+            $_SESSION['budget_errors'] = ['general' => $message];
+            $this->redirect('fundtransfer');
+        }
+
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+
+        $message = $amount <= 0
+            ? "Annual budget for {$year} reset to LKR 0.00."
+            : "Annual budget for {$year} updated to LKR " . number_format($amount, 2) . '.';
+
+        if ($isJson) {
+            header('Content-Type: application/json');
+            echo json_encode([
+                'success'     => true,
+                'message'     => $message,
+                'fiscal_year' => $year,
+                'amount'      => $amount,
+                'redirect'    => ROOT . '/fundtransfer',
+            ]);
+            exit();
+        }
+
+        $_SESSION['flash_success'] = $message;
+        $this->redirect('fundtransfer');
     }
 
     // ---------------------------------------------------------------

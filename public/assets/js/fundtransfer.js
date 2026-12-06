@@ -9,6 +9,7 @@
     const config = window.YouthNexusFundTransfer || {
         rootUrl: '',
         csrfToken: '',
+        budgetOpenOnLoad: false,
     };
 
     const route = config.route || 'fundtransfer';
@@ -169,6 +170,69 @@
     if (allocModal) {
         allocModal.addEventListener('click', e => {
             if (e.target === allocModal) closeAllocModal();
+        });
+    }
+
+    // ── Modal 0: Edit Annual Budget ───────────────────────────
+    const budgetModal      = $('budgetEditModal');
+    const btnEditBudget    = $('btnEditBudget');
+    const btnCloseBudget   = $('btnCloseBudgetModal');
+    const btnCancelBudget  = $('btnCancelBudgetModal');
+    const budgetErrorAlert = $('budgetErrorAlert');
+    const budgetAmountInp  = $('budget_amount');
+
+    function openBudgetModal() {
+        if (!budgetModal) return;
+        budgetModal.hidden = false;
+        budgetModal.setAttribute('aria-hidden', 'false');
+        document.body.style.overflow = 'hidden';
+        if (budgetErrorAlert) budgetErrorAlert.hidden = true;
+        setTimeout(() => {
+            if (budgetAmountInp) {
+                budgetAmountInp.focus();
+                budgetAmountInp.select();
+            }
+        }, 80);
+    }
+
+    function closeBudgetModal() {
+        if (!budgetModal) return;
+        budgetModal.hidden = true;
+        budgetModal.setAttribute('aria-hidden', 'true');
+        document.body.style.overflow = '';
+    }
+
+    if (btnEditBudget)   btnEditBudget.addEventListener('click', openBudgetModal);
+    if (btnCloseBudget)  btnCloseBudget.addEventListener('click', closeBudgetModal);
+    if (btnCancelBudget) btnCancelBudget.addEventListener('click', closeBudgetModal);
+
+    if (budgetModal) {
+        budgetModal.addEventListener('click', e => {
+            if (e.target === budgetModal) closeBudgetModal();
+        });
+    }
+
+    if (config.budgetOpenOnLoad) openBudgetModal();
+
+    if (budgetAmountInp) {
+        budgetAmountInp.addEventListener('blur', function () {
+            const clean = this.value.replace(/,/g, '').replace(/[^\d.]/g, '');
+            const parsed = parseFloat(clean);
+            if (!isNaN(parsed)) {
+                this.value = parsed.toLocaleString('en-US', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                });
+            }
+        });
+    }
+
+    const btnResetBudgetZero = $('btnResetBudgetZero');
+    if (btnResetBudgetZero && budgetAmountInp) {
+        btnResetBudgetZero.addEventListener('click', function () {
+            budgetAmountInp.value = '0.00';
+            budgetAmountInp.focus();
+            budgetAmountInp.select();
         });
     }
 

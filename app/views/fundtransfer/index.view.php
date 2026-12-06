@@ -11,7 +11,7 @@ $listRoute = $listRoute ?? $transferRoute;
 $isZonalDemo = $isZonalDemo ?? false;
 $currentRoute = $listRoute;
 $unreadNotificationCount = $isZonalDemo ? 2 : 0;
-$pageStyles = [ROOT . '/assets/css/fundtransfer.css?v=20261130'];
+$pageStyles = [ROOT . '/assets/css/fundtransfer.css?v=20261206'];
 
 require __DIR__ . '/../layouts/dashboard-start.view.php';
 
@@ -21,11 +21,12 @@ $fmtDate = fn($d) => $d ? date('Y-m-d', strtotime($d)) : '—';
 $fmtDisplayDate = fn($d) => $d ? date('M j, Y', strtotime($d)) : '—';
 
 $qLabel       = $stats['quarter_label'] ?? ('Q4 ' . date('Y'));
-$budgetCap    = (float)($stats['budget_cap'] ?? 45000000);
+$budgetCap    = (float)($stats['budget_cap'] ?? 0);
 $yearTotal    = (float)($stats['year_total'] ?? 0);
 $remBudget    = (float)($stats['remaining_budget'] ?? max(0, $budgetCap - $yearTotal));
 $utilizedPct  = (int)($stats['utilized_pct'] ?? 0);
 $coreAccount  = $stats['core_account'] ?? null;
+$budgetYear   = (int)($stats['budget_year'] ?? date('Y'));
 
 // Filter states
 $activeSearch  = htmlspecialchars($filters['search'] ?? '', ENT_QUOTES);
@@ -34,9 +35,24 @@ $activeStatus  = $filters['status'] ?? 'All';
 $activeQuarter = $filters['quarter'] ?? '';
 
 // Flash session
-$old    = $_SESSION['form_old']    ?? [];
-$errors = $_SESSION['form_errors'] ?? [];
-unset($_SESSION['form_old'], $_SESSION['form_errors']);
+$old          = $_SESSION['form_old']    ?? [];
+$errors       = $_SESSION['form_errors'] ?? [];
+$flashSuccess = $_SESSION['flash_success'] ?? null;
+$budgetErrors = $_SESSION['budget_errors'] ?? [];
+$budgetOld    = $_SESSION['budget_old'] ?? [];
+unset(
+    $_SESSION['form_old'],
+    $_SESSION['form_errors'],
+    $_SESSION['flash_success'],
+    $_SESSION['budget_errors'],
+    $_SESSION['budget_old']
+);
+
+$budgetHasError   = !empty($budgetErrors);
+$budgetFormYear   = !empty($budgetOld['fiscal_year']) ? (int)$budgetOld['fiscal_year'] : $budgetYear;
+$budgetFormAmount = (isset($budgetOld['amount']) && $budgetOld['amount'] !== '')
+    ? $budgetOld['amount']
+    : number_format($budgetCap, 2, '.', '');
 ?>
 
 
@@ -59,6 +75,24 @@ unset($_SESSION['form_old'], $_SESSION['form_errors']);
             </button>
         </div>
     </div>
+
+    <?php if (!empty($flashSuccess)): ?>
+        <div class="ft-alert ft-alert-success" role="status">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+            <span><?= htmlspecialchars($flashSuccess, ENT_QUOTES, 'UTF-8') ?></span>
+        </div>
+    <?php endif; ?>
+    <?php if (!empty($errors['general'])): ?>
+        <div class="ft-alert ft-alert-error" role="alert"><?= htmlspecialchars($errors['general'], ENT_QUOTES, 'UTF-8') ?></div>
+    <?php endif; ?>
+    <?php if (!empty($budgetErrors['general'])): ?>
+        <div class="ft-alert ft-alert-error" role="alert"><?= htmlspecialchars($budgetErrors['general'], ENT_QUOTES, 'UTF-8') ?></div>
+    <?php endif; ?>
+    <?php if (!empty($budgetErrors['fiscal_year']) || !empty($budgetErrors['amount'])): ?>
+        <div class="ft-alert ft-alert-error" role="alert">
+            <?= htmlspecialchars(implode(' ', array_filter([$budgetErrors['fiscal_year'] ?? '', $budgetErrors['amount'] ?? ''])), ENT_QUOTES, 'UTF-8') ?>
+        </div>
+    <?php endif; ?>
 
     <!-- Stat Cards (3 Cards) -->
     <div class="ft-cards-row">
@@ -90,8 +124,16 @@ unset($_SESSION['form_old'], $_SESSION['form_errors']);
         <!-- 3. Budget Cap & Utilization -->
         <div class="ft-stat-card ft-stat-card-budget">
             <div class="ft-stat-head">
-                <span class="ft-stat-title"><?= $isZonalDemo ? 'NYSC FUNDS RECEIVED' : 'ANNUAL BUDGET' ?> <?= date('Y') ?></span>
-                <span class="ft-badge ft-badge-blue"><?= $utilizedPct ?>% Utilized</span>
+                <span class="ft-stat-title"><?= $isZonalDemo ? 'NYSC FUNDS RECEIVED' : 'ANNUAL BUDGET' ?> <?= $budgetYear ?></span>
+                <div class="ft-stat-head-actions">
+                    <span class="ft-badge ft-badge-blue"><?= $utilizedPct ?>% Utilized</span>
+                    <?php if (!$isZonalDemo): ?>
+                        <button type="button" class="ft-btn-edit-budget" id="btnEditBudget" title="Edit annual budget" aria-haspopup="dialog" aria-controls="budgetEditModal">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                            Edit
+                        </button>
+                    <?php endif; ?>
+                </div>
             </div>
             <div class="ft-stat-big"><?= $fmtLKR($budgetCap) ?></div>
             <div class="ft-stat-sub">Available: <?= $fmtLKR($remBudget) ?></div><div class="ft-stat-sub">Cap: LKR <?= number_format($budgetCap / 1000000, 1) ?>M &nbsp;&bull;&nbsp; Rem: LKR <?= number_format($remBudget / 1000000, 1) ?>M</div>
@@ -270,6 +312,68 @@ unset($_SESSION['form_old'], $_SESSION['form_errors']);
     </div>
 
 </div>
+
+<!-- =========================================================================
+     POPUP MODAL 0: Edit Annual Budget
+     ========================================================================= -->
+<?php if (!$isZonalDemo): ?>
+<div class="ft-overlay" id="budgetEditModal" hidden aria-hidden="true" role="dialog" aria-labelledby="budgetModalTitle">
+    <div class="ft-popup ft-popup-sm" id="budgetEditPopup">
+
+        <div class="ft-popup-header">
+            <div class="ft-popup-title">
+                <div class="ft-header-icon" aria-hidden="true"></div>
+                <div>
+                    <h1 id="budgetModalTitle">Edit Annual Budget</h1>
+                    <p>Increase the budget, reset it to zero, or start a new fiscal year.</p>
+                </div>
+            </div>
+            <button type="button" class="ft-close-btn" id="btnCloseBudgetModal" aria-label="Close dialog">&times;</button>
+        </div>
+
+        <form method="POST" action="<?= ROOT ?>/fundtransfer/editbudget" id="budgetEditForm" class="ft-popup-body">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token, ENT_QUOTES) ?>">
+
+            <div id="budgetErrorAlert" class="ft-alert ft-alert-error" hidden></div>
+
+            <div class="ft-form-row">
+                <div class="ft-field">
+                    <label for="budget_fiscal_year">Fiscal Year <span class="ft-required">*</span></label>
+                    <input type="number" class="ft-input" name="fiscal_year" id="budget_fiscal_year" min="2000" max="2100" step="1" value="<?= $budgetFormYear ?>" required>
+                    <div class="ft-hint">Use next year to pre-load a fresh budget.</div>
+                </div>
+                <div class="ft-field">
+                    <label for="budget_amount">Annual Budget (LKR) <span class="ft-required">*</span></label>
+                    <div class="ft-amount-wrap">
+                        <span class="ft-currency">LKR</span>
+                        <input type="text" class="ft-input ft-amount-input" name="amount" id="budget_amount" inputmode="decimal" autocomplete="off" value="<?= htmlspecialchars($budgetFormAmount, ENT_QUOTES) ?>" required>
+                    </div>
+                    <div class="ft-hint">Set to 0 to close the year's budget.
+                        <button type="button" class="ft-link-btn" id="btnResetBudgetZero">Reset to 0</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="ft-budget-note">
+                <strong>Current utilization:</strong>
+                <?= $fmtLKR($yearTotal) ?> disbursed of <?= $fmtLKR($budgetCap) ?>.
+                Increasing the cap raises the available balance; setting it to 0 closes the year,
+                and a new fiscal year can then be added for the next budget cycle.
+            </div>
+        </form>
+
+        <div class="ft-popup-footer">
+            <div class="ft-footer-buttons">
+                <button type="button" class="ft-btn ft-btn-cancel" id="btnCancelBudgetModal">Cancel</button>
+                <button type="submit" form="budgetEditForm" class="ft-btn ft-btn-authorize" id="btnSubmitBudget">
+                    Save Annual Budget
+                </button>
+            </div>
+        </div>
+
+    </div>
+</div>
+<?php endif; ?>
 
 <!-- =========================================================================
      POPUP MODAL 1: New Fund Allocation (from fundAllocation.php)
@@ -544,6 +648,7 @@ unset($_SESSION['form_old'], $_SESSION['form_errors']);
         listRoute: <?= json_encode($listRoute) ?>,
         csrfToken: <?= json_encode($csrf_token) ?>,
         zonalAccounts: <?= json_encode($zonalAccountsMap ?? []) ?>,
+        budgetOpenOnLoad: <?= $budgetHasError ? 'true' : 'false' ?>,
     };
 
     // Filter panel toggle (attendance-style)
@@ -558,6 +663,6 @@ unset($_SESSION['form_old'], $_SESSION['form_errors']);
         }
     })();
 </script>
-<script src="<?= ROOT ?>/assets/js/fundtransfer.js?v=20261029_2" defer></script>
+<script src="<?= ROOT ?>/assets/js/fundtransfer.js?v=20261206" defer></script>
 
 <?php require __DIR__ . '/../layouts/dashboard-end.view.php'; ?>
