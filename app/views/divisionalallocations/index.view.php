@@ -294,7 +294,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                                 <th>DATE &amp; REF</th>
                                 <th>RECIPIENT CLUB</th>
                                 <th>CATEGORY</th>
-                                <th>METHOD &amp; ACCOUNT</th>
+                                <th>SOURCE ACCOUNT</th>
                                 <th>AMOUNT (LKR)</th>
                                 <th>STATUS</th>
                                 <th>ACTIONS</th>
@@ -308,7 +308,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                                 $isPending = $allocation->status === 'PendingApproval' || $allocation->status === 'Processing';
                                 $isRejected = $allocation->status === 'Rejected' || $allocation->status === 'Failed';
                                 $badgeClass = $isCompleted ? 'ft-badge-green' : ($isRejected ? 'ft-badge-red' : 'ft-badge-yellow');
-                                $methodLabel = $allocation->disbursement_method === 'RTGS' ? 'Bank Transfer (RTGS)' : 'Cheque / SLIPS';
+                                $accountText = $sourceAccount ? ('A/C •••• ' . substr((string) $sourceAccount->account_number, -4)) : 'Divisional Fund';
                                 ?>
                                 <tr data-allocation-row
                                     data-section="history"
@@ -330,7 +330,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                                         <span class="ft-badge ft-badge-blue"><?= $e($allocation->fund_category ?: 'General') ?></span>
                                     </td>
                                     <td class="ft-td-method">
-                                        <?= $e($methodLabel) ?>
+                                        <?= $e($accountText) ?>
                                         <div class="ft-sub-text"><?= $sourceAccount ? $e($sourceAccount->account_label) : 'Divisional Fund' ?></div>
                                     </td>
                                     <td class="ft-td-amount">
@@ -353,7 +353,6 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                                                 data-bank="<?= $sourceAccount ? $e($sourceAccount->bank_name) : 'Bank of Ceylon' ?>"
                                                 data-branch="<?= $sourceAccount ? $e($sourceAccount->branch_name) : 'General Branch' ?>"
                                                 data-account="<?= $sourceAccount ? $e($sourceAccount->account_number) : '—' ?>"
-                                                data-method="<?= $e($methodLabel) ?>"
                                                 data-authorized="<?= $e($userName) ?> (Divisional Treasurer)"
                                                 data-purpose="<?= $e($allocation->purpose_description) ?>"
                                                 id="btnViewAlloc<?= (int) $allocation->allocation_id ?>">
@@ -403,7 +402,6 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
 
         <form method="POST" action="<?= ROOT ?>/divisionalallocations/create" id="fundAllocationForm" class="ft-popup-body" data-allocation-form>
             <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>">
-            <input type="hidden" name="disbursement_method" id="selectedMethodInput" value="RTGS">
 
             <div id="allocErrorAlert" class="ft-alert ft-alert-error" hidden></div>
 
@@ -507,23 +505,10 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                 </div>
             </div>
 
-            <!-- Reference + Method Row -->
-            <div class="ft-form-row">
-                <div class="ft-field">
-                    <label for="alloc_reference">Reference / Cheque No. <span class="ft-required">*</span></label>
-                    <input type="text" class="ft-input" name="reference_no" id="alloc_reference" value="<?= $e($nextReference ?? 'DFA-' . date('Y') . '-0001') ?>" required>
-                </div>
-                <div class="ft-field">
-                    <label>Disbursement Method <span class="ft-required">*</span></label>
-                    <div class="ft-methods">
-                        <button type="button" class="ft-method-btn ft-method-selected" data-method="RTGS" id="btnMethodRTGS">
-                            BOC Direct / RTGS
-                        </button>
-                        <button type="button" class="ft-method-btn" data-method="ChequeSLIPS" id="btnMethodCheque">
-                            Cheque / SLIPS
-                        </button>
-                    </div>
-                </div>
+            <!-- Reference -->
+            <div class="ft-field">
+                <label for="alloc_reference">Reference / Cheque No. <span class="ft-required">*</span></label>
+                <input type="text" class="ft-input" name="reference_no" id="alloc_reference" value="<?= $e($nextReference ?? 'DFA-' . date('Y') . '-0001') ?>" required>
             </div>
 
             <!-- Fund Category Row -->
@@ -699,10 +684,6 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                 <div class="ft-detail-row">
                     <span class="ft-dk">Reference No.</span>
                     <span class="ft-dv" id="dtModalRef2">—</span>
-                </div>
-                <div class="ft-detail-row">
-                    <span class="ft-dk">Payment Method</span>
-                    <span class="ft-dv" id="dtModalMethod">—</span>
                 </div>
                 <div class="ft-detail-row">
                     <span class="ft-dk">Source Bank</span>

@@ -45,10 +45,6 @@
     const allocErrorAlert        = $('allocErrorAlert');
     const allocAmountInp         = $('alloc_amount');
     const allocWordsDiv          = $('alloc_amount_words');
-    const methodInput            = $('selectedMethodInput');
-    const btnMethodRTGS          = $('btnMethodRTGS');
-    const btnMethodCheque        = $('btnMethodCheque');
-    const allocRefInput          = $('alloc_reference');
     const allocZoneSelect        = $('alloc_zone_id');
     const recipientAccountBox    = $('recipientAccountBox');
     const recipientEmptyState    = $('recipientEmptyState');
@@ -176,41 +172,6 @@
         });
     }
 
-    // Method selection toggles
-    function setMethod(method) {
-        if (!methodInput) return;
-        methodInput.value = method;
-
-        if (btnMethodRTGS && btnMethodCheque) {
-            if (method === 'RTGS') {
-                btnMethodRTGS.classList.add('ft-method-selected');
-                btnMethodCheque.classList.remove('ft-method-selected');
-            } else {
-                btnMethodCheque.classList.add('ft-method-selected');
-                btnMethodRTGS.classList.remove('ft-method-selected');
-            }
-        }
-
-        // Fetch sequential reference for selected method
-        fetch(`${config.rootUrl}/${route}/getreference?method=${encodeURIComponent(method)}`, {
-            headers: { 'Accept': 'application/json' }
-        })
-        .then(res => res.json())
-        .then(data => {
-            if (data.success && data.reference && allocRefInput) {
-                allocRefInput.value = data.reference;
-            }
-        })
-        .catch(() => {});
-    }
-
-    if (btnMethodRTGS) {
-        btnMethodRTGS.addEventListener('click', () => setMethod('RTGS'));
-    }
-    if (btnMethodCheque) {
-        btnMethodCheque.addEventListener('click', () => setMethod('ChequeSLIPS'));
-    }
-
     // Amount input formatting & word generator
     if (allocAmountInp && allocWordsDiv) {
         allocAmountInp.addEventListener('input', function () {
@@ -313,7 +274,6 @@
         setT('dtModalBank', data.recipientBank || data.bank);
         setT('dtModalBranch', data.recipientBranch || data.branch);
         setT('dtModalAccount', data.recipientAccount || data.account);
-        setT('dtModalMethod', data.method);
         setT('dtModalDate', data.date);
         setT('dtModalAuthorized', data.authorized);
         setT('dtModalPurpose', data.purpose);
@@ -378,7 +338,6 @@
                 bank:             this.dataset.bank,
                 branch:           this.dataset.branch,
                 account:          this.dataset.account,
-                method:           this.dataset.method,
                 authorized:       this.dataset.authorized,
                 purpose:          this.dataset.purpose,
             });

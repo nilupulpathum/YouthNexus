@@ -29,7 +29,6 @@ class FundTransferModel extends Model {
                     fa.transfer_date,
                     fa.reference_no,
                     fa.reference_no AS reference_number,
-                    fa.disbursement_method,
                     fa.purpose_description,
                     fa.purpose_description AS purpose,
                     fa.status,
@@ -138,7 +137,6 @@ class FundTransferModel extends Model {
                     fa.transfer_date,
                     fa.reference_no,
                     fa.reference_no AS reference_number,
-                    fa.disbursement_method,
                     fa.purpose_description,
                     fa.purpose_description AS purpose,
                     fa.status,
@@ -281,7 +279,6 @@ class FundTransferModel extends Model {
                             amount,
                             transfer_date,
                             reference_no,
-                            disbursement_method,
                             purpose_description,
                             status,
                             authorized_by,
@@ -290,7 +287,6 @@ class FundTransferModel extends Model {
                             'National',
                             NULL,
                             'Zonal',
-                            ?,
                             ?,
                             ?,
                             ?,
@@ -311,7 +307,6 @@ class FundTransferModel extends Model {
                 (float)$data['amount'],
                 $data['transfer_date'],
                 $data['reference_no'],
-                $data['disbursement_method'],
                 $data['purpose_description'],
                 $data['status'] ?? 'Processing',
                 (int)$data['authorized_by'],
@@ -403,15 +398,13 @@ class FundTransferModel extends Model {
     }
 
     /**
-     * Generate sequential reference number matching method:
-     * RTGS         → TRF-YYYY-XXXX
-     * ChequeSLIPS  → CHQ-YYYY-XXXX
+     * Generate sequential reference number:
+     * TRF-YYYY-XXXX
      *
-     * @param  string $method  'RTGS' or 'ChequeSLIPS'
      * @return string
      */
-    public function generateReferenceNumber(string $method = 'RTGS') {
-        $prefix = (strtoupper($method) === 'RTGS') ? 'TRF' : 'CHQ';
+    public function generateReferenceNumber() {
+        $prefix = 'TRF';
         $year   = date('Y');
         $like   = "{$prefix}-{$year}-%";
 

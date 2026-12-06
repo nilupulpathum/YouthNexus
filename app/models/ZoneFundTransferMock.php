@@ -28,8 +28,8 @@ class ZoneFundTransferMock {
 
     public function snapshot() { return $this->state(); }
 
-    public function reference($method = 'RTGS') {
-        return ($method === 'ChequeSLIPS' ? 'ZCHQ-' : 'ZTRF-') . date('Y') . '-' . str_pad(count($this->state()['transfers']) + 1, 4, '0', STR_PAD_LEFT);
+    public function reference() {
+        return 'ZTRF-' . date('Y') . '-' . str_pad(count($this->state()['transfers']) + 1, 4, '0', STR_PAD_LEFT);
     }
 
     public function transfers(array $filters = []) {
@@ -70,8 +70,6 @@ class ZoneFundTransferMock {
         if (!$parsed || $parsed->format('Y-m-d') !== $date) throw new InvalidArgumentException('Enter a valid transfer date.');
         $purpose = trim((string)($input['purpose'] ?? ''));
         if ($purpose === '' || strlen($purpose) > 1000) throw new InvalidArgumentException('Purpose is required (maximum 1000 characters).');
-        $method = $input['disbursement_method'] ?? '';
-        if (!in_array($method, ['RTGS', 'ChequeSLIPS'], true)) throw new InvalidArgumentException('Select a valid transfer method.');
         $ref = trim((string)($input['reference'] ?? ''));
         if (!preg_match('/^[A-Za-z0-9-]{1,60}$/D', $ref)) throw new InvalidArgumentException('Enter a reference using letters, numbers and hyphens.');
         foreach ($s['transfers'] as $existing) {
@@ -84,7 +82,7 @@ class ZoneFundTransferMock {
             'from_level' => 'Zonal', 'to_level' => 'Divisional',
             'target_zone_name' => $division->zonal_name, 'target_province' => 'Gampaha Zone', 'target_hub_name' => '',
             'amount' => $cents / 100, 'transfer_date' => $date, 'reference_no' => $ref,
-            'disbursement_method' => $method, 'purpose_description' => $purpose,
+            'purpose_description' => $purpose,
             'status' => 'Completed', 'created_at' => date('Y-m-d H:i:s'),
             'bank_name' => $account->bank_name, 'branch_name' => $account->branch_name,
             'account_number' => $account->account_number, 'bank_account_name' => $account->account_label,

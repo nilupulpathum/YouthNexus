@@ -62,8 +62,7 @@ class Fundtransfer extends Controller {
         $zones        = $model->getAllZones();
         $bankAccounts = $model->getActiveBankAccounts();
 
-        $defaultMethod = 'RTGS';
-        $nextReference = $model->generateReferenceNumber($defaultMethod);
+        $nextReference = $model->generateReferenceNumber();
 
         // Preload verified receiving accounts for instant reactive pairing in allocation modal
         $rawZonalAccounts = $model->getAllZonalBankAccounts();
@@ -155,7 +154,6 @@ class Fundtransfer extends Controller {
                     'branch'      => $transfer->recipient_branch_name ?? $transfer->branch_name ?? 'Zonal Branch',
                     'account'     => $transfer->recipient_account_number ?? $transfer->account_number ?? '—',
                     'account_label' => $transfer->recipient_account_name ?? $transfer->bank_account_name ?? 'Zonal Treasury Fund',
-                    'method'      => ($transfer->disbursement_method === 'RTGS') ? 'BOC SLIPS / RTGS Direct' : 'Gov Cheque / SLIPS',
                     'authorized'  => $transfer->authorized_by_name ? $transfer->authorized_by_name . ' (' . ($transfer->authorizer_role ?? 'NYSC Admin') . ')' : 'NYSC Administrator',
                     'purpose'     => $transfer->purpose_description,
                     'subtitle'    => 'Fund disbursement for ' . ($transfer->target_zone_name ?? 'Zonal Office'),
@@ -212,14 +210,8 @@ class Fundtransfer extends Controller {
         $amountRaw          = trim($_POST['amount'] ?? '');
         $amount             = (float)str_replace([',', ' '], '', $amountRaw);
         $date               = trim($_POST['transfer_date'] ?? '');
-        $method             = trim($_POST['disbursement_method'] ?? 'RTGS');
         $reference          = trim($_POST['reference'] ?? '');
         $purpose            = trim($_POST['purpose'] ?? '');
-
-        // Normalise method
-        if (!in_array($method, ['RTGS', 'ChequeSLIPS'])) {
-            $method = (strpos($method, 'RTGS') !== false) ? 'RTGS' : 'ChequeSLIPS';
-        }
 
         // If no bank account specified, fetch default core account
         if (!$bankAccId) {
@@ -269,7 +261,7 @@ class Fundtransfer extends Controller {
 
         // 3. Auto-generate or validate reference
         if (empty($reference)) {
-            $reference = $model->generateReferenceNumber($method);
+            $reference = $model->generateReferenceNumber();
         }
 
         try {
@@ -281,7 +273,6 @@ class Fundtransfer extends Controller {
                 'amount'               => $amount,
                 'transfer_date'        => $date,
                 'reference_no'         => $reference,
-                'disbursement_method'  => $method,
                 'purpose_description'  => $purpose,
                 'status'               => 'Processing',
                 'authorized_by'        => $userId,
@@ -322,9 +313,8 @@ class Fundtransfer extends Controller {
     public function getreference() {
         $this->requireNYSCAdmin();
 
-        $method = trim($_GET['method'] ?? 'RTGS');
         $model  = $this->model('FundTransferModel');
-        $ref    = $model->generateReferenceNumber($method);
+        $ref    = $model->generateReferenceNumber();
 
         header('Content-Type: application/json');
         echo json_encode(['success' => true, 'reference' => $ref]);
@@ -364,7 +354,6 @@ class Fundtransfer extends Controller {
             'Reference No',
             'Target Zone',
             'Province / Hub',
-            'Disbursement Method',
             'Bank',
             'Account Number',
             'Amount (LKR)',
@@ -381,7 +370,6 @@ class Fundtransfer extends Controller {
                 $t->reference_no,
                 $t->target_zone_name,
                 $hubInfo,
-                ($t->disbursement_method === 'RTGS') ? 'BOC Direct / RTGS' : 'Cheque / SLIPS',
                 $t->bank_name,
                 $t->account_number,
                 number_format((float)$t->amount, 2, '.', ''),

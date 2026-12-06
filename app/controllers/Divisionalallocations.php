@@ -206,7 +206,6 @@ class Divisionalallocations extends Controller {
         $category = trim((string) ($_POST['fund_category'] ?? ''));
         $purpose = trim((string) ($_POST['purpose_description'] ?? ''));
         $date = trim((string) ($_POST['transfer_date'] ?? ''));
-        $method = (string) ($_POST['disbursement_method'] ?? '');
         $validDate = DateTime::createFromFormat('Y-m-d', $date);
         $categoryLength = function_exists('mb_strlen') ? mb_strlen($category) : strlen($category);
         $purposeLength = function_exists('mb_strlen') ? mb_strlen($purpose) : strlen($purpose);
@@ -214,8 +213,7 @@ class Divisionalallocations extends Controller {
         if ($clubId === false || $clubId < 1 || $amount === false || $amount <= 0
             || $amount > 9999999999999.99 || $category === '' || $categoryLength > 100
             || $purpose === '' || $purposeLength > 2000
-            || !$validDate || $validDate->format('Y-m-d') !== $date
-            || !in_array($method, ['RTGS', 'ChequeSLIPS'], true)) {
+            || !$validDate || $validDate->format('Y-m-d') !== $date) {
             return null;
         }
 
@@ -225,7 +223,6 @@ class Divisionalallocations extends Controller {
             'fund_category' => $category,
             'purpose_description' => $purpose,
             'transfer_date' => $date,
-            'disbursement_method' => $method,
         ];
     }
 

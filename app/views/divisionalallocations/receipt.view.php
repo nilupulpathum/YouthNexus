@@ -108,7 +108,6 @@
                 <div class="info-card">
                     <h3>Payment &amp; Source Account</h3>
                     <div class="data-row"><span class="k">Reference No:</span><span class="v"><?= htmlspecialchars($transfer->reference_no) ?></span></div>
-                    <div class="data-row"><span class="k">Disbursement Method:</span><span class="v"><?= ($transfer->disbursement_method === 'RTGS') ? 'Bank Transfer (Direct / RTGS)' : 'Cheque / SLIPS' ?></span></div>
                     <div class="data-row"><span class="k">Source Bank:</span><span class="v"><?= htmlspecialchars($transfer->bank_name ?? 'Divisional Account') ?></span></div>
                     <div class="data-row"><span class="k">Source Account:</span><span class="v"><?= htmlspecialchars($transfer->account_number ?? '—') ?></span></div>
                     <div class="data-row"><span class="k">Authorized By:</span><span class="v"><?= htmlspecialchars($transfer->authorized_by_name ?? 'Divisional Treasurer') ?></span></div>

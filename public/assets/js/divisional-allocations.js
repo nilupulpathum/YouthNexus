@@ -145,20 +145,6 @@
     });
   }
 
-  // Disbursement Method Toggle
-  var methodInput = document.getElementById('selectedMethodInput');
-  var btnRTGS = document.getElementById('btnMethodRTGS');
-  var btnCheque = document.getElementById('btnMethodCheque');
-
-  function setMethod(method) {
-    if (methodInput) methodInput.value = method;
-    if (btnRTGS) btnRTGS.classList.toggle('ft-method-selected', method === 'RTGS');
-    if (btnCheque) btnCheque.classList.toggle('ft-method-selected', method === 'ChequeSLIPS');
-  }
-
-  if (btnRTGS) btnRTGS.addEventListener('click', function () { setMethod('RTGS'); });
-  if (btnCheque) btnCheque.addEventListener('click', function () { setMethod('ChequeSLIPS'); });
-
   // ── Dynamic Recipient Bank Account Card (Club) ───────────
   var allocClubSelect        = document.getElementById('alloc_club_id');
   var recipientAccountBox    = document.getElementById('recipientAccountBox');
@@ -317,7 +303,6 @@
     var bank = button.dataset.bank || 'Bank of Ceylon';
     var branch = button.dataset.branch || '';
     var account = button.dataset.account || '—';
-    var method = button.dataset.method || '—';
     var authorized = button.dataset.authorized || 'Divisional Treasurer';
     var purpose = button.dataset.purpose || '—';
 
@@ -333,7 +318,6 @@
     setText('dtModalClub', club);
     setText('dtModalCategory', category);
     setText('dtModalDate', date);
-    setText('dtModalMethod', method);
     setText('dtModalBank', bank + (branch ? ' (' + branch + ')' : ''));
     setText('dtModalAccount', account);
     setText('dtModalAuthorized', authorized);

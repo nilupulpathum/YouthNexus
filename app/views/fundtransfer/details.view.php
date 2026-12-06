@@ -104,10 +104,6 @@ $isCompleted = ($transfer->status === 'Completed');
                     <span class="ft-dv"><strong><?= htmlspecialchars($transfer->reference_no) ?></strong></span>
                 </div>
                 <div class="ft-detail-row">
-                    <span class="ft-dk">Payment Method</span>
-                    <span class="ft-dv"><?= ($transfer->disbursement_method === 'RTGS') ? 'BOC SLIPS / RTGS Direct' : 'Gov Cheque / SLIPS' ?></span>
-                </div>
-                <div class="ft-detail-row">
                     <span class="ft-dk">Value Date</span>
                     <span class="ft-dv"><?= date('F j, Y', strtotime($transfer->transfer_date)) ?></span>
                 </div>
