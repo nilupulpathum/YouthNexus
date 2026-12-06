@@ -248,6 +248,12 @@ class Fundtransfer extends Controller {
             $errors['purpose'] = 'Purpose and description is required.';
         }
 
+        // Receipt upload is mandatory (PDF / JPG / PNG, max 5 MB).
+        $receiptFile = $_FILES['receipt'] ?? null;
+        if (!is_array($receiptFile) || ($receiptFile['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+            $errors['receipt'] = 'A receipt upload is mandatory.';
+        }
+
         if (!empty($errors)) {
             if ($isJson) {
                 header('Content-Type: application/json');
@@ -265,8 +271,35 @@ class Fundtransfer extends Controller {
             $reference = $model->generateReferenceNumber();
         }
 
+        // 4. Store the mandatory receipt upload before persisting the transfer.
         try {
-            // 4. Persist FundAllocation and generate paired LedgerEntries
+            $receiptUrl = FinanceReceiptStorage::store($receiptFile);
+        } catch (InvalidArgumentException | RuntimeException $e) {
+            if ($isJson) {
+                header('Content-Type: application/json');
+                http_response_code(422);
+                echo json_encode(['success' => false, 'errors' => ['receipt' => $e->getMessage()]]);
+                exit();
+            }
+            $_SESSION['form_errors'] = ['receipt' => $e->getMessage()];
+            $_SESSION['form_old']    = $_POST;
+            $this->redirect('fundtransfer');
+        }
+
+        if ($receiptUrl === null) {
+            if ($isJson) {
+                header('Content-Type: application/json');
+                http_response_code(422);
+                echo json_encode(['success' => false, 'errors' => ['receipt' => 'A receipt upload is mandatory.']]);
+                exit();
+            }
+            $_SESSION['form_errors'] = ['receipt' => 'A receipt upload is mandatory.'];
+            $_SESSION['form_old']    = $_POST;
+            $this->redirect('fundtransfer');
+        }
+
+        try {
+            // 5. Persist FundAllocation and generate paired LedgerEntries
             $newId = $model->createTransfer([
                 'target_zonal_id'      => $zoneId,
                 'source_account_id'    => $bankAccId,
@@ -275,6 +308,7 @@ class Fundtransfer extends Controller {
                 'transfer_date'        => $date,
                 'reference_no'         => $reference,
                 'purpose_description'  => $purpose,
+                'receipt_url'          => $receiptUrl,
                 'status'               => 'Processing',
                 'authorized_by'        => $userId,
             ]);
@@ -296,6 +330,7 @@ class Fundtransfer extends Controller {
             $this->redirect('fundtransfer');
 
         } catch (Exception $e) {
+            FinanceReceiptStorage::remove($receiptUrl);
             if ($isJson) {
                 header('Content-Type: application/json');
                 http_response_code(500);

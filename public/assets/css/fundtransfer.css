@@ -909,6 +909,28 @@
     box-shadow: 0 0 0 3px rgba(49, 84, 216, 0.18);
 }
 
+.ft-file-input {
+    padding: 9px 12px;
+    background: #ffffff;
+    cursor: pointer;
+}
+
+.ft-file-input::file-selector-button {
+    margin-right: 12px;
+    padding: 7px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #ffffff;
+    background: var(--ft-primary);
+    border: 0;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.ft-file-input::file-selector-button:hover {
+    background: var(--ft-primary-dark);
+}
+
 .ft-textarea {
     resize: vertical;
     min-height: 75px;

@@ -36,6 +36,7 @@ $orderedMigrations = [
     'migrate_cv_skill_endorsement.php',
     'migrate_notification_prefs.php',
     'migrate_recipient_bank_accounts.php',
+    'migrate_fund_receipts.php',
     'migrate_zonal_account_uniqueness.php',
     'migrate_notification_align.php',
     'migrate_report_catalog_cleanup.php',

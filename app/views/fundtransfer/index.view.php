@@ -11,7 +11,7 @@ $listRoute = $listRoute ?? $transferRoute;
 $isZonalDemo = $isZonalDemo ?? false;
 $currentRoute = $listRoute;
 $unreadNotificationCount = $isZonalDemo ? 2 : 0;
-$pageStyles = [ROOT . '/assets/css/fundtransfer.css?v=20261206'];
+$pageStyles = [ROOT . '/assets/css/fundtransfer.css?v=20261207'];
 
 require __DIR__ . '/../layouts/dashboard-start.view.php';
 
@@ -290,6 +290,7 @@ $budgetFormAmount = (isset($budgetOld['amount']) && $budgetOld['amount'] !== '')
                                 data-account="<?= htmlspecialchars($t->recipient_account_number ?? $t->account_number ?? '', ENT_QUOTES) ?>"
                                 data-authorized="<?= htmlspecialchars($t->authorized_by_name ? $t->authorized_by_name . ' (' . ($t->authorizer_role ?? 'NYSC Admin') . ')' : 'NYSC Administrator', ENT_QUOTES) ?>"
                                 data-purpose="<?= htmlspecialchars($t->purpose_description, ENT_QUOTES) ?>"
+                                data-receipt="<?= !empty($t->receipt_url) ? htmlspecialchars(ROOT . '/financereceipt/showallocation/' . (int)$t->allocation_id, ENT_QUOTES) : '' ?>"
                                 id="btnViewAlloc<?= (int)$t->allocation_id ?>">
                                 View Details
                             </button>
@@ -394,7 +395,7 @@ $budgetFormAmount = (isset($budgetOld['amount']) && $budgetOld['amount'] !== '')
         </div>
 
         <!-- Popup Form Body -->
-        <form method="POST" action="<?= ROOT ?>/<?= htmlspecialchars($transferRoute) ?>/create" id="fundAllocationForm" class="ft-popup-body">
+        <form method="POST" action="<?= ROOT ?>/<?= htmlspecialchars($transferRoute) ?>/create" id="fundAllocationForm" class="ft-popup-body" enctype="multipart/form-data">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token, ENT_QUOTES) ?>">
 
             <div id="allocErrorAlert" class="ft-alert ft-alert-error" hidden></div>
@@ -504,6 +505,14 @@ $budgetFormAmount = (isset($budgetOld['amount']) && $budgetOld['amount'] !== '')
             <div class="ft-field">
                 <label for="alloc_reference">Reference / Cheque No. <span class="ft-required">*</span></label>
                 <input type="text" class="ft-input" name="reference" id="alloc_reference" value="<?= htmlspecialchars($nextReference) ?>" required>
+            </div>
+
+            <!-- Receipt upload -->
+            <div class="ft-field">
+                <label for="alloc_receipt">Transfer Receipt <span class="ft-required">*</span></label>
+                <input type="file" class="ft-input ft-file-input" name="receipt" id="alloc_receipt"
+                       accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required>
+                <div class="ft-hint">Upload the payment receipt (PDF, JPG or PNG, up to 5 MB). This is mandatory.</div>
             </div>
 
             <!-- Purpose & Description -->
@@ -633,6 +642,9 @@ $budgetFormAmount = (isset($budgetOld['amount']) && $budgetOld['amount'] !== '')
         <!-- Details Footer -->
         <div class="ft-popup-footer ft-details-footer">
             <button type="button" class="ft-btn ft-btn-close" id="btnCloseDetailsModal2">Close</button>
+            <a href="#" class="ft-btn ft-btn-outline" id="btnViewReceipt" target="_blank" rel="noopener" hidden>
+                View Uploaded Receipt
+            </a>
             <a href="#" class="ft-btn ft-btn-download" id="btnReceiptDownload" target="_blank">
                 Print Receipt / Save PDF
             </a>
@@ -663,6 +675,6 @@ $budgetFormAmount = (isset($budgetOld['amount']) && $budgetOld['amount'] !== '')
         }
     })();
 </script>
-<script src="<?= ROOT ?>/assets/js/fundtransfer.js?v=20261206" defer></script>
+<script src="<?= ROOT ?>/assets/js/fundtransfer.js?v=20261207" defer></script>
 
 <?php require __DIR__ . '/../layouts/dashboard-end.view.php'; ?>
