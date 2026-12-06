@@ -209,7 +209,6 @@ try {
         `amount`                  DECIMAL(15,2) NOT NULL,
         `transfer_date`           DATE NOT NULL,
         `reference_no`            VARCHAR(50) NOT NULL UNIQUE,
-        `disbursement_method`     ENUM('RTGS','ChequeSLIPS') NOT NULL DEFAULT 'RTGS',
         `purpose_description`     TEXT NOT NULL,
         `status`                  ENUM('Processing','Completed','Failed') NOT NULL DEFAULT 'Processing',
         `authorized_by`           INT NOT NULL,
@@ -302,7 +301,6 @@ try {
                 'zoneId' => $gampahaId,
                 'amount' => 750000.00,
                 'date'   => '2026-10-28',
-                'method' => 'RTGS',
                 'desc'   => 'Gov Grant Q4 — Youth Circle Hub Support',
                 'status' => 'Processing',
             ],
@@ -311,7 +309,6 @@ try {
                 'zoneId' => $kandyId,
                 'amount' => 500000.00,
                 'date'   => '2026-10-25',
-                'method' => 'ChequeSLIPS',
                 'desc'   => 'Quarterly Sports Alloc. Central Province Vocational Office',
                 'status' => 'Completed',
             ],
@@ -320,7 +317,6 @@ try {
                 'zoneId' => $colomboId,
                 'amount' => 1200000.00,
                 'date'   => '2026-10-20',
-                'method' => 'RTGS',
                 'desc'   => 'National Skills Camp 2026 — Colombo Div. Central Office',
                 'status' => 'Completed',
             ],
@@ -329,7 +325,6 @@ try {
                 'zoneId' => $galleId,
                 'amount' => 600000.00,
                 'date'   => '2026-10-14',
-                'method' => 'ChequeSLIPS',
                 'desc'   => 'Eco Youth Initiatives — Southern Coastal Training Hub',
                 'status' => 'Completed',
             ],
@@ -338,15 +333,14 @@ try {
                 'zoneId' => $kurunegalaId,
                 'amount' => 450000.00,
                 'date'   => '2026-10-08',
-                'method' => 'RTGS',
                 'desc'   => 'Agro Youth Seed Capital — North Western Province',
                 'status' => 'Completed',
             ],
         ];
 
         $insAlloc = $pdo->prepare("INSERT INTO `FundAllocation`
-            (`from_level`, `from_id`, `to_level`, `to_id`, `source_bank_account_id`, `amount`, `transfer_date`, `reference_no`, `disbursement_method`, `purpose_description`, `status`, `authorized_by`)
-            VALUES ('National', NULL, 'Zonal', ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+            (`from_level`, `from_id`, `to_level`, `to_id`, `source_bank_account_id`, `amount`, `transfer_date`, `reference_no`, `purpose_description`, `status`, `authorized_by`)
+            VALUES ('National', NULL, 'Zonal', ?, ?, ?, ?, ?, ?, ?, ?)");
 
         $insLedgerEntry = $pdo->prepare("INSERT INTO `LedgerEntry`
             (`ledger_id`, `amount`, `type`, `category`, `description`, `status`, `date`, `created_by`, `allocation_id`)
@@ -361,7 +355,6 @@ try {
                 $st['amount'],
                 $st['date'],
                 $st['ref'],
-                $st['method'],
                 $st['desc'],
                 $st['status'],
                 $adminUser,

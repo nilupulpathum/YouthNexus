@@ -10,9 +10,25 @@ $pageDescription         = $pageDescription ?? 'National governance overview';
 $currentRoute            = $currentRoute ?? 'nationaldashboard';
 $unreadNotificationCount = (int)($pendingApps ?? 0);
 $pageStyles              = [ROOT . '/assets/css/nationaldashboard.css?v=20261001'];
+$unavailableTables       = $unavailableTables ?? [];
+$dashboardError          = $dashboardError ?? null;
 
 require __DIR__ . '/../layouts/dashboard-start.view.php';
 ?>
+
+            <?php if (!empty($dashboardError)): ?>
+            <div class="nd-notice" role="alert">
+                <strong>Dashboard data unavailable</strong>
+                <?= htmlspecialchars($dashboardError, ENT_QUOTES, 'UTF-8') ?>
+            </div>
+            <?php elseif (!empty($unavailableTables)): ?>
+            <div class="nd-notice" role="status">
+                <strong>Some panels are waiting for database migrations</strong>
+                These tables are not available yet:
+                <?= htmlspecialchars(implode(', ', $unavailableTables), ENT_QUOTES, 'UTF-8') ?>.
+                Import the base schema, then run <code>php database/run_migrations.php</code>.
+            </div>
+            <?php endif; ?>
 
             <!-- Quick Actions -->
             <div class="nd-quick-actions">

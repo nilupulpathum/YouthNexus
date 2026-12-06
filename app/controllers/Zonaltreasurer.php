@@ -131,7 +131,6 @@ class Zonaltreasurer extends Controller {
                 'bank_account_id' => $_POST['bank_account_id'] ?? 0,
                 'amount' => str_replace([',', ' '], '', trim($_POST['amount'] ?? '')),
                 'transfer_date' => $_POST['transfer_date'] ?? '',
-                'method' => $_POST['disbursement_method'] ?? 'RTGS',
                 'reference' => $_POST['reference'] ?? '',
                 'purpose' => $_POST['purpose'] ?? '',
             ]);
@@ -149,9 +148,8 @@ class Zonaltreasurer extends Controller {
 
     public function getreference() {
         $this->requireZonalTreasurer();
-        $method = is_string($_GET['method'] ?? null) ? $_GET['method'] : 'RTGS';
         header('Content-Type: application/json');
-        echo json_encode(['success' => true, 'reference' => $this->model('ZoneFundModel')->generateReferenceNumber($method)]);
+        echo json_encode(['success' => true, 'reference' => $this->model('ZoneFundModel')->generateReferenceNumber()]);
     }
 
     public function exportledger() {

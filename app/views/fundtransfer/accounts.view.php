@@ -9,7 +9,7 @@ $pageDescription         = $pageDescription ?? 'Configure verified receiving com
 $currentRoute            = 'fundtransfer';
 $transferRoute           = 'fundtransfer';
 $unreadNotificationCount = 0;
-$pageStyles              = [ROOT . '/assets/css/fundtransfer.css?v=20261102'];
+$pageStyles              = [ROOT . '/assets/css/fundtransfer.css?v=20261130'];
 $pageScripts             = [];
 
 require __DIR__ . '/../layouts/dashboard-start.view.php';

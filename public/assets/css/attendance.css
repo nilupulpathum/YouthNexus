@@ -1368,3 +1368,142 @@ body.dashboard[data-user-role^="Divisional"] .am-stats.dw-summary-grid--three {
         grid-template-columns: minmax(0, 1fr) !important;
     }
 }
+
+/* =====================================================================
+   SESSION DETAIL — PRESENT / ABSENT / TURNOUT STAT CARDS
+   The detail markup reuses the shared dw-summary-card / ft-stat-card
+   class names. Their original definitions live in divisional-workflows.css
+   and fundtransfer.css, which are not loaded for NYSC administrators or
+   zonal secretaries. Keeping the card styles here makes every role see the
+   same themed cards.
+   ===================================================================== */
+.am-detail-stats .dw-summary-card,
+.am-detail-stats .ft-stat-card {
+    position: relative;
+    min-width: 0;
+    min-height: 145px;
+    box-sizing: border-box;
+
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: 8px;
+
+    padding: 20px 24px;
+    overflow: hidden;
+
+    background: #ffffff;
+    border: 1px solid var(--db-border, #e7e9f0);
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(18, 20, 26, 0.03);
+
+    transition:
+        border-color 0.15s ease,
+        box-shadow 0.15s ease,
+        transform 0.15s ease;
+}
+
+/* Colour accent strip on the left edge of each card */
+.am-detail-stats .dw-summary-card::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 4px;
+    background: var(--am-detail-accent, #6366f1);
+}
+
+.am-detail-stats .dw-summary-card--green { --am-detail-accent: #16a34a; }
+.am-detail-stats .dw-summary-card--red   { --am-detail-accent: #dc2626; }
+.am-detail-stats .dw-summary-card--blue  { --am-detail-accent: #3154d8; }
+
+.am-detail-stats .dw-summary-card:hover,
+.am-detail-stats .ft-stat-card:hover {
+    border-color: #cbd5e1;
+    box-shadow: 0 6px 16px rgba(18, 20, 26, 0.06);
+    transform: translateY(-1px);
+}
+
+.am-detail-stats .ft-stat-head {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.am-detail-stats .ft-stat-title,
+.am-detail-stats .dw-summary-card__label {
+    color: var(--db-text-grey, #64748b);
+    font-family: var(--db-font-family);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.75px;
+    line-height: 1.3;
+    text-transform: uppercase;
+}
+
+.am-detail-stats .ft-stat-big,
+.am-detail-stats .dw-summary-card__value {
+    color: var(--db-text-dark, #111827);
+    font-family: var(--db-font-family);
+    font-size: 28px;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.02em;
+}
+
+.am-detail-stats .ft-stat-sub,
+.am-detail-stats .dw-summary-card__note {
+    color: var(--db-text-grey, #64748b);
+    font-family: var(--db-font-family);
+    font-size: 12px;
+    line-height: 1.35;
+}
+
+/* Verified / Not Attended / Turnout pills */
+.am-detail-stats .ft-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-family: var(--db-font-family);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+
+.am-detail-stats .ft-badge-green,
+.am-detail-stats .dw-summary-card--green .ft-badge {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.am-detail-stats .ft-badge-red,
+.am-detail-stats .dw-summary-card--red .ft-badge {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.am-detail-stats .ft-badge-blue,
+.am-detail-stats .dw-summary-card--blue .ft-badge {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+/* Detail toolbar search sits directly inside .am-search-group (no wrapper),
+   so give its text the same breathing room as the list-page search. */
+.am-toolbar > .am-search-group > .am-search-input {
+    padding-left: 12px !important;
+}
+
+@media (max-width: 600px) {
+    .am-detail-stats .ft-stat-head {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 6px;
+    }
+}

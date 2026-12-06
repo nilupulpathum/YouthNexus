@@ -163,9 +163,9 @@ class DivisionalAllocationModel extends Model {
             $insert = $pdo->prepare(
                 "INSERT INTO FundAllocation
                     (from_level, from_id, to_level, to_id, source_bank_account_id, amount,
-                     fund_category, transfer_date, reference_no, disbursement_method,
+                     fund_category, transfer_date, reference_no,
                      purpose_description, status, authorized_by, created_at)
-                 VALUES ('Divisional', ?, 'Club', ?, ?, ?, ?, ?, ?, ?, ?, 'Completed', ?, NOW())"
+                 VALUES ('Divisional', ?, 'Club', ?, ?, ?, ?, ?, ?, ?, 'Completed', ?, NOW())"
             );
             $insert->execute([
                 $divisionId,
@@ -175,7 +175,6 @@ class DivisionalAllocationModel extends Model {
                 $data['fund_category'],
                 $data['transfer_date'],
                 $reference,
-                $data['disbursement_method'],
                 $data['purpose_description'],
                 $userId,
             ]);

@@ -8,7 +8,7 @@ $pageTitle               = $pageTitle ?? 'National Asset Management & Logistics'
 $pageDescription         = $pageDescription ?? 'Central logistics, zonal stock allocation, and inventory deficit surveillance.';
 $currentRoute            = 'manageassets';
 $unreadNotificationCount = (int)($stats['low_stock_count'] ?? 0);
-$pageStyles              = [ROOT . '/assets/css/manageassets.css?v=20261001'];
+$pageStyles              = [ROOT . '/assets/css/manageassets.css?v=20261130'];
 
 require __DIR__ . '/../layouts/dashboard-start.view.php';
 ?>
@@ -381,12 +381,6 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
             <div class="am-popup-footer">
                 <button type="button" class="am-btn-cancel" data-close-modal="addStockModal">Cancel</button>
                 <button type="submit" class="am-btn-confirm">
-                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="10.5" cy="13.5" r="8.5"></circle>
-                        <path d="M7 13.5l2.5 2.5 5-5"></path>
-                        <path d="M19 1v6"></path>
-                        <path d="M16 4h6"></path>
-                    </svg>
                     Add to Inventory
                 </button>
             </div>
