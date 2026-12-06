@@ -41,7 +41,6 @@ class Announcements extends Controller
         ],
 
         'NYSCAdministrator' => [
-            'NYSCAdministrator',
             'ZonalCoordinator',
             'ZonalSecretary',
             'ZonalTreasurer',

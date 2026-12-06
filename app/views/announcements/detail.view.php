@@ -89,14 +89,14 @@ $audienceTargets =
     $audienceTargets ?? [];
 
 
-$targetLevels = ['National', 'Zonal', 'Divisional', 'Club'];
+$targetLevels = ['Zonal', 'Divisional', 'Club'];
 $targetsByLevel = array_fill_keys($targetLevels, []);
 
 foreach ($audienceTargets as $target) {
     $role = (string) ($target['target_role'] ?? '');
     $level = $roleLevel($role);
 
-    if ($level !== '') {
+    if ($level !== '' && isset($targetsByLevel[$level])) {
         $targetsByLevel[$level][] = $target;
     }
 }
