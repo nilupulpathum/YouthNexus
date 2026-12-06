@@ -254,6 +254,17 @@
         allocForm.addEventListener('submit', async function (e) {
             e.preventDefault();
 
+            // Mandatory transfer receipt upload
+            const receiptInput = $('alloc_receipt');
+            if (receiptInput && (!receiptInput.files || receiptInput.files.length === 0)) {
+                if (allocErrorAlert) {
+                    allocErrorAlert.textContent = 'A receipt upload is mandatory.';
+                    allocErrorAlert.hidden = false;
+                }
+                receiptInput.focus();
+                return;
+            }
+
             // Strict client-side guard: recipient account must be verified and set
             if (!recipientIdInput || !recipientIdInput.value) {
                 if (allocErrorAlert) {
@@ -314,6 +325,7 @@
     const btnCloseDt   = $('btnCloseDetailsModal');
     const btnCloseDt2  = $('btnCloseDetailsModal2');
     const btnReceiptDl = $('btnReceiptDownload');
+    const btnViewReceipt = $('btnViewReceipt');
 
     function openDetailsModal(data) {
         if (!dtModal) return;
@@ -357,6 +369,19 @@
         // Receipt Download Link
         if (btnReceiptDl) {
             btnReceiptDl.href = `${config.rootUrl}/${route}/receipt/${data.id}`;
+        }
+
+        // Uploaded transfer receipt (optional/legacy rows may not have one)
+        if (btnViewReceipt) {
+            if (data.receipt) {
+                btnViewReceipt.href = data.receipt.startsWith('http')
+                    ? data.receipt
+                    : `${config.rootUrl}${data.receipt}`;
+                btnViewReceipt.hidden = false;
+            } else {
+                btnViewReceipt.hidden = true;
+                btnViewReceipt.removeAttribute('href');
+            }
         }
 
         dtModal.hidden = false;
@@ -404,6 +429,7 @@
                 account:          this.dataset.account,
                 authorized:       this.dataset.authorized,
                 purpose:          this.dataset.purpose,
+                receipt:          this.dataset.receipt,
             });
         });
     });

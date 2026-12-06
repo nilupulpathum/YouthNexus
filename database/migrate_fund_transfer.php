@@ -210,6 +210,7 @@ try {
         `transfer_date`           DATE NOT NULL,
         `reference_no`            VARCHAR(50) NOT NULL UNIQUE,
         `purpose_description`     TEXT NOT NULL,
+        `receipt_url`             VARCHAR(255) NULL,
         `status`                  ENUM('Processing','Completed','Failed') NOT NULL DEFAULT 'Processing',
         `authorized_by`           INT NOT NULL,
         `created_at`              TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
