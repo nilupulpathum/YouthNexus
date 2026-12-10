@@ -8,7 +8,8 @@ $title = 'Club dashboard — YouthNexus';
 $pageTitle = 'Club overview';
 $pageDescription = 'A quick view of your club activity and recent updates.';
 $currentRoute = 'home';
-$unreadNotificationCount = 3;
+// The notification bell and sidebar badge are computed automatically from
+// your unread announcements by the shared layout — do not set them here.
 
 require __DIR__ . '/../layouts/dashboard-start.view.php';
 ?>

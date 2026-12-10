@@ -7,7 +7,6 @@ $title                   = $title ?? 'Transfer Details — YouthNexus';
 $pageTitle               = 'Transaction Details: ' . htmlspecialchars($transfer->reference_no);
 $pageDescription         = 'Fund disbursement transaction voucher and audit record';
 $currentRoute            = 'fundtransfer';
-$unreadNotificationCount = 0;
 $pageStyles              = [ROOT . '/assets/css/fundtransfer.css?v=20261130'];
 
 require __DIR__ . '/../layouts/dashboard-start.view.php';
