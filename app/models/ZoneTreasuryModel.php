@@ -49,6 +49,215 @@ class ZoneTreasuryModel extends Model {
         ];
     }
 
+    /**
+     * National dispatches addressed to this zone, pending first.
+     */
+    public function getIncomingTransfers(int $zonalId, int $limit = 100): array {
+        return $this->resultSet(
+            "SELECT t.transfer_id, t.catalog_item_id, t.from_owner_level, t.quantity,
+                    t.transfer_date, t.status, t.notes, t.decided_by, t.decided_at,
+                    t.decision_note, t.created_at,
+                    c.category, c.item_name, c.sku, c.unit,
+                    CONCAT_WS(' ', u.first_name, u.last_name) AS transferred_by_name,
+                    CONCAT_WS(' ', du.first_name, du.last_name) AS decided_by_name
+             FROM AssetTransfer t
+             INNER JOIN AssetCatalogItem c ON c.catalog_item_id = t.catalog_item_id
+             LEFT JOIN User u ON u.user_id = t.transferred_by
+             LEFT JOIN User du ON du.user_id = t.decided_by
+             WHERE t.from_owner_level = 'National'
+               AND t.to_owner_level = 'Zonal'
+               AND t.to_owner_id = ?
+             ORDER BY (t.status = 'Pending') DESC, t.created_at DESC, t.transfer_id DESC
+             LIMIT ?",
+            [$zonalId, (int) $limit]
+        );
+    }
+
+    /**
+     * Accept or reject an incoming national dispatch.
+     *
+     * Acceptance credits the zonal inventory; rejection returns the already
+     * deducted quantity to the national warehouse.
+     */
+    public function decideIncomingTransfer(int $zonalId, int $transferId, int $userId, string $decision, string $remarks): void {
+        if (!in_array($decision, ['approve', 'reject'], true)) {
+            throw new InvalidArgumentException('Invalid decision.');
+        }
+        $pdo = Database::getInstance()->getConnection();
+        $pdo->beginTransaction();
+        try {
+            $stmt = $pdo->prepare(
+                "SELECT t.*, c.item_name, c.sku, c.unit
+                 FROM AssetTransfer t
+                 INNER JOIN AssetCatalogItem c ON c.catalog_item_id = t.catalog_item_id
+                 WHERE t.transfer_id = ?
+                   AND t.from_owner_level = 'National'
+                   AND t.to_owner_level = 'Zonal'
+                   AND t.to_owner_id = ?
+                   AND t.status = 'Pending'
+                 FOR UPDATE"
+            );
+            $stmt->execute([$transferId, $zonalId]);
+            $transfer = $stmt->fetch();
+            if (!$transfer) {
+                throw new RuntimeException('This transfer is no longer pending.');
+            }
+
+            if ($decision === 'approve') {
+                $this->creditZonalStock($pdo, (int) $transfer->catalog_item_id, $zonalId, (int) $transfer->quantity);
+                $newStatus = 'Completed';
+                $auditType = 'AssetDispatchAccepted';
+            } else {
+                $this->restoreNationalStock($pdo, (int) $transfer->catalog_item_id, (int) $transfer->quantity);
+                $newStatus = 'Rejected';
+                $auditType = 'AssetDispatchRejected';
+            }
+
+            $update = $pdo->prepare(
+                "UPDATE AssetTransfer
+                 SET status = ?, decided_by = ?, decided_at = NOW(), decision_note = ?
+                 WHERE transfer_id = ? AND status = 'Pending'"
+            );
+            $update->execute([$newStatus, $userId, $remarks !== '' ? $remarks : null, $transferId]);
+            if ($update->rowCount() !== 1) {
+                throw new RuntimeException('This transfer is no longer pending.');
+            }
+
+            $this->writeAudit(
+                $pdo,
+                $userId,
+                $auditType,
+                'AssetTransfer',
+                $transferId,
+                sprintf(
+                    '%s dispatch TRF-%04d of %d %s of %s.%s',
+                    $decision === 'approve' ? 'Accepted' : 'Rejected',
+                    $transferId,
+                    (int) $transfer->quantity,
+                    $transfer->unit,
+                    $transfer->item_name,
+                    $remarks !== '' ? ' Note: ' . $remarks : ''
+                )
+            );
+
+            $admins = $pdo->prepare("SELECT user_id FROM User WHERE role = 'NYSCAdministrator' AND status = 'Active'");
+            $admins->execute();
+            $notify = $pdo->prepare(
+                "INSERT INTO Notification (recipient_id, type, message, related_entity_type, related_entity_id, read_status)
+                 VALUES (?, ?, ?, 'AssetTransfer', ?, 0)"
+            );
+            $notificationType = $decision === 'approve' ? 'AssetTransferCompleted' : 'AssetTransferRejected';
+            $message = sprintf(
+                'Zone %d %s dispatch TRF-%04d of %d %s of %s.',
+                $zonalId,
+                $decision === 'approve' ? 'accepted' : 'rejected',
+                $transferId,
+                (int) $transfer->quantity,
+                $transfer->unit,
+                $transfer->item_name
+            );
+            foreach ($admins->fetchAll(PDO::FETCH_COLUMN) as $recipientId) {
+                $notify->execute([$recipientId, $notificationType, $message, $transferId]);
+            }
+
+            $pdo->commit();
+        } catch (Throwable $exception) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $exception;
+        }
+    }
+
+    /**
+     * Raise an asset request from this zone to the national warehouse.
+     */
+    public function requestFromNational(int $zonalId, int $catalogItemId, int $quantity, int $userId, string $reason): void {
+        $quantity = (int) $quantity;
+        $reason = trim($reason);
+        if ($quantity < 1 || $reason === '') {
+            throw new InvalidArgumentException('Select an asset, quantity, and reason.');
+        }
+        $zone = $this->single("SELECT zonal_id, zonal_name FROM Zone WHERE zonal_id = ?", [$zonalId]);
+        if (!$zone) {
+            throw new RuntimeException('The zone could not be found.');
+        }
+        $item = $this->single("SELECT catalog_item_id, item_name FROM AssetCatalogItem WHERE catalog_item_id = ?", [$catalogItemId]);
+        if (!$item) {
+            throw new RuntimeException('The selected catalog item was not found.');
+        }
+        $pdo = Database::getInstance()->getConnection();
+        $pdo->beginTransaction();
+        try {
+            $insert = $pdo->prepare(
+                "INSERT INTO AssetRequest
+                    (catalog_item_id, requester_level, requester_id, requested_to_level,
+                     requested_to_id, scope_direction, quantity, reason, requested_by)
+                 VALUES (?, 'Zonal', ?, 'National', 0, 'ZonalToNational', ?, ?, ?)"
+            );
+            $insert->execute([$catalogItemId, $zonalId, $quantity, $reason, $userId]);
+            $requestId = (int) $pdo->lastInsertId();
+
+            $admins = $pdo->prepare("SELECT user_id FROM User WHERE role = 'NYSCAdministrator' AND status = 'Active'");
+            $admins->execute();
+            $notify = $pdo->prepare(
+                "INSERT INTO Notification (recipient_id, type, message, related_entity_type, related_entity_id, read_status)
+                 VALUES (?, 'AssetRequest', ?, 'AssetRequest', ?, 0)"
+            );
+            foreach ($admins->fetchAll(PDO::FETCH_COLUMN) as $recipientId) {
+                $notify->execute([
+                    $recipientId,
+                    sprintf('%s requested %d unit(s) of %s from the national warehouse.', $zone->zonal_name, $quantity, $item->item_name),
+                    $requestId,
+                ]);
+            }
+
+            $this->writeAudit(
+                $pdo,
+                $userId,
+                'ZoneAssetRequested',
+                'AssetRequest',
+                $requestId,
+                sprintf('Requested %d unit(s) of %s from the national warehouse.', $quantity, $item->item_name)
+            );
+
+            $pdo->commit();
+        } catch (Throwable $exception) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $exception;
+        }
+    }
+
+    private function creditZonalStock(PDO $pdo, int $catalogItemId, int $zonalId, int $quantity): void {
+        $pdo->prepare(
+            "INSERT INTO AssetStock (catalog_item_id, owner_level, owner_id, quantity, allocated_quantity)
+             VALUES (?, 'Zonal', ?, ?, ?)
+             ON DUPLICATE KEY UPDATE
+                quantity = quantity + VALUES(quantity),
+                allocated_quantity = allocated_quantity + VALUES(allocated_quantity),
+                updated_at = CURRENT_TIMESTAMP"
+        )->execute([$catalogItemId, $zonalId, $quantity, $quantity]);
+    }
+
+    private function restoreNationalStock(PDO $pdo, int $catalogItemId, int $quantity): void {
+        $select = $pdo->prepare(
+            "SELECT stock_id FROM AssetStock
+             WHERE catalog_item_id = ? AND owner_level = 'National' AND owner_id IS NULL
+             FOR UPDATE"
+        );
+        $select->execute([$catalogItemId]);
+        $stockId = $select->fetchColumn();
+        if ($stockId) {
+            $pdo->prepare("UPDATE AssetStock SET quantity = quantity + ?, updated_at = CURRENT_TIMESTAMP WHERE stock_id = ?")
+                ->execute([$quantity, $stockId]);
+        } else {
+            $pdo->prepare("INSERT INTO AssetStock (catalog_item_id, owner_level, owner_id, quantity) VALUES (?, 'National', NULL, ?)")
+                ->execute([$catalogItemId, $quantity]);
+        }
+    }
+
     public function addStock(int $zonalId, int $catalogItemId, int $quantity, int $userId, string $notes): void {
         if ($quantity < 1 || !$this->single("SELECT catalog_item_id FROM AssetCatalogItem WHERE catalog_item_id = ?", [$catalogItemId])) {
             throw new InvalidArgumentException('Select a valid asset and enter a positive quantity.');

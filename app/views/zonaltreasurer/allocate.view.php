@@ -10,9 +10,6 @@ $transferRoute = $transferRoute ?? 'fundtransfer';
 $listRoute = $listRoute ?? $transferRoute;
 $isZonalMode = $isZonalMode ?? false;
 $currentRoute = $listRoute;
-// The controller passes the real unread-announcement count + items; only
-// fall back to the legacy hardcode when it did not (e.g. direct renders).
-$unreadNotificationCount = $unreadNotificationCount ?? ($isZonalMode ? 2 : 0);
 $pageStyles = [ROOT . '/assets/css/fundtransfer.css?v=20261130'];
 
 require __DIR__ . '/../layouts/dashboard-start.view.php';
