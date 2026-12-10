@@ -72,6 +72,26 @@
     margin-left: auto;
 }
 
+.asset-actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+}
+
+.asset-filter-form {
+    margin: 0;
+}
+
+.dw-table td.asset-empty-state,
+.asset-empty-state {
+    text-align: center;
+    padding: 36px;
+    color: #9ca3af;
+}
+
 /* ── Action Buttons ─────────────────────────────────────────── */
 .am-btn {
     display: inline-flex;

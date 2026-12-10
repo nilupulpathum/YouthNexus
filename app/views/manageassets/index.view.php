@@ -20,7 +20,7 @@ $currentRoute            = 'manageassets';
 $pageStyles              = [
     ROOT . '/assets/css/divisional-workflows.css',
     ROOT . '/assets/css/divisional-tabs.css',
-    ROOT . '/assets/css/manageassets.css?v=20261210',
+    ROOT . '/assets/css/manageassets.css?v=20261212',
 ];
 $pageScripts             = [
     ROOT . '/assets/js/divisional-workflows.js',
@@ -83,7 +83,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
         </div>
     <?php endif; ?>
 
-    <div class="dw-top-actions" style="display:flex; justify-content:flex-end; align-items:center; gap:10px; margin-bottom:16px;">
+    <div class="dw-top-actions asset-actions">
         <a href="<?= ROOT ?>/manageassets/export?<?= http_build_query(['category' => $selCategory, 'search' => $searchQuery]) ?>" class="dw-button dw-button--secondary" id="btnExportReport" title="Export inventory to CSV">
             <?= yn_icon('download') ?> Export Inventory Report
         </a>
@@ -117,7 +117,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
     }
     $activeTab = in_array($_GET['tab'] ?? '', ['pending', 'catalog', 'transfers'], true) ? (string) $_GET['tab'] : '';
     ?>
-    <form method="GET" action="<?= ROOT ?>/manageassets" id="filterForm" style="margin: 0;" role="search" aria-label="Search the national asset catalog">
+    <form method="GET" action="<?= ROOT ?>/manageassets" id="filterForm" class="asset-filter-form" role="search" aria-label="Search the national asset catalog">
         <input type="hidden" name="tab" value="<?= $e($activeTab) ?>">
         <div class="am-filter-bar">
             <div class="am-search-wrap">
@@ -303,7 +303,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                         <tbody id="catalog-tbody" data-catalog-body>
                             <?php if (empty($inventory)): ?>
                                 <tr>
-                                    <td colspan="6" style="text-align:center; padding:36px; color:#9ca3af;">
+                                    <td colspan="6" class="asset-empty-state">
                                         No catalog assets matched your search filters.
                                     </td>
                                 </tr>
