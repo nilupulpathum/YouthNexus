@@ -13,7 +13,7 @@ $currentRoute = $listRoute;
 // The controller passes the real unread-announcement count + items; only
 // fall back to the legacy hardcode when it did not (e.g. direct renders).
 $unreadNotificationCount = $unreadNotificationCount ?? ($isZonalMode ? 2 : 0);
-$pageStyles = [ROOT . '/assets/css/fundtransfer.css?v=20261102'];
+$pageStyles = [ROOT . '/assets/css/fundtransfer.css?v=20261102', ROOT . '/assets/css/divisional-workflows.css'];
 
 require __DIR__ . '/../layouts/dashboard-start.view.php';
 
@@ -48,7 +48,7 @@ unset($_SESSION['form_old'], $_SESSION['form_errors']);
     <div class="ft-header-bar">
         <div class="ft-header-titles">
             <h2 class="ft-section-title"><?= $isZonalMode ? 'Zonal Fund Distribution &amp; Division Ledger' : 'National Fund Disbursement &amp; Zonal Ledger' ?></h2>
-            <p class="ft-section-desc"><?= $isZonalMode ? 'Distribute zone funds received to its divisions. Allocations post to both ledgers.' : 'Manage inter-governmental grants, RTGS clearance, and zonal treasury allocations.' ?></p>
+            <p class="ft-section-desc"><?= $isZonalMode ? 'Distribute funds to divisions. The recipient ledger is credited only after verified receipt.' : 'Manage inter-governmental grants, RTGS clearance, and zonal treasury allocations.' ?></p>
         </div>
         <div class="ft-header-actions">
             <a href="<?= ROOT ?>/<?= htmlspecialchars($transferRoute) ?>/exportledger?<?= http_build_query($filters) ?>" class="ft-btn ft-btn-outline" id="btnDownloadLedger" title="Export Ledger to CSV">
@@ -62,6 +62,10 @@ unset($_SESSION['form_old'], $_SESSION['form_errors']);
         </div>
     </div>
 
+    <?php if ($isZonalMode): ?>
+    <?php if (!empty($receiptIssueFlash)): ?><p class="dw-alert dw-alert--<?= ($receiptIssueFlash['type'] ?? '') === 'success' ? 'success' : 'error' ?>"><?= htmlspecialchars($receiptIssueFlash['message'] ?? '',ENT_QUOTES,'UTF-8') ?></p><?php endif; ?>
+    <?php $receiptIssues=$receiptIssues ?? []; $issueSender=true; $issueRoute='zonaltreasurer/respondfundreceiptissue'; $issueToken=$csrf_token; require __DIR__.'/../partials/divisional/receipt-issues.view.php'; ?>
+    <?php endif; ?>
     <!-- Stat Cards (3 Cards) -->
     <div class="ft-cards-row">
         <!-- 1. Disbursed This Quarter -->
@@ -192,7 +196,7 @@ unset($_SESSION['form_old'], $_SESSION['form_errors']);
                         </td>
                         <td class="ft-td-status">
                             <?php if ($isProcessing): ?>
-                                <span class="ft-badge ft-badge-yellow">Processing</span>
+                                <span class="ft-badge ft-badge-yellow">Awaiting receipt</span>
                             <?php elseif ($t->status === 'Completed'): ?>
                                 <span class="ft-badge ft-badge-green">Completed</span>
                             <?php else: ?>

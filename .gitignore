@@ -8,3 +8,10 @@ public/uploads/ledger-receipts/*
 
 # Local mail outbox (contains OTPs — never commit)
 app/storage/mail-outbox.log
+
+# Private inspection evidence
+storage/asset-inspection-evidence/*
+!storage/asset-inspection-evidence/.htaccess
+
+# Local recovered database includes user data; never commit
+/database/restore_youthnexus.sql

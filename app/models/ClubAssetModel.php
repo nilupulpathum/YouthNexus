@@ -47,7 +47,8 @@ class ClubAssetModel extends Model {
     public function getRequests(int $clubId): array {
         return $this->resultSet(
             "SELECT ar.*, item.item_name, item.category, item.unit,
-                    CONCAT_WS(' ', u.first_name, u.last_name) AS requester_name
+                    CONCAT_WS(' ', u.first_name, u.last_name) AS requester_name,
+                    (SELECT t.status FROM clubassetreceiptevent e JOIN AssetTransfer t ON t.transfer_id=e.transfer_id WHERE e.request_id=ar.asset_request_id AND e.event_type='Dispatch') AS dispatch_status
              FROM AssetRequest ar
              INNER JOIN AssetCatalogItem item ON item.catalog_item_id = ar.catalog_item_id
              INNER JOIN User u ON u.user_id = ar.requested_by

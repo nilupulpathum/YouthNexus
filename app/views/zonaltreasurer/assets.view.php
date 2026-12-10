@@ -41,6 +41,27 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
         <button type="button" class="dw-button dw-button--primary" data-modal-open="asset-register">Register asset</button>
     </div>
 
+    <section class="dw-panel" aria-labelledby="dispatch-assets-title">
+      <header class="dw-panel__header"><div><h2 id="dispatch-assets-title">Dispatch Assets to Division</h2><p>Dispatch deducts zonal stock; the division must confirm receipt before its inventory increases.</p></div></header>
+      <form method="post" action="<?= ROOT ?>/zonaltreasurer/dispatchasset" class="dw-filter-panel" onsubmit="return confirm('Dispatch the selected quantity to this division?');">
+        <input type="hidden" name="csrf_token" value="<?= $e($csrf_token) ?>">
+        <div class="dw-filter-grid">
+          <div class="dw-field"><label for="dispatch-division">Division</label><select id="dispatch-division" name="division_id" required><option value="">Select division</option><?php foreach ($dispatchDivisions as $d): ?><option value="<?= (int)$d->division_id ?>"><?= $e($d->division_name) ?></option><?php endforeach; ?></select></div>
+          <div class="dw-field"><label for="dispatch-item">Asset</label><select id="dispatch-item" name="catalog_item_id" required><option value="">Select item</option><?php foreach ($catalog as $c): ?><option value="<?= (int)$c->catalog_item_id ?>"><?= $e($c->item_name) ?></option><?php endforeach; ?></select></div>
+          <div class="dw-field"><label for="dispatch-quantity">Quantity</label><input id="dispatch-quantity" name="quantity" type="number" min="1" max="2147483647" required></div>
+          <div class="dw-field"><label for="dispatch-notes">Notes</label><input id="dispatch-notes" name="notes" maxlength="500"></div>
+        </div><div class="dw-filter-actions"><button class="dw-button dw-button--primary" type="submit">Dispatch asset</button></div>
+      </form>
+      <header class="dw-panel__header"><div><h2>Pending Division Requests</h2><p>Approve and dispatch the requested quantity.</p></div></header>
+      <?php if (!$divisionRequests): ?><p>No pending requests.</p><?php else: ?>
+      <div class="dw-table-wrap"><table class="dw-table"><thead><tr><th>Request</th><th>Division</th><th>Asset</th><th>Quantity</th><th>Reason</th><th>Action</th></tr></thead><tbody>
+      <?php foreach ($divisionRequests as $r): ?><tr><td>AR-<?= (int)$r->asset_request_id ?></td><td><?= $e($r->division_name) ?></td><td><?= $e($r->item_name) ?></td><td><?= (int)$r->quantity ?></td><td><?= $e($r->reason) ?></td><td><form method="post" action="<?= ROOT ?>/zonaltreasurer/dispatchasset" onsubmit="return confirm('Approve this request and dispatch its full quantity?');"><input type="hidden" name="csrf_token" value="<?= $e($csrf_token) ?>"><input type="hidden" name="request_id" value="<?= (int)$r->asset_request_id ?>"><input type="hidden" name="division_id" value="<?= (int)$r->requester_id ?>"><input type="hidden" name="catalog_item_id" value="<?= (int)$r->catalog_item_id ?>"><input type="hidden" name="quantity" value="<?= (int)$r->quantity ?>"><button class="dw-button dw-button--primary" type="submit">Approve &amp; dispatch</button></form></td></tr><?php endforeach; ?>
+      </tbody></table></div><?php endif; ?>
+    </section>
+
+    <section class="dw-panel"><header class="dw-panel__header"><div><h2>Dispatched assets awaiting receipt</h2><p>Monitor received batches and remaining quantities.</p></div></header>
+    <?php if (!$outgoingDispatches): ?><p>No outstanding dispatches.</p><?php else: ?><div class="dw-table-wrap"><table class="dw-table"><thead><tr><th>Reference</th><th>Division</th><th>Asset</th><th>Dispatched</th><th>Received</th><th>Remaining</th><th>Status</th></tr></thead><tbody><?php foreach ($outgoingDispatches as $dispatch): ?><tr><td>TRF-<?= (int)$dispatch->transfer_id ?></td><td><?= $e($dispatch->division_name) ?></td><td><?= $e($dispatch->item_name) ?></td><td><?= (int)$dispatch->quantity ?></td><td><?= (int)$dispatch->received_quantity ?></td><td><?= (int)$dispatch->quantity-(int)$dispatch->received_quantity ?></td><td><?= $dispatch->held ? 'Held — receipt issue' : 'In transit' ?></td></tr><?php endforeach; ?></tbody></table></div><?php endif; ?></section>
+    <?php $issueSender=true; $issueRoute='zonaltreasurer/respondreceiptissue'; $issueToken=$csrf_token; require __DIR__.'/../partials/divisional/receipt-issues.view.php'; ?>
     <form method="get" action="<?= ROOT ?>/zonaltreasurer/assets" class="dw-filter-panel" role="search" aria-label="Filter zonal assets">
         <h2 class="dw-filter-panel__heading">Filter Zonal Assets</h2>
         <div class="dw-filter-grid">

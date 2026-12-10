@@ -94,6 +94,8 @@ class Zonaltreasurer extends Controller {
             'zones' => $divisions, 'bankAccounts' => $model->getBankAccounts($zonalId),
             'filters' => $filters, 'nextReference' => $model->generateReferenceNumber(),
             'csrf_token' => $_SESSION['zonal_fund_csrf'],
+            'receiptIssues' => $this->model('DivisionalReceiptModel')->receiptIssues('Fund',$zonalId,true),
+            'receiptIssueFlash' => $this->pullTreasurerFlash(),
         ];
         $this->view('zonaltreasurer/allocate', $data);
     }
@@ -413,6 +415,10 @@ class Zonaltreasurer extends Controller {
         $data += ['assets' => $visible, 'categories' => array_keys($categories), 'category' => $category, 'status' => $status, 'search' => $search,
             'stats' => ['units' => $summary['units'], 'items' => $summary['items']],
             'catalog' => $catalog, 'custodians' => $custodians, 'divisions' => $divisions,
+            'dispatchDivisions' => $model->getDivisions($zonalId),
+            'divisionRequests' => $this->model('DivisionalReceiptModel')->pendingRequests($zonalId),
+            'receiptIssues' => $this->model('DivisionalReceiptModel')->receiptIssues('Asset',$zonalId,true),
+            'outgoingDispatches' => $this->model('DivisionalReceiptModel')->zoneDispatches($zonalId),
             'csrf_token' => $this->zonalCsrf(), 'flash' => $this->pullTreasurerFlash(),
             'zoneName' => ZoneOverview::zoneName($this, $zonalId)];
         $this->view('zonaltreasurer/assets', $data);
@@ -430,6 +436,45 @@ class Zonaltreasurer extends Controller {
             $this->redirect('zonaltreasurer/assets');
         }
         $this->treasurerFlash('success', 'Stock recorded in the zonal inventory.');
+        $this->redirect('zonaltreasurer/assets');
+    }
+
+    public function respondreceiptissue($id = null) {
+        $this->requireZonalTreasurer(); $this->validZonalPost('zonaltreasurer/assets');
+        try { $this->model('DivisionalReceiptModel')->progressReceiptIssue('Asset',(int)$_SESSION['zonal_id'],(int)$id,(int)$_SESSION['user_id'],true,($_POST['notes'] ?? '')); $this->treasurerFlash('success','Response sent. The division must verify and resolve the issue.'); }
+        catch (Throwable $e) { $this->treasurerFlash('error','Unable to respond to this receipt issue.'); }
+        $this->redirect('zonaltreasurer/assets');
+    }
+    public function respondfundreceiptissue($id = null) {
+        $this->requireZonalTreasurer();
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || empty($_SESSION['zonal_fund_csrf']) || !is_string($_POST['csrf_token'] ?? null) || !hash_equals($_SESSION['zonal_fund_csrf'],$_POST['csrf_token'])) $this->redirect('zonaltreasurer/allocate');
+        try { $this->model('DivisionalReceiptModel')->progressReceiptIssue('Fund',(int)$_SESSION['zonal_id'],(int)$id,(int)$_SESSION['user_id'],true,($_POST['notes'] ?? '')); $this->treasurerFlash('success','Response sent. The division must verify and resolve the issue.'); }
+        catch (Throwable $e) { $this->treasurerFlash('error','Unable to respond to the fund receipt issue.'); }
+        $this->redirect('zonaltreasurer/allocate');
+    }
+
+    private function dispatchQuantity($value): int {
+        if (!is_string($value) || !preg_match('/^[0-9]+$/D',$value) || (float)$value>2147483647 || (int)$value<1) throw new InvalidArgumentException('Dispatch quantity must be a positive whole number.');
+        return (int)$value;
+    }
+
+    public function dispatchasset() {
+        $this->requireZonalTreasurer(); $this->validZonalPost('zonaltreasurer/assets');
+        try {
+            foreach (['division_id', 'catalog_item_id', 'quantity', 'notes', 'request_id'] as $field) {
+                if (isset($_POST[$field]) && !is_string($_POST[$field])) throw new InvalidArgumentException('Invalid dispatch input.');
+            }
+            $this->model('DivisionalReceiptModel')->dispatchAsset(
+                (int)$_SESSION['zonal_id'], (int)($_POST['division_id'] ?? 0),
+                (int)($_POST['catalog_item_id'] ?? 0), $this->dispatchQuantity($_POST['quantity'] ?? null),
+                (int)$_SESSION['user_id'], substr(trim((string)($_POST['notes'] ?? '')), 0, 500),
+                (int)($_POST['request_id'] ?? 0)
+            );
+            $this->treasurerFlash('success', 'Assets dispatched. Awaiting divisional receipt confirmation.');
+        } catch (Throwable $e) {
+            error_log('Asset dispatch failed: ' . $e->getMessage());
+            $this->treasurerFlash('error', 'Dispatch could not be saved. Check stock, division and request status.');
+        }
         $this->redirect('zonaltreasurer/assets');
     }
 
