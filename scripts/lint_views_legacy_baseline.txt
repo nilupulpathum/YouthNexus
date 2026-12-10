@@ -150,18 +150,7 @@ app/views/fundtransfer/index.view.php: missing $pageScripts array before dashboa
 app/views/fundtransfer/index.view.php: load assets through the dashboard layout
 app/views/help/index.view.php: missing $pageScripts array before dashboard layout
 app/views/help/index.view.php: load assets through the dashboard layout
-app/views/manageassets/index.view.php: missing $pageScripts array before dashboard layout
-app/views/manageassets/index.view.php: load assets through the dashboard layout
 app/views/manageassets/index.view.php: static inline style: margin: 0;
-app/views/manageassets/index.view.php: static inline style: vertical-align:middle;margin-right:4px;
-app/views/manageassets/index.view.php: static inline style: width: 32px;
-app/views/manageassets/index.view.php: static inline style: text-align: right;
-app/views/manageassets/index.view.php: static inline style: text-align: right;
-app/views/manageassets/index.view.php: static inline style: text-align: right;
-app/views/manageassets/index.view.php: static inline style: text-align: right;
-app/views/manageassets/index.view.php: static inline style: text-align: center; padding: 36px; color: #9ca3af;
-app/views/manageassets/index.view.php: static inline style: text-align: center; padding: 36px; color: #9ca3af;
-app/views/manageassets/index.view.php: static inline style: justify-content: flex-end;
 app/views/manageevents/list.view.php: static inline style: margin-right:3px;vertical-align:-1px;
 app/views/manageevents/list.view.php: static inline style: color:var(--db-text-grey);font-size:11px;
 app/views/manageevents/list.view.php: static inline style: font-weight:400;color:var(--db-text-grey)

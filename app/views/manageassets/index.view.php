@@ -83,7 +83,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
         </div>
     <?php endif; ?>
 
-    <div class="dw-top-actions" style="display:flex; justify-content:flex-end; align-items:center; gap:10px; margin-bottom:16px;">
+    <div class="dw-top-actions">
         <a href="<?= ROOT ?>/manageassets/export?<?= http_build_query(['category' => $selCategory, 'search' => $searchQuery]) ?>" class="dw-button dw-button--secondary" id="btnExportReport" title="Export inventory to CSV">
             <?= yn_icon('download') ?> Export Inventory Report
         </a>
@@ -303,8 +303,13 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                         <tbody id="catalog-tbody" data-catalog-body>
                             <?php if (empty($inventory)): ?>
                                 <tr>
-                                    <td colspan="6" style="text-align:center; padding:36px; color:#9ca3af;">
-                                        No catalog assets matched your search filters.
+                                    <td colspan="6">
+                                        <?php
+                                        $emptyTitle = 'No catalog assets matched your search filters.';
+                                        $emptyMessage = 'Try changing the current search or filters.';
+                                        $emptyVisible = true;
+                                        require __DIR__ . '/../partials/divisional/empty-state.view.php';
+                                        ?>
                                     </td>
                                 </tr>
                             <?php else: ?>

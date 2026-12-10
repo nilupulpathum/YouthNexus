@@ -467,3 +467,11 @@ button[data-review-request]:hover,
   border-color: var(--dw-primary-dark, #2444bd) !important;
   color: #ffffff !important;
 }
+
+.dw-top-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
