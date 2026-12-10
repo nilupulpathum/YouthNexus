@@ -4,7 +4,9 @@
  *
  * A dashboard view should set optional variables before including this file:
  * $title, $pageTitle, $pageDescription, $currentRoute, $userRole,
- * $userName, $userEmail, and $unreadNotificationCount.
+ * $userName, $userEmail. The notification count/menu is always derived from
+ * the signed-in user's unread announcements here, so it stays identical
+ * across every dashboard module.
  */
 
 // yn_icon() must exist for every dashboard page — views (e.g. manageevents)
@@ -18,7 +20,13 @@ $currentRoute = $currentRoute ?? trim((string) ($_GET['url'] ?? 'home'), '/');
 $userRole = $userRole ?? ($_SESSION['user_role'] ?? 'UnassignedUser');
 $userName = $userName ?? ($_SESSION['user_name'] ?? 'YouthNexus User');
 $userEmail = $userEmail ?? ($_SESSION['user_email'] ?? '');
-$unreadNotificationCount = (int) ($unreadNotificationCount ?? 0);
+// The header bell and the Announcements sidebar badge are page-independent:
+// always use the real unread-announcement count. A page-level view must not
+// repurpose these variables for its own stats (pending approvals, low stock,
+// etc.) — that made the badge change when switching modules.
+$headerNotif = ZoneOverview::headerNotifications();
+$unreadNotificationCount = (int) ($headerNotif['count'] ?? 0);
+$headerNotifications = is_array($headerNotif['items'] ?? null) ? $headerNotif['items'] : [];
 // Zonal, divisional and NYSC actors have no Social CV: their avatar
 // "My profile" link goes to Profile Settings, which opens on the
 // Edit Profile pane

@@ -137,8 +137,8 @@ class ZoneFundModel extends Model {
         );
     }
 
-    public function generateReferenceNumber(string $method = 'RTGS'): string {
-        $prefix = (strtoupper($method) === 'RTGS') ? 'TRF' : 'CHQ';
+    public function generateReferenceNumber(): string {
+        $prefix = 'TRF';
         $like = "{$prefix}-" . date('Y') . '-%';
         $last = $this->single(
             "SELECT reference_no FROM FundAllocation
@@ -165,7 +165,6 @@ class ZoneFundModel extends Model {
         $bankId = (int) ($data['bank_account_id'] ?? 0);
         $amount = trim((string) ($data['amount'] ?? ''));
         $date = trim($data['transfer_date'] ?? '');
-        $method = in_array($data['method'] ?? '', ['RTGS', 'ChequeSLIPS'], true) ? $data['method'] : 'RTGS';
         $reference = trim($data['reference'] ?? '');
         $purpose = trim($data['purpose'] ?? '');
 
@@ -195,7 +194,7 @@ class ZoneFundModel extends Model {
             throw new InvalidArgumentException('A purpose is required.');
         }
         if ($reference === '') {
-            $reference = $this->generateReferenceNumber($method);
+            $reference = $this->generateReferenceNumber();
         }
         $dup = $this->single("SELECT allocation_id FROM FundAllocation WHERE reference_no = ? LIMIT 1", [$reference]);
         if ($dup) {
@@ -224,10 +223,10 @@ class ZoneFundModel extends Model {
             $alloc = $pdo->prepare(
                 "INSERT INTO FundAllocation (from_level, from_id, to_level, to_id,
                     source_bank_account_id, amount, transfer_date, reference_no,
-                    disbursement_method, purpose_description, status, authorized_by, created_at)
-                 VALUES ('Zonal', ?, 'Divisional', ?, ?, ?, ?, ?, ?, ?, 'Processing', ?, NOW())"
+                    purpose_description, status, authorized_by, created_at)
+                 VALUES ('Zonal', ?, 'Divisional', ?, ?, ?, ?, ?, ?, 'Processing', ?, NOW())"
             );
-            $alloc->execute([$zonalId, $divisionId, $bankId, $amount, $date, $reference, $method, $purpose, $userId]);
+            $alloc->execute([$zonalId, $divisionId, $bankId, $amount, $date, $reference, $purpose, $userId]);
             $allocationId = (int) $pdo->lastInsertId();
 
             $out = $pdo->prepare(

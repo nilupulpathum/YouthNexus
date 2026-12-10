@@ -9,7 +9,6 @@ $title                   = $title ?? 'Audit Report — YouthNexus';
 $pageTitle               = $pageTitle ?? 'Annual Financial Audit Report';
 $pageDescription         = $pageDescription ?? 'Math verification, red flags and sign-off for the selected entity & financial year.';
 $currentRoute            = 'audit';
-$unreadNotificationCount = 0;
 $pageStyles              = [ROOT . '/assets/css/annualaudit.css?v=20260929'];
 
 require __DIR__ . '/../layouts/dashboard-start.view.php';

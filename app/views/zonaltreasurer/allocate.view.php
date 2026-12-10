@@ -10,10 +10,7 @@ $transferRoute = $transferRoute ?? 'fundtransfer';
 $listRoute = $listRoute ?? $transferRoute;
 $isZonalMode = $isZonalMode ?? false;
 $currentRoute = $listRoute;
-// The controller passes the real unread-announcement count + items; only
-// fall back to the legacy hardcode when it did not (e.g. direct renders).
-$unreadNotificationCount = $unreadNotificationCount ?? ($isZonalMode ? 2 : 0);
-$pageStyles = [ROOT . '/assets/css/fundtransfer.css?v=20261102', ROOT . '/assets/css/divisional-workflows.css'];
+$pageStyles = [ROOT . '/assets/css/fundtransfer.css?v=20261130', ROOT . '/assets/css/divisional-workflows.css'];
 
 require __DIR__ . '/../layouts/dashboard-start.view.php';
 
@@ -151,7 +148,7 @@ unset($_SESSION['form_old'], $_SESSION['form_errors']);
                 <tr>
                     <th>DATE &amp; REF</th>
                     <th><?= $isZonalMode ? 'TARGET DIVISION' : 'TARGET ZONAL OFFICE' ?></th>
-                    <th>METHOD &amp; ACCOUNT</th>
+                    <th>ACCOUNT &amp; PURPOSE</th>
                     <th>AMOUNT (LKR)</th>
                     <th>STATUS</th>
                     <th>ACTIONS</th>
@@ -171,9 +168,7 @@ unset($_SESSION['form_old'], $_SESSION['form_errors']);
                 <?php else: ?>
                     <?php foreach ($transfers as $t):
                         $isProcessing = ($t->status === 'Processing');
-                        $methodText   = ($t->disbursement_method === 'RTGS')
-                            ? ('BOC Direct / RTGS - ' . substr($t->account_number ?? '0000', -4))
-                            : ('Gov Cheque / SLIPS - ' . substr($t->reference_no, -6));
+                        $accountText  = 'A/C •••• ' . substr($t->account_number ?? '0000', -4);
                         $hubDetail    = trim(($t->target_province ?? '') . (!empty($t->target_hub_name) ? ' - ' . $t->target_hub_name : ''));
                     ?>
                     <tr class="ft-row" id="rowAlloc<?= (int)$t->allocation_id ?>">
@@ -186,7 +181,7 @@ unset($_SESSION['form_old'], $_SESSION['form_errors']);
                             <div class="ft-val-sub"><?= htmlspecialchars($hubDetail ?: 'Zonal Administrative Hub') ?></div>
                         </td>
                         <td class="ft-td-method">
-                            <div class="ft-val-method"><?= htmlspecialchars($methodText) ?></div>
+                            <div class="ft-val-method"><?= htmlspecialchars($accountText) ?></div>
                             <div class="ft-val-sub" title="<?= htmlspecialchars($t->purpose_description) ?>">
                                 <?= htmlspecialchars(mb_strimwidth($t->purpose_description, 0, 42, '…')) ?>
                             </div>
@@ -215,7 +210,6 @@ unset($_SESSION['form_old'], $_SESSION['form_errors']);
                                 data-bank="<?= htmlspecialchars($t->bank_name ?? 'Bank of Ceylon', ENT_QUOTES) ?>"
                                 data-branch="<?= htmlspecialchars($t->branch_name ?? 'Colombo Fort', ENT_QUOTES) ?>"
                                 data-account="<?= htmlspecialchars($t->account_number ?? '', ENT_QUOTES) ?>"
-                                data-method="<?= htmlspecialchars(($t->disbursement_method === 'RTGS') ? 'BOC SLIPS / RTGS Direct' : 'Gov Cheque / SLIPS', ENT_QUOTES) ?>"
                                 data-authorized="<?= htmlspecialchars($t->authorized_by_name ? $t->authorized_by_name . ' (' . ($t->authorizer_role ?? 'NYSC Admin') . ')' : 'NYSC Administrator', ENT_QUOTES) ?>"
                                 data-purpose="<?= htmlspecialchars($t->purpose_description, ENT_QUOTES) ?>"
                                 id="btnViewAlloc<?= (int)$t->allocation_id ?>">
@@ -262,7 +256,6 @@ unset($_SESSION['form_old'], $_SESSION['form_errors']);
         <!-- Popup Form Body -->
         <form method="POST" action="<?= ROOT ?>/<?= htmlspecialchars($transferRoute) ?>/create" id="fundAllocationForm" class="ft-popup-body">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token, ENT_QUOTES) ?>">
-            <input type="hidden" name="disbursement_method" id="selectedMethodInput" value="RTGS">
 
             <div id="allocErrorAlert" class="ft-alert ft-alert-error" hidden></div>
 
@@ -311,23 +304,10 @@ unset($_SESSION['form_old'], $_SESSION['form_errors']);
                 </div>
             </div>
 
-            <!-- Reference + Method Row -->
-            <div class="ft-form-row">
-                <div class="ft-field">
-                    <label for="alloc_reference">Reference / Cheque No. <span class="ft-required">*</span></label>
-                    <input type="text" class="ft-input" name="reference" id="alloc_reference" value="<?= htmlspecialchars($nextReference) ?>" required>
-                </div>
-                <div class="ft-field">
-                    <label>Disbursement Method <span class="ft-required">*</span></label>
-                    <div class="ft-methods">
-                        <button type="button" class="ft-method-btn ft-method-selected" data-method="RTGS" id="btnMethodRTGS">
-                            BOC Direct / RTGS
-                        </button>
-                        <button type="button" class="ft-method-btn" data-method="ChequeSLIPS" id="btnMethodCheque">
-                            Cheque / SLIPS
-                        </button>
-                    </div>
-                </div>
+            <!-- Reference -->
+            <div class="ft-field">
+                <label for="alloc_reference">Reference / Cheque No. <span class="ft-required">*</span></label>
+                <input type="text" class="ft-input" name="reference" id="alloc_reference" value="<?= htmlspecialchars($nextReference) ?>" required>
             </div>
 
             <!-- Purpose & Description -->
@@ -412,10 +392,6 @@ unset($_SESSION['form_old'], $_SESSION['form_errors']);
                 <div class="ft-detail-row">
                     <span class="ft-dk">Reference / Cheque No.</span>
                     <span class="ft-dv" id="dtModalRef2">TRF-2026-0048</span>
-                </div>
-                <div class="ft-detail-row">
-                    <span class="ft-dk">Payment Method</span>
-                    <span class="ft-dv" id="dtModalMethod">BOC SLIPS / RTGS Direct</span>
                 </div>
                 <div class="ft-detail-row">
                     <span class="ft-dk">Date of Transfer</span>

@@ -54,7 +54,43 @@ class Financereceipt extends Controller {
             http_response_code(403);
             exit('You are not permitted to view this receipt.');
         }
-        $path = FinanceReceiptStorage::resolvePath($url !== false ? (string) $url : null);
+        $this->streamReceipt($url !== false ? (string) $url : null, 'receipt-' . $entryId);
+    }
+
+    /**
+     * Serve the receipt uploaded with a National FundAllocation transfer.
+     * Only NYSC administrators can open national fund-allocation receipts.
+     */
+    public function showallocation($allocationId = null): void {
+        if (empty($_SESSION['user_id'])) {
+            $this->redirect('auth/signin');
+        }
+        if (($_SESSION['user_role'] ?? '') !== 'NYSCAdministrator') {
+            http_response_code(403);
+            exit('You are not permitted to view this receipt.');
+        }
+
+        $allocationId = (int) $allocationId;
+        if ($allocationId < 1) {
+            http_response_code(403);
+            exit('You are not permitted to view this receipt.');
+        }
+
+        $pdo = Database::getInstance()->getConnection();
+        $actor = $pdo->prepare("SELECT 1 FROM User WHERE user_id=? AND role='NYSCAdministrator' AND status='Active'");
+        $actor->execute([(int) $_SESSION['user_id']]);
+        if (!$actor->fetchColumn()) { http_response_code(403); exit('Your administrator assignment is no longer valid.'); }
+        $statement = $pdo->prepare(
+            "SELECT receipt_url FROM FundAllocation WHERE allocation_id = ? AND from_level = 'National' LIMIT 1"
+        );
+        $statement->execute([$allocationId]);
+        $url = $statement->fetchColumn();
+
+        $this->streamReceipt($url !== false ? (string) $url : null, 'allocation-' . $allocationId);
+    }
+
+    private function streamReceipt(?string $url, string $filenameBase): void {
+        $path = FinanceReceiptStorage::resolvePath($url);
         if (!$path) {
             http_response_code(404);
             exit('The receipt was not found.');
@@ -68,7 +104,7 @@ class Financereceipt extends Controller {
         }
 
         $extension = strtolower((string) pathinfo($path, PATHINFO_EXTENSION));
-        $filename = 'receipt-' . (int) $entryId . '.' . $extension;
+        $filename = $filenameBase . '.' . $extension;
         header('Content-Type: ' . $mime);
         header('Content-Disposition: inline; filename="' . $filename . '"');
         header('Content-Length: ' . filesize($path));

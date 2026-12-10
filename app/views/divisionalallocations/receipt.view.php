@@ -110,7 +110,7 @@
                 <div class="info-card">
                     <h3>Payment &amp; Source Account</h3>
                     <div class="data-row"><span class="k">Reference No:</span><span class="v"><?= htmlspecialchars($transfer->reference_no) ?></span></div>
-                    <div class="data-row"><span class="k">Disbursement Method:</span><span class="v"><?= ($transfer->disbursement_method === 'RTGS') ? 'Bank Transfer (Direct / RTGS)' : 'Cheque / SLIPS' ?></span></div>
+                    <div class="data-row"><span class="k">Disbursement Method:</span><span class="v"><?= match ($transfer->disbursement_method ?? null) { 'RTGS' => 'Bank Transfer (Direct / RTGS)', 'ChequeSLIPS' => 'Cheque / SLIPS', default => 'Not recorded' } ?></span></div>
                     <div class="data-row"><span class="k">Source Bank:</span><span class="v"><?= htmlspecialchars($transfer->bank_name ?? 'Divisional Account') ?></span></div>
                     <div class="data-row"><span class="k">Source Account:</span><span class="v"><?= !empty($transfer->account_number) ? '•••• '.htmlspecialchars(substr($transfer->account_number,-4)) : '—' ?></span></div>
                     <div class="data-row"><span class="k">Recipient Bank:</span><span class="v"><?= htmlspecialchars($transfer->recipient_bank_name ?? 'Not recorded (legacy)') ?></span></div>

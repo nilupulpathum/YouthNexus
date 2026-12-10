@@ -10,9 +10,8 @@ $pageTitle               = $pageTitle ?? 'Club Receiving Accounts';
 $pageDescription         = $pageDescription ?? 'Manage and verify receiving bank accounts for registered youth clubs.';
 $currentRoute            = 'divisionalallocations';
 $transferRoute           = 'divisionalallocations';
-$unreadNotificationCount = 0;
 $pageStyles              = [
-    ROOT . '/assets/css/fundtransfer.css?v=20261102',
+    ROOT . '/assets/css/fundtransfer.css?v=20261130',
     ROOT . '/assets/css/divisional-workflows.css',
     ROOT . '/assets/css/divisional-allocations.css?v=stage63'
 ];

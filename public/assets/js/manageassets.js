@@ -15,9 +15,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const btnOpenAddStock = document.getElementById('btnOpenAddStock');
     const btnOpenDistribute = document.getElementById('btnOpenDistribute');
     const btnRunReconcile = document.getElementById('btnRunReconcile');
-    const searchInput = document.getElementById('assetSearchInput');
-    const filterCategory = document.getElementById('filterCategory');
-    const filterZone = document.getElementById('filterZone');
     const filterForm = document.getElementById('filterForm');
 
     // Add Stock Form Elements
@@ -284,36 +281,84 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // ── RECONCILIATION BUTTON ─────────────────────────────────
     if (btnRunReconcile) {
+        const reconcileLabel = btnRunReconcile.innerHTML;
         btnRunReconcile.addEventListener('click', function (e) {
             e.preventDefault();
-            btnRunReconcile.textContent = '⏳ Reconciling...';
+            btnRunReconcile.textContent = 'Reconciling...';
             btnRunReconcile.style.pointerEvents = 'none';
 
             fetch(`${config.rootUrl}/manageassets/reconcile`)
                 .then(res => res.json())
                 .then(res => {
-                    btnRunReconcile.innerHTML = '⇄ Run Zonal Reconciliation';
+                    btnRunReconcile.innerHTML = reconcileLabel;
                     btnRunReconcile.style.pointerEvents = '';
                     if (res.success) {
                         showToast(res.message);
                     }
                 })
                 .catch(() => {
-                    btnRunReconcile.innerHTML = '⇄ Run Zonal Reconciliation';
+                    btnRunReconcile.innerHTML = reconcileLabel;
                     btnRunReconcile.style.pointerEvents = '';
                     showToast('Reconciliation check completed.', false);
                 });
         });
     }
 
-    // ── SEARCH DEBOUNCE / SUBMIT ──────────────────────────────
-    let searchTimeout;
-    if (searchInput && filterForm) {
-        searchInput.addEventListener('input', function () {
-            clearTimeout(searchTimeout);
-            searchTimeout = setTimeout(() => {
-                filterForm.submit();
-            }, 600);
+    // ── REVIEW ZONE REQUEST MODAL ─────────────────────────────
+    const zoneReviewForm = document.querySelector('[data-review-zone-form]');
+    document.querySelectorAll('[data-review-zrequest]').forEach(btn => {
+        btn.addEventListener('click', function () {
+            if (!zoneReviewForm) return;
+            zoneReviewForm.action = zoneReviewForm.dataset.decisionBase + btn.dataset.requestId;
+            const setText = (selector, value) => {
+                const el = zoneReviewForm.querySelector(selector);
+                if (el) el.textContent = value || '';
+            };
+            setText('[data-review-ref]', btn.dataset.requestRef);
+            setText('[data-review-zone]', btn.dataset.zone);
+            setText('[data-review-item]', btn.dataset.item);
+            setText('[data-review-quantity]', btn.dataset.quantityLabel);
+            setText('[data-review-available]', btn.dataset.availableLabel);
+            setText('[data-review-reason]', btn.dataset.reason);
+            setText('[data-review-requester]', btn.dataset.requester);
+            setText('[data-review-date]', btn.dataset.dateLabel);
+        });
+    });
+
+    const zoneDecision = document.querySelector('[data-zrequest-decision]');
+    const zoneRemarks = document.querySelector('[data-zrequest-remarks]');
+    const zoneRemarksRequired = document.querySelector('[data-zrequest-remarks-required]');
+    function updateZoneDecision() {
+        const rejecting = zoneDecision && zoneDecision.value === 'reject';
+        if (zoneRemarks) zoneRemarks.required = rejecting;
+        if (zoneRemarksRequired) zoneRemarksRequired.hidden = !rejecting;
+    }
+    if (zoneDecision) zoneDecision.addEventListener('change', updateZoneDecision);
+    updateZoneDecision();
+
+    // ── FILTER & SEARCH (Fund Transfer parity) ────────────────
+    // Search submits on Enter; filter dropdowns auto-submit on change.
+    if (filterForm) {
+        filterForm.addEventListener('submit', function () {
+            const tabInput = filterForm.querySelector('input[name="tab"]');
+            if (!tabInput) return;
+            try {
+                tabInput.value = new URL(window.location.href).searchParams.get('tab') || '';
+            } catch (error) {
+                // Older browsers keep the server-rendered tab value.
+            }
+        });
+    }
+    const filterSelects = document.querySelectorAll('#amFilterPanel select');
+    if (filterForm && filterSelects.length) {
+        filterSelects.forEach(function (select) {
+            select.addEventListener('change', function () {
+                if (typeof filterForm.requestSubmit === 'function') {
+                    filterForm.requestSubmit();
+                } else {
+                    filterForm.submit();
+                }
+            });
         });
     }
 
@@ -437,5 +482,10 @@ document.addEventListener('DOMContentLoaded', function () {
         showToast(flashSuccessEl.value, false);
     } else if (flashErrorEl && flashErrorEl.value) {
         showToast(flashErrorEl.value, true);
+    }
+
+    // Seat the tab tables into their first page on load.
+    if (window.ynPager && typeof window.ynPager.update === 'function') {
+        window.ynPager.update();
     }
 });

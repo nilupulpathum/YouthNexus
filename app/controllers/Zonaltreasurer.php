@@ -133,7 +133,6 @@ class Zonaltreasurer extends Controller {
                 'bank_account_id' => $_POST['bank_account_id'] ?? 0,
                 'amount' => str_replace([',', ' '], '', trim($_POST['amount'] ?? '')),
                 'transfer_date' => $_POST['transfer_date'] ?? '',
-                'method' => $_POST['disbursement_method'] ?? 'RTGS',
                 'reference' => $_POST['reference'] ?? '',
                 'purpose' => $_POST['purpose'] ?? '',
             ]);
@@ -151,9 +150,8 @@ class Zonaltreasurer extends Controller {
 
     public function getreference() {
         $this->requireZonalTreasurer();
-        $method = is_string($_GET['method'] ?? null) ? $_GET['method'] : 'RTGS';
         header('Content-Type: application/json');
-        echo json_encode(['success' => true, 'reference' => $this->model('ZoneFundModel')->generateReferenceNumber($method)]);
+        echo json_encode(['success' => true, 'reference' => $this->model('ZoneFundModel')->generateReferenceNumber()]);
     }
 
     public function exportledger() {
@@ -412,13 +410,21 @@ class Zonaltreasurer extends Controller {
             'zonaltreasurer/assets'
         );
         $summary = $model->getAssetSummary($zonalId);
+        $incoming = $model->getIncomingTransfers($zonalId, 100);
+        $pendingIncoming = 0;
+        foreach ($incoming as $transfer) {
+            if ($transfer->status === 'Pending') {
+                $pendingIncoming++;
+            }
+        }
         $data += ['assets' => $visible, 'categories' => array_keys($categories), 'category' => $category, 'status' => $status, 'search' => $search,
-            'stats' => ['units' => $summary['units'], 'items' => $summary['items']],
+            'stats' => ['units' => $summary['units'], 'items' => $summary['items'], 'incoming_pending' => $pendingIncoming],
             'catalog' => $catalog, 'custodians' => $custodians, 'divisions' => $divisions,
             'dispatchDivisions' => $model->getDivisions($zonalId),
             'divisionRequests' => $this->model('DivisionalReceiptModel')->pendingRequests($zonalId),
             'receiptIssues' => $this->model('DivisionalReceiptModel')->receiptIssues('Asset',$zonalId,true),
             'outgoingDispatches' => $this->model('DivisionalReceiptModel')->zoneDispatches($zonalId),
+            'incomingTransfers' => $incoming,
             'csrf_token' => $this->zonalCsrf(), 'flash' => $this->pullTreasurerFlash(),
             'zoneName' => ZoneOverview::zoneName($this, $zonalId)];
         $this->view('zonaltreasurer/assets', $data);
@@ -490,6 +496,60 @@ class Zonaltreasurer extends Controller {
             $this->redirect('zonaltreasurer/assets');
         }
         $this->treasurerFlash('success', 'Custody transfer recorded for the zonal asset.');
+        $this->redirect('zonaltreasurer/assets');
+    }
+
+    public function decideincoming($id = null) {
+        $this->requireZonalTreasurer();
+        $this->validZonalPost('zonaltreasurer/assets');
+
+        $transferId = (int) $id;
+        $decision = (string) ($_POST['decision'] ?? '');
+        $remarks = trim((string) ($_POST['remarks'] ?? ''));
+
+        if ($transferId < 1 || !in_array($decision, ['approve', 'reject'], true)
+            || ($decision === 'reject' && strlen($remarks) < 5)) {
+            $this->treasurerFlash('error', 'Select a decision and provide remarks (at least 5 characters) when rejecting.');
+            $this->redirect('zonaltreasurer/assets');
+        }
+
+        try {
+            $this->model('ZoneTreasuryModel')->decideIncomingTransfer(
+                (int) ($_SESSION['zonal_id'] ?? 0),
+                $transferId,
+                (int) $_SESSION['user_id'],
+                $decision,
+                $remarks
+            );
+        } catch (InvalidArgumentException | RuntimeException $e) {
+            $this->treasurerFlash('error', $e->getMessage());
+            $this->redirect('zonaltreasurer/assets');
+        }
+
+        $this->treasurerFlash('success', $decision === 'approve'
+            ? 'The incoming dispatch was accepted and added to the zonal inventory.'
+            : 'The incoming dispatch was rejected and the stock was returned to national.');
+        $this->redirect('zonaltreasurer/assets');
+    }
+
+    public function requestnational() {
+        $this->requireZonalTreasurer();
+        $this->validZonalPost('zonaltreasurer/assets');
+
+        try {
+            $this->model('ZoneTreasuryModel')->requestFromNational(
+                (int) ($_SESSION['zonal_id'] ?? 0),
+                (int) ($_POST['catalog_item_id'] ?? 0),
+                (int) ($_POST['quantity'] ?? 0),
+                (int) $_SESSION['user_id'],
+                trim((string) ($_POST['reason'] ?? ''))
+            );
+        } catch (InvalidArgumentException | RuntimeException $e) {
+            $this->treasurerFlash('error', $e->getMessage());
+            $this->redirect('zonaltreasurer/assets');
+        }
+
+        $this->treasurerFlash('success', 'The asset request was sent to the national warehouse.');
         $this->redirect('zonaltreasurer/assets');
     }
 

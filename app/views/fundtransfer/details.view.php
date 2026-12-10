@@ -7,8 +7,7 @@ $title                   = $title ?? 'Transfer Details — YouthNexus';
 $pageTitle               = 'Transaction Details: ' . htmlspecialchars($transfer->reference_no);
 $pageDescription         = 'Fund disbursement transaction voucher and audit record';
 $currentRoute            = 'fundtransfer';
-$unreadNotificationCount = 0;
-$pageStyles              = [ROOT . '/assets/css/fundtransfer.css?v=20261102'];
+$pageStyles              = [ROOT . '/assets/css/fundtransfer.css?v=20261130'];
 
 require __DIR__ . '/../layouts/dashboard-start.view.php';
 
@@ -102,10 +101,6 @@ $isCompleted = ($transfer->status === 'Completed');
                 <div class="ft-detail-row">
                     <span class="ft-dk">Reference No.</span>
                     <span class="ft-dv"><strong><?= htmlspecialchars($transfer->reference_no) ?></strong></span>
-                </div>
-                <div class="ft-detail-row">
-                    <span class="ft-dk">Payment Method</span>
-                    <span class="ft-dv"><?= ($transfer->disbursement_method === 'RTGS') ? 'BOC SLIPS / RTGS Direct' : 'Gov Cheque / SLIPS' ?></span>
                 </div>
                 <div class="ft-detail-row">
                     <span class="ft-dk">Value Date</span>

@@ -9,6 +9,7 @@
     const config = window.YouthNexusFundTransfer || {
         rootUrl: '',
         csrfToken: '',
+        budgetOpenOnLoad: false,
     };
 
     const route = config.route || 'fundtransfer';
@@ -45,10 +46,6 @@
     const allocErrorAlert        = $('allocErrorAlert');
     const allocAmountInp         = $('alloc_amount');
     const allocWordsDiv          = $('alloc_amount_words');
-    const methodInput            = $('selectedMethodInput');
-    const btnMethodRTGS          = $('btnMethodRTGS');
-    const btnMethodCheque        = $('btnMethodCheque');
-    const allocRefInput          = $('alloc_reference');
     const allocZoneSelect        = $('alloc_zone_id');
     const recipientAccountBox    = $('recipientAccountBox');
     const recipientEmptyState    = $('recipientEmptyState');
@@ -176,39 +173,67 @@
         });
     }
 
-    // Method selection toggles
-    function setMethod(method) {
-        if (!methodInput) return;
-        methodInput.value = method;
+    // ── Modal 0: Edit Annual Budget ───────────────────────────
+    const budgetModal      = $('budgetEditModal');
+    const btnEditBudget    = $('btnEditBudget');
+    const btnCloseBudget   = $('btnCloseBudgetModal');
+    const btnCancelBudget  = $('btnCancelBudgetModal');
+    const budgetErrorAlert = $('budgetErrorAlert');
+    const budgetAmountInp  = $('budget_amount');
 
-        if (btnMethodRTGS && btnMethodCheque) {
-            if (method === 'RTGS') {
-                btnMethodRTGS.classList.add('ft-method-selected');
-                btnMethodCheque.classList.remove('ft-method-selected');
-            } else {
-                btnMethodCheque.classList.add('ft-method-selected');
-                btnMethodRTGS.classList.remove('ft-method-selected');
+    function openBudgetModal() {
+        if (!budgetModal) return;
+        budgetModal.hidden = false;
+        budgetModal.setAttribute('aria-hidden', 'false');
+        document.body.style.overflow = 'hidden';
+        if (budgetErrorAlert) budgetErrorAlert.hidden = true;
+        setTimeout(() => {
+            if (budgetAmountInp) {
+                budgetAmountInp.focus();
+                budgetAmountInp.select();
             }
-        }
-
-        // Fetch sequential reference for selected method
-        fetch(`${config.rootUrl}/${route}/getreference?method=${encodeURIComponent(method)}`, {
-            headers: { 'Accept': 'application/json' }
-        })
-        .then(res => res.json())
-        .then(data => {
-            if (data.success && data.reference && allocRefInput) {
-                allocRefInput.value = data.reference;
-            }
-        })
-        .catch(() => {});
+        }, 80);
     }
 
-    if (btnMethodRTGS) {
-        btnMethodRTGS.addEventListener('click', () => setMethod('RTGS'));
+    function closeBudgetModal() {
+        if (!budgetModal) return;
+        budgetModal.hidden = true;
+        budgetModal.setAttribute('aria-hidden', 'true');
+        document.body.style.overflow = '';
     }
-    if (btnMethodCheque) {
-        btnMethodCheque.addEventListener('click', () => setMethod('ChequeSLIPS'));
+
+    if (btnEditBudget)   btnEditBudget.addEventListener('click', openBudgetModal);
+    if (btnCloseBudget)  btnCloseBudget.addEventListener('click', closeBudgetModal);
+    if (btnCancelBudget) btnCancelBudget.addEventListener('click', closeBudgetModal);
+
+    if (budgetModal) {
+        budgetModal.addEventListener('click', e => {
+            if (e.target === budgetModal) closeBudgetModal();
+        });
+    }
+
+    if (config.budgetOpenOnLoad) openBudgetModal();
+
+    if (budgetAmountInp) {
+        budgetAmountInp.addEventListener('blur', function () {
+            const clean = this.value.replace(/,/g, '').replace(/[^\d.]/g, '');
+            const parsed = parseFloat(clean);
+            if (!isNaN(parsed)) {
+                this.value = parsed.toLocaleString('en-US', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                });
+            }
+        });
+    }
+
+    const btnResetBudgetZero = $('btnResetBudgetZero');
+    if (btnResetBudgetZero && budgetAmountInp) {
+        btnResetBudgetZero.addEventListener('click', function () {
+            budgetAmountInp.value = '0.00';
+            budgetAmountInp.focus();
+            budgetAmountInp.select();
+        });
     }
 
     // Amount input formatting & word generator
@@ -228,6 +253,17 @@
     if (allocForm) {
         allocForm.addEventListener('submit', async function (e) {
             e.preventDefault();
+
+            // Mandatory transfer receipt upload
+            const receiptInput = $('alloc_receipt');
+            if (receiptInput && (!receiptInput.files || receiptInput.files.length === 0)) {
+                if (allocErrorAlert) {
+                    allocErrorAlert.textContent = 'A receipt upload is mandatory.';
+                    allocErrorAlert.hidden = false;
+                }
+                receiptInput.focus();
+                return;
+            }
 
             // Strict client-side guard: recipient account must be verified and set
             if (!recipientIdInput || !recipientIdInput.value) {
@@ -289,6 +325,7 @@
     const btnCloseDt   = $('btnCloseDetailsModal');
     const btnCloseDt2  = $('btnCloseDetailsModal2');
     const btnReceiptDl = $('btnReceiptDownload');
+    const btnViewReceipt = $('btnViewReceipt');
 
     function openDetailsModal(data) {
         if (!dtModal) return;
@@ -313,7 +350,6 @@
         setT('dtModalBank', data.recipientBank || data.bank);
         setT('dtModalBranch', data.recipientBranch || data.branch);
         setT('dtModalAccount', data.recipientAccount || data.account);
-        setT('dtModalMethod', data.method);
         setT('dtModalDate', data.date);
         setT('dtModalAuthorized', data.authorized);
         setT('dtModalPurpose', data.purpose);
@@ -333,6 +369,19 @@
         // Receipt Download Link
         if (btnReceiptDl) {
             btnReceiptDl.href = `${config.rootUrl}/${route}/receipt/${data.id}`;
+        }
+
+        // Uploaded transfer receipt (optional/legacy rows may not have one)
+        if (btnViewReceipt) {
+            if (data.receipt) {
+                btnViewReceipt.href = data.receipt.startsWith('http')
+                    ? data.receipt
+                    : `${config.rootUrl}${data.receipt}`;
+                btnViewReceipt.hidden = false;
+            } else {
+                btnViewReceipt.hidden = true;
+                btnViewReceipt.removeAttribute('href');
+            }
         }
 
         dtModal.hidden = false;
@@ -378,9 +427,9 @@
                 bank:             this.dataset.bank,
                 branch:           this.dataset.branch,
                 account:          this.dataset.account,
-                method:           this.dataset.method,
                 authorized:       this.dataset.authorized,
                 purpose:          this.dataset.purpose,
+                receipt:          this.dataset.receipt,
             });
         });
     });

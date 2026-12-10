@@ -2,12 +2,21 @@
 /**
  * Master Migration Runner for YouthNexus
  *
- * Runs all database migrations in dependency-safe order.
- * Safe to run repeatedly (idempotent).
+ * Stage 7.1: explicit guarded upgrade; legacy migration replay is separate.
  *
- * Usage: c:\xampp\php\php.exe database/run_migrations.php
+ * Usage: php database/run_migrations.php --stage71 [options]
  */
 
+if (PHP_SAPI !== 'cli') { http_response_code(403); exit(1); }
+// Existing installations must choose the reviewed upgrade instead of replaying legacy migrations.
+if (($argv[1] ?? '') === '--stage71') {
+    require_once __DIR__ . '/stage71_upgrade.php';
+    exit(stage71Main(array_slice($argv, 2), dirname(__DIR__)));
+}
+if (($argv[1] ?? '') !== '--legacy-bootstrap' || count($argv) !== 2) {
+    fwrite(STDERR, "Use --stage71 for the guarded upgrade/review, or --legacy-bootstrap only for a separately approved legacy setup. See docs/stage71-integration.md.\n");
+    exit(1);
+}
 require_once __DIR__ . '/../app/core/config.php';
 
 $php = PHP_BINARY ?: 'php';
@@ -36,6 +45,7 @@ $orderedMigrations = [
     'migrate_cv_skill_endorsement.php',
     'migrate_notification_prefs.php',
     'migrate_recipient_bank_accounts.php',
+    'migrate_fund_receipts.php',
     'migrate_zonal_account_uniqueness.php',
     'migrate_notification_align.php',
     'migrate_report_catalog_cleanup.php',
@@ -66,4 +76,5 @@ foreach ($orderedMigrations as $file) {
     }
 }
 
-echo "\n" . ($allPassed ? "=== All migrations completed successfully! ===" : "=== Some migrations encountered issues. ===") . "\n";
+echo "\n" . ($allPassed ? "=== Legacy migrations completed; Stage 7.1 was NOT applied. ===" : "=== Some legacy migrations encountered issues. ===") . "\n";
+exit($allPassed ? 0 : 1);

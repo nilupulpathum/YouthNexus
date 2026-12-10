@@ -14,7 +14,7 @@ $pageDescription = 'Review club requests and allocate funds from the division le
 $currentRoute = 'divisionalallocations';
 
 $pageStyles = [
-    ROOT . '/assets/css/fundtransfer.css?v=20261102',
+    ROOT . '/assets/css/fundtransfer.css?v=20261130',
     ROOT . '/assets/css/divisional-workflows.css',
     ROOT . '/assets/css/divisional-tabs.css',
     ROOT . '/assets/css/divisional-allocations.css?v=stage65a',

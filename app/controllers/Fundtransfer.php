@@ -8,6 +8,7 @@
  *   /fundtransfer                   → index()
  *   /fundtransfer/view/{id}         → view($id)
  *   /fundtransfer/create            → create()  [POST]
+ *   /fundtransfer/editbudget        → editbudget() [POST]
  *   /fundtransfer/getreference      → getreference() [GET]
  *   /fundtransfer/exportledger      → exportledger() [GET]
  *   /fundtransfer/receipt/{id}      → receipt($id)   [GET]
@@ -62,8 +63,7 @@ class Fundtransfer extends Controller {
         $zones        = $model->getAllZones();
         $bankAccounts = $model->getActiveBankAccounts();
 
-        $defaultMethod = 'RTGS';
-        $nextReference = $model->generateReferenceNumber($defaultMethod);
+        $nextReference = $model->generateReferenceNumber();
 
         // Preload verified receiving accounts for instant reactive pairing in allocation modal
         $rawZonalAccounts = $model->getAllZonalBankAccounts();
@@ -155,7 +155,6 @@ class Fundtransfer extends Controller {
                     'branch'      => $transfer->recipient_branch_name ?? $transfer->branch_name ?? 'Zonal Branch',
                     'account'     => $transfer->recipient_account_number ?? $transfer->account_number ?? '—',
                     'account_label' => $transfer->recipient_account_name ?? $transfer->bank_account_name ?? 'Zonal Treasury Fund',
-                    'method'      => ($transfer->disbursement_method === 'RTGS') ? 'BOC SLIPS / RTGS Direct' : 'Gov Cheque / SLIPS',
                     'authorized'  => $transfer->authorized_by_name ? $transfer->authorized_by_name . ' (' . ($transfer->authorizer_role ?? 'NYSC Admin') . ')' : 'NYSC Administrator',
                     'purpose'     => $transfer->purpose_description,
                     'subtitle'    => 'Fund disbursement for ' . ($transfer->target_zone_name ?? 'Zonal Office'),
@@ -212,14 +211,8 @@ class Fundtransfer extends Controller {
         $amountRaw          = trim($_POST['amount'] ?? '');
         $amount             = (float)str_replace([',', ' '], '', $amountRaw);
         $date               = trim($_POST['transfer_date'] ?? '');
-        $method             = trim($_POST['disbursement_method'] ?? 'RTGS');
         $reference          = trim($_POST['reference'] ?? '');
         $purpose            = trim($_POST['purpose'] ?? '');
-
-        // Normalise method
-        if (!in_array($method, ['RTGS', 'ChequeSLIPS'])) {
-            $method = (strpos($method, 'RTGS') !== false) ? 'RTGS' : 'ChequeSLIPS';
-        }
 
         // If no bank account specified, fetch default core account
         if (!$bankAccId) {
@@ -255,6 +248,12 @@ class Fundtransfer extends Controller {
             $errors['purpose'] = 'Purpose and description is required.';
         }
 
+        // Receipt upload is mandatory (PDF / JPG / PNG, max 5 MB).
+        $receiptFile = $_FILES['receipt'] ?? null;
+        if (!is_array($receiptFile) || ($receiptFile['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+            $errors['receipt'] = 'A receipt upload is mandatory.';
+        }
+
         if (!empty($errors)) {
             if ($isJson) {
                 header('Content-Type: application/json');
@@ -269,11 +268,38 @@ class Fundtransfer extends Controller {
 
         // 3. Auto-generate or validate reference
         if (empty($reference)) {
-            $reference = $model->generateReferenceNumber($method);
+            $reference = $model->generateReferenceNumber();
+        }
+
+        // 4. Store the mandatory receipt upload before persisting the transfer.
+        try {
+            $receiptUrl = FinanceReceiptStorage::store($receiptFile);
+        } catch (InvalidArgumentException | RuntimeException $e) {
+            if ($isJson) {
+                header('Content-Type: application/json');
+                http_response_code(422);
+                echo json_encode(['success' => false, 'errors' => ['receipt' => $e->getMessage()]]);
+                exit();
+            }
+            $_SESSION['form_errors'] = ['receipt' => $e->getMessage()];
+            $_SESSION['form_old']    = $_POST;
+            $this->redirect('fundtransfer');
+        }
+
+        if ($receiptUrl === null) {
+            if ($isJson) {
+                header('Content-Type: application/json');
+                http_response_code(422);
+                echo json_encode(['success' => false, 'errors' => ['receipt' => 'A receipt upload is mandatory.']]);
+                exit();
+            }
+            $_SESSION['form_errors'] = ['receipt' => 'A receipt upload is mandatory.'];
+            $_SESSION['form_old']    = $_POST;
+            $this->redirect('fundtransfer');
         }
 
         try {
-            // 4. Persist FundAllocation and generate paired LedgerEntries
+            // 5. Persist FundAllocation and generate paired LedgerEntries
             $newId = $model->createTransfer([
                 'target_zonal_id'      => $zoneId,
                 'source_account_id'    => $bankAccId,
@@ -281,8 +307,8 @@ class Fundtransfer extends Controller {
                 'amount'               => $amount,
                 'transfer_date'        => $date,
                 'reference_no'         => $reference,
-                'disbursement_method'  => $method,
                 'purpose_description'  => $purpose,
+                'receipt_url'          => $receiptUrl,
                 'status'               => 'Processing',
                 'authorized_by'        => $userId,
             ]);
@@ -304,6 +330,7 @@ class Fundtransfer extends Controller {
             $this->redirect('fundtransfer');
 
         } catch (Exception $e) {
+            FinanceReceiptStorage::remove($receiptUrl);
             if ($isJson) {
                 header('Content-Type: application/json');
                 http_response_code(500);
@@ -317,14 +344,105 @@ class Fundtransfer extends Controller {
     }
 
     // ---------------------------------------------------------------
+    // EDIT BUDGET: Set, top up, or reset the annual budget cap
+    // ---------------------------------------------------------------
+    public function editbudget() {
+        $this->requireNYSCAdmin();
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->redirect('fundtransfer');
+        }
+
+        $isJson = $this->isJsonRequest();
+
+        // 1. CSRF validation
+        if (!isset($_POST['csrf_token']) || !hash_equals($_SESSION['csrf_token'] ?? '', $_POST['csrf_token'])) {
+            if ($isJson) {
+                header('Content-Type: application/json');
+                http_response_code(400);
+                echo json_encode(['success' => false, 'error' => 'Security token expired. Please refresh the page.']);
+                exit();
+            }
+            $_SESSION['budget_errors'] = ['general' => 'Security token expired. Please refresh the page.'];
+            $this->redirect('fundtransfer');
+        }
+
+        $yearRaw   = trim((string)($_POST['fiscal_year'] ?? ''));
+        $amountRaw = trim((string)($_POST['amount'] ?? ''));
+
+        $year        = (int)$yearRaw;
+        $cleanAmount = str_replace([',', ' ', 'LKR', 'lkr'], '', $amountRaw);
+        $amount      = is_numeric($cleanAmount) ? (float)$cleanAmount : 0.0;
+
+        $errors = [];
+
+        if ($year < 2000 || $year > 2100) {
+            $errors['fiscal_year'] = 'Enter a valid fiscal year between 2000 and 2100.';
+        }
+        if ($amountRaw === '' || !is_numeric($cleanAmount)) {
+            $errors['amount'] = 'Enter a valid budget amount.';
+        } elseif ($amount < 0) {
+            $errors['amount'] = 'Budget amount cannot be negative.';
+        } elseif ($amount > 999999999999.99) {
+            $errors['amount'] = 'Budget amount exceeds the maximum allowed value.';
+        }
+
+        if (!empty($errors)) {
+            if ($isJson) {
+                header('Content-Type: application/json');
+                http_response_code(422);
+                echo json_encode(['success' => false, 'errors' => $errors]);
+                exit();
+            }
+            $_SESSION['budget_errors'] = $errors;
+            $_SESSION['budget_old']    = ['fiscal_year' => $yearRaw, 'amount' => $amountRaw];
+            $this->redirect('fundtransfer');
+        }
+
+        try {
+            $this->model('FundTransferModel')->setAnnualBudget($year, $amount, (int)($_SESSION['user_id'] ?? 0));
+        } catch (Exception $e) {
+            $message = 'Could not save the annual budget: ' . $e->getMessage();
+            if ($isJson) {
+                header('Content-Type: application/json');
+                http_response_code(500);
+                echo json_encode(['success' => false, 'error' => $message]);
+                exit();
+            }
+            $_SESSION['budget_errors'] = ['general' => $message];
+            $this->redirect('fundtransfer');
+        }
+
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+
+        $message = $amount <= 0
+            ? "Annual budget for {$year} reset to LKR 0.00."
+            : "Annual budget for {$year} updated to LKR " . number_format($amount, 2) . '.';
+
+        if ($isJson) {
+            header('Content-Type: application/json');
+            echo json_encode([
+                'success'     => true,
+                'message'     => $message,
+                'fiscal_year' => $year,
+                'amount'      => $amount,
+                'redirect'    => ROOT . '/fundtransfer',
+            ]);
+            exit();
+        }
+
+        $_SESSION['flash_success'] = $message;
+        $this->redirect('fundtransfer');
+    }
+
+    // ---------------------------------------------------------------
     // GET REFERENCE: Fetch next sequential reference via AJAX
     // ---------------------------------------------------------------
     public function getreference() {
         $this->requireNYSCAdmin();
 
-        $method = trim($_GET['method'] ?? 'RTGS');
         $model  = $this->model('FundTransferModel');
-        $ref    = $model->generateReferenceNumber($method);
+        $ref    = $model->generateReferenceNumber();
 
         header('Content-Type: application/json');
         echo json_encode(['success' => true, 'reference' => $ref]);
@@ -364,7 +482,6 @@ class Fundtransfer extends Controller {
             'Reference No',
             'Target Zone',
             'Province / Hub',
-            'Disbursement Method',
             'Bank',
             'Account Number',
             'Amount (LKR)',
@@ -381,7 +498,6 @@ class Fundtransfer extends Controller {
                 $t->reference_no,
                 $t->target_zone_name,
                 $hubInfo,
-                ($t->disbursement_method === 'RTGS') ? 'BOC Direct / RTGS' : 'Cheque / SLIPS',
                 $t->bank_name,
                 $t->account_number,
                 number_format((float)$t->amount, 2, '.', ''),

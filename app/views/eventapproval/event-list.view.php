@@ -11,7 +11,6 @@ $title                   = 'Approve Events — YouthNexus';
 $pageTitle               = 'Approve Events';
 $pageDescription         = 'Review club-level events submitted within your division';
 $currentRoute            = 'eventapproval';
-$unreadNotificationCount = (int)($counts['Pending'] ?? 0);
 $pageStyles              = [
     ROOT . '/assets/css/eventapproval.css?v=20261001' . time(),
     ROOT . '/assets/css/divisional-summary-standard.css?v=20260924',
