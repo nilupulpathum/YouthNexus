@@ -10,7 +10,6 @@ $transferRoute = $transferRoute ?? 'fundtransfer';
 $listRoute = $listRoute ?? $transferRoute;
 $isZonalDemo = $isZonalDemo ?? false;
 $currentRoute = $listRoute;
-$unreadNotificationCount = $isZonalDemo ? 2 : 0;
 $pageStyles = [ROOT . '/assets/css/fundtransfer.css?v=20261207'];
 
 require __DIR__ . '/../layouts/dashboard-start.view.php';

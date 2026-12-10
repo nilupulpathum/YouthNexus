@@ -8,7 +8,6 @@ $title                   = $title ?? 'Event Attendance — YouthNexus';
 $pageTitle               = htmlspecialchars($event->title ?? 'Event Attendance');
 $pageDescription         = 'View and verify member attendance for this event';
 $currentRoute            = 'attendance';
-$unreadNotificationCount = 0;
 $isNYSCAdmin             = !empty($isNYSCAdmin);
 $isZonalSecretary        = !empty($isZonalSecretary);
 $canEditRoster           = !$isNYSCAdmin; // Administrators review attendance; secretaries edit/record

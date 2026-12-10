@@ -8,7 +8,6 @@ $title                   = $title ?? 'National Dashboard — YouthNexus';
 $pageTitle               = $pageTitle ?? 'National Dashboard';
 $pageDescription         = $pageDescription ?? 'National governance overview';
 $currentRoute            = $currentRoute ?? 'nationaldashboard';
-$unreadNotificationCount = (int)($pendingApps ?? 0);
 $pageStyles              = [ROOT . '/assets/css/nationaldashboard.css?v=20261001'];
 $unavailableTables       = $unavailableTables ?? [];
 $dashboardError          = $dashboardError ?? null;

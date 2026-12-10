@@ -29,6 +29,7 @@ $orderedMigrations = [
     'migrate_divisional_void_request.php',
     'migrate_divisional_asset_management.php',
     'migrate_manage_assets.php',
+    'migrate_asset_approval_workflow.php',
     'migrate_divisional_lifecycle.php',
     'migrate_event_rsvp.php',
     'migrate_handover_log.php',

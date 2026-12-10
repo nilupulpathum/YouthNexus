@@ -11,7 +11,6 @@ $pageDescription         = $isNyscAdmin
     ? 'Schedule national events and monitor all youth activities across all zones, divisions, and clubs'
     : 'Track divisional events and club activities across ' . htmlspecialchars($division->division_name ?? 'your division');
 $currentRoute            = 'manageevents';
-$unreadNotificationCount = (int)($stats['awaiting_approval'] ?? 0);
 $userRole                = $userRole ?? ($_SESSION['user_role'] ?? 'UnassignedUser');
 $isDivisional            = str_starts_with((string)$userRole, 'Divisional');
 $pageStyles              = [
