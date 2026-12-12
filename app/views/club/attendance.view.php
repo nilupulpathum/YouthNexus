@@ -48,6 +48,12 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
     <?php endif; ?>
 
     <?php if ($can_mark): ?>
+        <div class="dw-top-actions" style="display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-bottom: 16px;">
+            <a class="dw-button dw-button--secondary" href="<?= ROOT ?>/club/attendanceSessions">Session Summaries</a>
+        </div>
+    <?php endif; ?>
+
+    <?php if ($can_mark): ?>
         <section class="dw-panel" aria-labelledby="club-att-mark-heading">
             <header class="dw-panel__header">
                 <div>

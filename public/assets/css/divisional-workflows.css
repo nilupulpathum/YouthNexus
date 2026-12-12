@@ -239,6 +239,9 @@
 .dw-money--income { color: var(--dw-success); font-weight: 750; }
 .dw-money--expense { color: var(--dw-danger); font-weight: 750; }
 .dw-row-actions { display: flex; align-items: center; gap: 6px; }
+.dw-bulkbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; }
+.dw-bulkbar__form { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1; min-width: 0; }
+.dw-bulkbar__form .dw-input { flex: 1; min-width: 180px; }
 
 .dw-record-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .dw-record-card {

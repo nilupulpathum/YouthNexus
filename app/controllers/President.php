@@ -200,6 +200,57 @@ class President extends Controller {
     }
 
     /**
+     * Decide several pending members at once (roster bulk bar).
+     * Each decision reuses the single-review contract and audit action.
+     */
+    public function bulkReview() {
+        $this->requirePresident();
+
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            $this->redirect('club/members');
+        }
+        if (!$this->verifyCsrf()) {
+            $this->setFlash('error', 'Invalid request. Please try again.');
+            $this->redirect('club/members');
+        }
+
+        $ids = array_unique(array_filter(array_map('intval', (array) ($_POST['member_ids'] ?? [])), static fn($id) => $id > 0));
+        $ids = array_slice(array_values($ids), 0, 100);
+        $result = $_POST['result'] ?? '';
+        $remarks = trim($_POST['remarks'] ?? '');
+        if ($ids === [] || !in_array($result, ['approve', 'reject'], true)) {
+            $this->setFlash('error', 'Select at least one pending member and a decision.');
+            $this->redirect('club/members');
+        }
+        if ($result === 'reject' && $remarks === '') {
+            $this->setFlash('error', 'Please add a note explaining the rejection.');
+            $this->redirect('club/members');
+        }
+
+        $clubId = (int) ($_SESSION['club_id'] ?? 0);
+        $userModel = $this->model('UserModel');
+        $audit = $this->model('AuditLogModel');
+        $done = 0;
+        foreach ($ids as $memberId) {
+            $rows = $result === 'approve'
+                ? $userModel->approveClubMember($clubId, $memberId)
+                : $userModel->rejectClubMember($clubId, $memberId);
+            if ($rows < 1) {
+                continue;
+            }
+            $audit->log($_SESSION['user_id'], $result === 'approve' ? 'APPROVE_MEMBER' : 'REJECT_MEMBER', 'User', $memberId, $result === 'approve' ? 'Approved club member (bulk)' : $remarks);
+            $done++;
+        }
+        $skipped = count($ids) - $done;
+        $summary = $result === 'approve' ? "Approved {$done} member(s)." : "Rejected {$done} member(s).";
+        if ($skipped > 0) {
+            $summary .= " {$skipped} skipped (already decided or not in club).";
+        }
+        $this->setFlash($done > 0 ? 'success' : 'error', $summary);
+        $this->redirect('club/members');
+    }
+
+    /**
      * Assign an executive role to a roster member.
      */
     public function assign() {
