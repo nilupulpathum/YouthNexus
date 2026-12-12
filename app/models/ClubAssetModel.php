@@ -79,6 +79,69 @@ class ClubAssetModel extends Model {
         }
     }
 
+    public function adjustStock(int $clubId, int $catalogItemId, int $newQuantity, int $userId, string $reason): void {
+        if ($newQuantity < 0 || trim($reason) === '') {
+            throw new InvalidArgumentException('Enter a valid quantity and an adjustment reason.');
+        }
+        $pdo = Database::getInstance()->getConnection();
+        $pdo->beginTransaction();
+        try {
+            $select = $pdo->prepare(
+                "SELECT stock_id, quantity FROM AssetStock
+                 WHERE catalog_item_id = ? AND owner_level = 'Club' AND owner_id = ?
+                 FOR UPDATE"
+            );
+            $select->execute([$catalogItemId, $clubId]);
+            $stock = $select->fetch();
+            if (!$stock) {
+                throw new RuntimeException('The selected inventory record was not found.');
+            }
+            $pdo->prepare("UPDATE AssetStock SET quantity = ?, updated_at = CURRENT_TIMESTAMP WHERE stock_id = ?")
+                ->execute([$newQuantity, $stock->stock_id]);
+            $this->writeAudit($pdo, $userId, 'ClubStockAdjusted', 'AssetStock', (int) $stock->stock_id,
+                "Quantity changed from {$stock->quantity} to {$newQuantity}. Reason: {$reason}");
+            $pdo->commit();
+        } catch (Throwable $exception) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            throw $exception;
+        }
+    }
+
+    public function removeStock(int $clubId, int $catalogItemId, int $userId): void {
+        $pdo = Database::getInstance()->getConnection();
+        $pdo->beginTransaction();
+        try {
+            $select = $pdo->prepare(
+                "SELECT stock_id, quantity FROM AssetStock
+                 WHERE catalog_item_id = ? AND owner_level = 'Club' AND owner_id = ?
+                 FOR UPDATE"
+            );
+            $select->execute([$catalogItemId, $clubId]);
+            $stock = $select->fetch();
+            if (!$stock) {
+                throw new RuntimeException('The selected inventory record was not found.');
+            }
+            if ((int) $stock->quantity > 0) {
+                throw new InvalidArgumentException("This item still holds {$stock->quantity} unit(s) in the club inventory. Adjust the quantity to 0 before removing it.");
+            }
+            $pending = $pdo->prepare(
+                "SELECT COUNT(*) FROM AssetRequest
+                 WHERE requester_level = 'Club' AND requester_id = ? AND catalog_item_id = ? AND status = 'Pending'"
+            );
+            $pending->execute([$clubId, $catalogItemId]);
+            if ((int) $pending->fetchColumn() > 0) {
+                throw new InvalidArgumentException('A pending division request still references this item. Wait for the division decision before removing it.');
+            }
+            $pdo->prepare("DELETE FROM AssetStock WHERE stock_id = ?")->execute([$stock->stock_id]);
+            $this->writeAudit($pdo, $userId, 'ClubStockRemoved', 'AssetStock', (int) $stock->stock_id,
+                "Removed item {$catalogItemId} from club inventory after it reached zero stock.");
+            $pdo->commit();
+        } catch (Throwable $exception) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            throw $exception;
+        }
+    }
+
     public function transferCustody(int $clubId, int $catalogItemId, string $custodian, string $date, string $note, int $userId): void {
         $stock = $this->single(
             "SELECT stock_id FROM AssetStock

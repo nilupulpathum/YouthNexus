@@ -31,10 +31,11 @@ $pageScripts = [
     ROOT . '/assets/js/club.js',
 ];
 
+$pendingEvents = (int) ($stats['pending'] ?? 0);
 $summaryCards = [
-    ['value' => (string) ($stats['pending'] ?? 0), 'label' => 'Pending approval', 'note' => 'Awaiting president decision', 'icon' => 'clock', 'tone' => 'amber'],
-    ['value' => (string) ($stats['approved'] ?? 0), 'label' => 'Approved', 'note' => 'On the club calendar', 'icon' => 'check', 'tone' => 'green'],
-    ['value' => (string) ($stats['completed'] ?? 0), 'label' => 'Completed', 'note' => 'Evidence recorded', 'icon' => 'calendar', 'tone' => 'blue'],
+    ['value' => (string) $pendingEvents, 'label' => 'Pending Approval', 'badge' => $pendingEvents > 0 ? 'Needs Review' : 'Up to Date', 'subtitle' => 'Awaiting president decision', 'tone' => $pendingEvents > 0 ? 'amber' : 'green'],
+    ['value' => (string) ($stats['approved'] ?? 0), 'label' => 'Approved', 'badge' => 'On Calendar', 'subtitle' => 'Scheduled club events', 'tone' => 'green'],
+    ['value' => (string) ($stats['completed'] ?? 0), 'label' => 'Completed', 'badge' => 'Evidence', 'subtitle' => 'Events with completion evidence', 'tone' => 'blue'],
 ];
 
 require __DIR__ . '/../layouts/dashboard-start.view.php';
@@ -45,11 +46,17 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
 
     <?php if (!empty($flash)): ?>
         <div class="dw-alert dw-alert--<?= ($flash['type'] ?? '') === 'success' ? 'success' : 'error' ?>" role="status">
-            <?= $e($flash['message'] ?? '') ?>
+            <?= yn_icon(($flash['type'] ?? '') === 'success' ? 'check' : 'info') ?><span><?= $e($flash['message'] ?? '') ?></span>
         </div>
     <?php endif; ?>
 
     <div class="dw-alert dw-alert--success" id="club-toast" role="status" hidden></div>
+
+    <div class="dw-top-actions" style="display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-bottom: 16px;">
+        <?php if ($can_create): ?>
+            <button type="button" class="dw-button dw-button--primary db-primary-action" id="club-event-open" data-modal-open="club-event-modal"><?= yn_icon('plus') ?> Create Event</button>
+        <?php endif; ?>
+    </div>
 
     <div class="dw-summary-grid dw-summary-grid--three" aria-label="Event summary">
         <?php foreach ($summaryCards as $card): ?>
@@ -62,10 +69,10 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
             <label class="visually-hidden" for="club-event-search">Search events</label>
             <input id="club-event-search" type="search" placeholder="Search title or location..." autocomplete="off">
         </div>
-        <button class="dw-button dw-button--secondary" type="button" data-filter-toggle aria-controls="club-event-filters" aria-expanded="false">Filters</button>
-        <?php if ($can_create): ?>
-            <button type="button" class="dw-button dw-button--primary" id="club-event-open" data-modal-open="club-event-modal">Create Event</button>
-        <?php endif; ?>
+        <button class="dw-button dw-button--secondary" type="button" data-filter-toggle aria-controls="club-event-filters" aria-expanded="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+            Filters
+        </button>
     </div>
 
     <section class="dw-filter-panel" id="club-event-filters" hidden>
@@ -91,6 +98,10 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                 </select>
             </div>
         </div>
+        <div class="dw-filter-actions">
+            <button class="dw-button dw-button--secondary" type="button" data-event-reset>Reset all</button>
+            <button class="dw-button dw-button--primary" type="button" data-event-apply>Apply filters</button>
+        </div>
     </section>
 
     <section class="dw-panel" aria-labelledby="club-events-list-heading">
@@ -99,7 +110,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                 <h2 id="club-events-list-heading">Events</h2>
                 <p><?= $e($club_name) ?></p>
             </div>
-            <span class="dw-count"><?= count($clubEvents) ?> <?= count($clubEvents) === 1 ? 'event' : 'events' ?></span>
+            <span class="dw-count" data-event-count><?= count($clubEvents) ?> <?= count($clubEvents) === 1 ? 'event' : 'events' ?></span>
         </header>
         <div class="dw-record-grid" id="club-event-list">
             <?php foreach ($clubEvents as $ev): ?>

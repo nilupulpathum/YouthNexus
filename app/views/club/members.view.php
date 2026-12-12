@@ -23,17 +23,23 @@ $title = 'Club Members - YouthNexus';
 $pageTitle = 'Club Members';
 $pageDescription = 'Roster, approvals and executive assignments';
 $currentRoute = 'club/members';
-$pageStyles = [ROOT . '/assets/css/divisional-workflows.css'];
+$pageStyles = [
+    ROOT . '/assets/css/divisional-workflows.css',
+    ROOT . '/assets/css/divisional-tabs.css',
+];
 $pageScripts = [
     ROOT . '/assets/js/divisional-workflows.js',
+    ROOT . '/assets/js/divisional-pagination.js',
+    ROOT . '/assets/js/divisional-tabs.js',
     ROOT . '/assets/js/club.js',
 ];
 
+$pendingCount = (int) ($stats['pending'] ?? 0);
 $summaryCards = [
-    ['value' => (string) ($stats['total'] ?? 0), 'label' => 'Total members', 'note' => $club_name, 'icon' => 'users', 'tone' => 'blue'],
-    ['value' => (string) ($stats['executives'] ?? 0), 'label' => 'Executives', 'note' => 'President, secretary, treasurer', 'icon' => 'award', 'tone' => 'green'],
-    ['value' => (string) ($stats['members'] ?? 0), 'label' => 'General members', 'note' => 'Active roster', 'icon' => 'user', 'tone' => 'blue'],
-    ['value' => (string) ($stats['pending'] ?? 0), 'label' => 'Pending approvals', 'note' => 'Awaiting president decision', 'icon' => 'clock', 'tone' => 'amber'],
+    ['value' => (string) ($stats['total'] ?? 0), 'label' => 'Total Members', 'badge' => $club_name, 'subtitle' => 'Active roster and pending approvals', 'tone' => 'blue', 'target' => 'roster'],
+    ['value' => (string) ($stats['executives'] ?? 0), 'label' => 'Executives', 'badge' => 'Leadership', 'subtitle' => 'President, secretary, treasurer', 'tone' => 'green', 'target' => 'roster'],
+    ['value' => (string) ($stats['members'] ?? 0), 'label' => 'General Members', 'badge' => 'Active', 'subtitle' => 'Approved club members', 'tone' => 'blue', 'target' => 'roster'],
+    ['value' => (string) $pendingCount, 'label' => 'Pending Approvals', 'badge' => $pendingCount > 0 ? 'Needs Review' : 'Up to Date', 'subtitle' => 'Awaiting president decision', 'tone' => $pendingCount > 0 ? 'amber' : 'green', 'target' => 'roster'],
 ];
 
 require __DIR__ . '/../layouts/dashboard-start.view.php';
@@ -44,9 +50,15 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
     <div class="dw-alert dw-alert--success" id="roster-toast" role="status" hidden></div>
     <?php if (!empty($flash)): ?>
         <div class="dw-alert dw-alert--<?= ($flash['type'] ?? '') === 'success' ? 'success' : 'error' ?>" role="status">
-            <?= $e($flash['message'] ?? '') ?>
+            <?= yn_icon(($flash['type'] ?? '') === 'success' ? 'check' : 'info') ?><span><?= $e($flash['message'] ?? '') ?></span>
         </div>
     <?php endif; ?>
+
+    <div class="dw-top-actions" style="display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-bottom: 16px;">
+        <?php if ($can_register): ?>
+            <button type="button" class="dw-button dw-button--primary db-primary-action" data-modal-open="club-register-modal"><?= yn_icon('plus') ?> Register Member</button>
+        <?php endif; ?>
+    </div>
 
     <div class="dw-summary-grid" aria-label="Membership summary">
         <?php foreach ($summaryCards as $card): ?>
@@ -59,10 +71,10 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
             <label class="visually-hidden" for="club-member-search">Search roster</label>
             <input id="club-member-search" type="search" placeholder="Search name, role, email..." autocomplete="off">
         </div>
-        <button class="dw-button dw-button--secondary" type="button" data-filter-toggle aria-controls="club-member-filters" aria-expanded="false">Filters</button>
-        <?php if ($can_register): ?>
-            <button type="button" class="dw-button dw-button--primary" data-modal-open="club-register-modal">Register Member</button>
-        <?php endif; ?>
+        <button class="dw-button dw-button--secondary" type="button" data-filter-toggle aria-controls="club-member-filters" aria-expanded="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+            Filters
+        </button>
     </div>
 
     <section class="dw-filter-panel" id="club-member-filters" hidden>
@@ -93,14 +105,28 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
         </div>
     </section>
 
-    <section class="dw-panel" aria-labelledby="club-roster-heading">
-        <header class="dw-panel__header">
-            <div>
-                <h2 id="club-roster-heading">Member Roster</h2>
-                <p><?= $e($club_name) ?> members</p>
-            </div>
-            <span class="dw-count"><?= count($roster) ?> <?= count($roster) === 1 ? 'member' : 'members' ?></span>
-        </header>
+    <div class="dv-tabs-container" data-tab-container data-default-tab="roster">
+        <div class="dv-tablist" role="tablist" aria-label="Member sections">
+            <button class="dv-tab" type="button" role="tab" id="tab-roster" data-tab="roster" aria-controls="panel-roster" aria-selected="true" tabindex="0">
+                <span>Member Roster</span>
+                <span class="dv-tab__badge" data-tab-count="roster"><?= count($roster) ?></span>
+            </button>
+            <button class="dv-tab" type="button" role="tab" id="tab-rejected" data-tab="rejected" aria-controls="panel-rejected" aria-selected="false" tabindex="-1">
+                <span>Rejected Registrations</span>
+                <span class="dv-tab__badge<?= count($rejected) > 0 ? ' dv-tab__badge--attention' : '' ?>" data-tab-count="rejected"><?= count($rejected) ?></span>
+            </button>
+        </div>
+
+        <div class="dv-tabpanel" role="tabpanel" id="panel-roster" aria-labelledby="tab-roster" data-tab="roster">
+            <div class="dv-tab-search-hint" data-tab-hint hidden></div>
+            <section class="dw-panel" aria-labelledby="club-roster-heading">
+                <header class="dw-panel__header">
+                    <div>
+                        <h2 id="club-roster-heading">Member Roster</h2>
+                        <p><?= $e($club_name) ?> members</p>
+                    </div>
+                    <span class="dw-count" data-roster-count><?= count($roster) ?> <?= count($roster) === 1 ? 'member' : 'members' ?></span>
+                </header>
         <div class="dw-table-wrap">
             <table class="dw-table">
                 <thead>
@@ -118,7 +144,13 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                 </thead>
                 <tbody id="club-roster-body">
                     <?php foreach ($roster as $m): ?>
-                        <tr data-search="<?= $e(strtolower(($m['name'] ?? '') . ' ' . ($m['role'] ?? '') . ' ' . ($m['email'] ?? ''))) ?>"
+                        <?php
+                        $memberName = trim((string) ($m['name'] ?? ''));
+                        $words = preg_split('/\s+/', $memberName) ?: [];
+                        $initials = strtoupper(substr((string) ($words[0] ?? ''), 0, 1) . substr((string) (end($words) ?: ''), 0, 1));
+                        ?>
+                        <tr data-filter-match="true"
+                            data-search="<?= $e(strtolower(($m['name'] ?? '') . ' ' . ($m['role'] ?? '') . ' ' . ($m['email'] ?? ''))) ?>"
                             data-id="<?= (int) ($m['id'] ?? 0) ?>"
                             data-name="<?= $e($m['name'] ?? '') ?>"
                             data-role="<?= $e($m['role'] ?? '') ?>"
@@ -128,7 +160,16 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                             data-nic="<?= $can_manage ? $e($m['nic'] ?? '') : '' ?>"
                             data-joined="<?= $e($m['joined'] ?? '') ?>"
                             data-status="<?= $e($m['status_key'] ?? 'active') ?>">
-                            <td><?php if (($m['status_key'] ?? '') === 'active' && (int) ($m['id'] ?? 0) > 0): ?><a class="dw-cv-link" href="<?= ROOT ?>/profile/member/<?= (int) ($m['id'] ?? 0) ?>"><?= $e($m['name'] ?? '') ?></a><?php else: ?><strong><?= $e($m['name'] ?? '') ?></strong><?php endif; ?></td>
+                            <td>
+                                <div class="dw-user-cell">
+                                    <span class="db-avatar" aria-hidden="true"><?= $e($initials) ?></span>
+                                    <?php if (($m['status_key'] ?? '') === 'active' && (int) ($m['id'] ?? 0) > 0): ?>
+                                        <a class="dw-cv-link" href="<?= ROOT ?>/profile/member/<?= (int) ($m['id'] ?? 0) ?>"><?= $e($memberName) ?></a>
+                                    <?php else: ?>
+                                        <strong><?= $e($memberName) ?></strong>
+                                    <?php endif; ?>
+                                </div>
+                            </td>
                             <td><?= $e($m['role'] ?? '') ?></td>
                             <td><?= $e($m['email'] ?? '') ?></td>
                             <td><?= $e($m['phone'] ?? '') ?></td>
@@ -149,23 +190,27 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                     <?php endforeach; ?>
                 </tbody>
             </table>
+                </div>
+                <nav class="yn-pagination" data-yn-pagination data-yn-page-target="club-roster-body" data-yn-page-size="10"></nav>
+                <?php
+                $emptyTitle = 'No members match these filters';
+                $emptyMessage = 'Try changing the current search or filters.';
+                $emptyVisible = count($roster) === 0;
+                require __DIR__ . '/../partials/divisional/empty-state.view.php';
+                ?>
+            </section>
         </div>
-        <?php
-        $emptyTitle = 'No members match these filters';
-        $emptyMessage = 'Try changing the current search or filters.';
-        $emptyVisible = count($roster) === 0;
-        require __DIR__ . '/../partials/divisional/empty-state.view.php';
-        ?>
-    </section>
 
-    <section class="dw-panel" aria-labelledby="club-rejected-heading">
-        <header class="dw-panel__header">
-            <div>
-                <h2 id="club-rejected-heading">Rejected registrations</h2>
-                <p>Applications the president did not approve</p>
-            </div>
-            <span class="dw-count"><?= count($rejected) ?> <?= count($rejected) === 1 ? 'request' : 'requests' ?></span>
-        </header>
+        <div class="dv-tabpanel" role="tabpanel" id="panel-rejected" aria-labelledby="tab-rejected" data-tab="rejected">
+            <div class="dv-tab-search-hint" data-tab-hint hidden></div>
+            <section class="dw-panel" aria-labelledby="club-rejected-heading">
+                <header class="dw-panel__header">
+                    <div>
+                        <h2 id="club-rejected-heading">Rejected Registrations</h2>
+                        <p>Applications the president did not approve</p>
+                    </div>
+                    <span class="dw-count"><?= count($rejected) ?> <?= count($rejected) === 1 ? 'request' : 'requests' ?></span>
+                </header>
         <div class="dw-table-wrap">
             <table class="dw-table">
                 <thead>
@@ -182,7 +227,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                 </thead>
                 <tbody id="club-rejected-body">
                     <?php foreach ($rejected as $r): ?>
-                        <tr data-id="<?= (int) $r['id'] ?>"
+                        <tr data-filter-match="true" data-id="<?= (int) $r['id'] ?>"
                             data-name="<?= $e($r['name'] ?? '') ?>"
                             data-email="<?= $e($r['email'] ?? '') ?>"
                             data-phone="<?= $e($r['phone'] ?? '') ?>"
@@ -213,14 +258,17 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                     <?php endforeach; ?>
                 </tbody>
             </table>
+                </div>
+                <nav class="yn-pagination" data-yn-pagination data-yn-page-target="club-rejected-body" data-yn-page-size="10"></nav>
+                <?php
+                $emptyTitle = 'No rejected registrations';
+                $emptyMessage = 'Applications the president rejects will appear here so you can correct and resubmit them.';
+                $emptyVisible = count($rejected) === 0;
+                require __DIR__ . '/../partials/divisional/empty-state.view.php';
+                ?>
+            </section>
         </div>
-        <?php
-        $emptyTitle = 'No rejected registrations';
-        $emptyMessage = 'Applications the president rejects will appear here so you can correct and resubmit them.';
-        $emptyVisible = count($rejected) === 0;
-        require __DIR__ . '/../partials/divisional/empty-state.view.php';
-        ?>
-    </section>
+    </div>
 </section>
 
 <?php if ($can_register): ?>

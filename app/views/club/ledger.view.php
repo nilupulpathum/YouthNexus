@@ -25,16 +25,19 @@ $title = 'Club Ledger - YouthNexus';
 $pageTitle = 'Club Ledger';
 $pageDescription = 'Running balance and transaction history';
 $currentRoute = 'club/ledger';
-$pageStyles = [ROOT . '/assets/css/divisional-workflows.css'];
+$pageStyles = [
+    ROOT . '/assets/css/divisional-workflows.css',
+];
 $pageScripts = [
     ROOT . '/assets/js/divisional-workflows.js',
+    ROOT . '/assets/js/divisional-pagination.js',
     ROOT . '/assets/js/club.js',
 ];
 
 $summaryCards = [
-    ['value' => (string) ($stats['balance'] ?? ''), 'label' => 'Fund balance', 'note' => $club_name, 'icon' => 'wallet', 'tone' => 'blue'],
-    ['value' => (string) ($stats['income'] ?? ''), 'label' => 'Total income', 'note' => 'Verified receipts', 'icon' => 'download', 'tone' => 'green'],
-    ['value' => (string) ($stats['expenses'] ?? ''), 'label' => 'Total expenses', 'note' => 'Verified payments', 'icon' => 'upload', 'tone' => 'amber'],
+    ['value' => (string) ($stats['balance'] ?? ''), 'label' => 'Fund Balance', 'badge' => $club_name, 'subtitle' => 'Current reconciled position', 'tone' => 'blue'],
+    ['value' => (string) ($stats['income'] ?? ''), 'label' => 'Total Income', 'badge' => 'Verified', 'subtitle' => 'Receipted income entries', 'tone' => 'green'],
+    ['value' => (string) ($stats['expenses'] ?? ''), 'label' => 'Total Expenses', 'badge' => 'Verified', 'subtitle' => 'Receipted payments', 'tone' => 'amber'],
 ];
 
 require __DIR__ . '/../layouts/dashboard-start.view.php';
@@ -46,11 +49,18 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
     <div class="dw-alert dw-alert--success" id="club-toast" role="status" hidden></div>
     <?php if (!empty($flash)): ?>
         <div class="dw-alert dw-alert--<?= ($flash['type'] ?? '') === 'success' ? 'success' : 'error' ?>" role="status">
-            <?= $e($flash['message'] ?? '') ?>
+            <?= yn_icon(($flash['type'] ?? '') === 'success' ? 'check' : 'info') ?><span><?= $e($flash['message'] ?? '') ?></span>
         </div>
     <?php endif; ?>
 
-    <div class="dw-summary-grid" aria-label="Fund summary">
+    <div class="dw-top-actions" style="display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-bottom: 16px;">
+        <a href="<?= ROOT ?>/club/exportLedger" class="dw-button dw-button--secondary"><?= yn_icon('download') ?> Export CSV</a>
+        <?php if ($can_log): ?>
+            <button type="button" class="dw-button dw-button--primary db-primary-action" id="club-log-open" data-modal-open="club-log-modal"><?= yn_icon('plus') ?> Log Transaction</button>
+        <?php endif; ?>
+    </div>
+
+    <div class="dw-summary-grid dw-summary-grid--three" aria-label="Fund summary">
         <?php foreach ($summaryCards as $card): ?>
             <?php require __DIR__ . '/../partials/divisional/summary-card.view.php'; ?>
         <?php endforeach; ?>
@@ -61,10 +71,10 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
             <label class="visually-hidden" for="club-ledger-search">Search transactions</label>
             <input id="club-ledger-search" type="search" placeholder="Search description..." autocomplete="off">
         </div>
-        <button class="dw-button dw-button--secondary" type="button" data-filter-toggle aria-controls="club-ledger-filters" aria-expanded="false">Filters</button>
-        <?php if ($can_log): ?>
-            <button type="button" class="dw-button dw-button--primary" id="club-log-open" data-modal-open="club-log-modal">Log Transaction</button>
-        <?php endif; ?>
+        <button class="dw-button dw-button--secondary" type="button" data-filter-toggle aria-controls="club-ledger-filters" aria-expanded="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+            Filters
+        </button>
     </div>
 
     <section class="dw-filter-panel" id="club-ledger-filters" hidden>
@@ -88,6 +98,10 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                 </select>
             </div>
         </div>
+        <div class="dw-filter-actions">
+            <button class="dw-button dw-button--secondary" type="button" data-ledger-reset>Reset all</button>
+            <button class="dw-button dw-button--primary" type="button" data-ledger-apply>Apply filters</button>
+        </div>
     </section>
 
     <section class="dw-panel" aria-labelledby="club-ledger-list-heading">
@@ -96,7 +110,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                 <h2 id="club-ledger-list-heading">Transactions</h2>
                 <p><?= $e($club_name) ?></p>
             </div>
-            <span class="dw-count"><?= count($transactions) ?> <?= count($transactions) === 1 ? 'transaction' : 'transactions' ?></span>
+            <span class="dw-count" data-ledger-count><?= count($transactions) ?> <?= count($transactions) === 1 ? 'transaction' : 'transactions' ?></span>
         </header>
 
         <div class="dw-table-wrap">
@@ -117,7 +131,8 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                 </thead>
                 <tbody id="club-ledger-body">
                     <?php foreach ($transactions as $t): ?>
-                        <tr data-search="<?= $e(strtolower($t['description'] ?? '')) ?>"
+                        <tr data-filter-match="true"
+                            data-search="<?= $e(strtolower($t['description'] ?? '')) ?>"
                             data-type="<?= $e($t['type_key'] ?? 'income') ?>"
                             data-status="<?= $e($t['status_key'] ?? 'approved') ?>"
                             data-id="<?= (int) ($t['id'] ?? 0) ?>"
@@ -151,6 +166,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                 </tbody>
             </table>
         </div>
+        <nav class="yn-pagination" data-yn-pagination data-yn-page-target="club-ledger-body" data-yn-page-size="10"></nav>
         <?php
         $emptyTitle = 'No transactions match these filters';
         $emptyMessage = 'Try changing the current search or filters.';

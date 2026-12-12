@@ -878,6 +878,7 @@ class Club extends Controller {
         $data['assets'] = $assets;
         $data['can_transfer'] = ($this->roleKey() === 'treasurer');
         $data['can_register'] = ($this->roleKey() === 'secretary');
+        $data['can_edit'] = ($this->roleKey() === 'secretary');
         $data['can_request'] = ($this->roleKey() === 'treasurer');
         $data['divisionRequests'] = $requests;
         $data['catalog'] = $catalog;
@@ -978,6 +979,85 @@ class Club extends Controller {
             $this->redirect('club/assets');
         }
         $this->setFlash('success', 'Request sent to the division queue.');
+        $this->redirect('club/assets');
+    }
+
+    /**
+     * Secretary corrects the quantity of a stocked item.
+     */
+    public function adjustAsset() {
+        $this->requireRoles(['secretary']);
+
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            $this->redirect('club/assets');
+        }
+        if (!$this->verifyCsrf()) {
+            $this->setFlash('error', 'Invalid request. Please try again.');
+            $this->redirect('club/assets');
+        }
+
+        $itemId = (int) ($_POST['catalog_item_id'] ?? 0);
+        $quantity = $_POST['quantity'] ?? '';
+        $reason = substr(trim($_POST['reason'] ?? ''), 0, 500);
+
+        if ($itemId < 1 || $quantity === '' || !is_numeric($quantity) || (int) $quantity < 0 || $reason === '') {
+            $this->setFlash('error', 'Enter a valid quantity and an adjustment reason.');
+            $this->redirect('club/assets');
+        }
+
+        try {
+            $this->model('ClubAssetModel')->adjustStock(
+                (int) ($_SESSION['club_id'] ?? 0),
+                $itemId,
+                (int) $quantity,
+                (int) ($_SESSION['user_id'] ?? 0),
+                $reason
+            );
+        } catch (Throwable $e) {
+            $this->setFlash('error', $e instanceof InvalidArgumentException || $e instanceof RuntimeException
+                ? $e->getMessage()
+                : 'The asset update could not be saved.');
+            $this->redirect('club/assets');
+        }
+
+        $this->setFlash('success', 'Inventory quantity updated.');
+        $this->redirect('club/assets');
+    }
+
+    /**
+     * Secretary removes a zero-stock inventory record.
+     */
+    public function deleteAsset() {
+        $this->requireRoles(['secretary']);
+
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            $this->redirect('club/assets');
+        }
+        if (!$this->verifyCsrf()) {
+            $this->setFlash('error', 'Invalid request. Please try again.');
+            $this->redirect('club/assets');
+        }
+
+        $itemId = (int) ($_POST['catalog_item_id'] ?? 0);
+        if ($itemId < 1) {
+            $this->setFlash('error', 'Select a valid inventory item.');
+            $this->redirect('club/assets');
+        }
+
+        try {
+            $this->model('ClubAssetModel')->removeStock(
+                (int) ($_SESSION['club_id'] ?? 0),
+                $itemId,
+                (int) ($_SESSION['user_id'] ?? 0)
+            );
+        } catch (Throwable $e) {
+            $this->setFlash('error', $e instanceof InvalidArgumentException || $e instanceof RuntimeException
+                ? $e->getMessage()
+                : 'The inventory record could not be removed.');
+            $this->redirect('club/assets');
+        }
+
+        $this->setFlash('success', 'Inventory record removed.');
         $this->redirect('club/assets');
     }
 
@@ -1125,5 +1205,41 @@ class Club extends Controller {
         }
         $this->setFlash('success', 'Void request sent to the Divisional Treasurer.');
         $this->redirect('club/ledger');
+    }
+
+    /**
+     * Treasurer downloads the club ledger as CSV (parity with the divisional
+     * ledger export).
+     */
+    public function exportLedger() {
+        $this->requireRoles(['president', 'treasurer']);
+
+        $clubId = (int) ($_SESSION['club_id'] ?? 0);
+        $ledgerModel = $this->model('ClubLedgerModel');
+        $ledger = $ledgerModel->ensureClubLedger($clubId);
+        $entries = $ledgerModel->getEntries((int) $ledger->ledger_id);
+
+        header('Content-Type: text/csv; charset=UTF-8');
+        header('Content-Disposition: attachment; filename="club-ledger-' . date('Y-m-d') . '.csv"');
+        $output = fopen('php://output', 'w');
+        fputcsv($output, ['Date', 'Reference', 'Description', 'Category', 'Type', 'Amount (LKR)', 'Balance (LKR)', 'Status', 'Reconciled']);
+
+        $running = 0.0;
+        foreach ($entries as $entry) {
+            $amount = (float) $entry->amount;
+            $running += $entry->type === 'Income' ? $amount : -$amount;
+            fputcsv($output, [
+                CsvSecurity::cell((string) $entry->date),
+                CsvSecurity::cell('LGR-' . str_pad((string) $entry->entry_id, 4, '0', STR_PAD_LEFT)),
+                CsvSecurity::cell((string) ($entry->description ?? '')),
+                CsvSecurity::cell((string) ($entry->category ?? '')),
+                CsvSecurity::cell((string) $entry->type),
+                number_format($amount, 2, '.', ''),
+                number_format($running, 2, '.', ''),
+                CsvSecurity::cell(!empty($entry->has_pending_void) ? 'Void Requested' : (string) $entry->status),
+                (int) $entry->reconciled === 1 ? 'Yes' : 'No',
+            ]);
+        }
+        fclose($output);
     }
 }

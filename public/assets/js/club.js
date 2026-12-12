@@ -8,31 +8,35 @@ document.addEventListener('DOMContentLoaded', () => {
     const body = document.getElementById('club-roster-body');
     const roleSel = document.getElementById('club-member-role');
     const statusSel = document.getElementById('club-member-status');
-    const emptyState = document.querySelector('[data-empty-state]');
-
-    const refreshEmpty = () => {
-        if (!emptyState || !body) return;
-        const visible = Array.from(body.querySelectorAll('tr'))
-            .filter((r) => r.style.display !== 'none').length;
-        emptyState.classList.toggle('is-visible', visible === 0);
-    };
+    const emptyState = document.querySelector('#panel-roster [data-empty-state]');
+    const countEl = document.querySelector('[data-roster-count]');
+    const tabBadge = document.querySelector('[data-tab-count="roster"]');
 
     const applyRosterFilters = () => {
-        if (!input || !body) return;
-        const q = input.value.trim().toLowerCase();
+        if (!body) return;
+        const q = (input ? input.value.trim().toLowerCase() : '');
         const r = roleSel ? roleSel.value.toLowerCase() : '';
         const s = statusSel ? statusSel.value : '';
+        let visible = 0;
         body.querySelectorAll('tr').forEach((row) => {
             const okQ = !q || (row.getAttribute('data-search') || '').includes(q);
             const okR = !r || (row.getAttribute('data-role') || '').toLowerCase() === r;
             const okS = !s || (row.getAttribute('data-status') || '') === s;
-            row.style.display = okQ && okR && okS ? '' : 'none';
+            const show = okQ && okR && okS;
+            row.dataset.filterMatch = show ? 'true' : 'false';
+            row.hidden = !show;
+            if (show) visible += 1;
         });
-        refreshEmpty();
+        if (emptyState) emptyState.classList.toggle('is-visible', visible === 0);
+        if (countEl) countEl.textContent = visible + (visible === 1 ? ' member' : ' members');
+        if (tabBadge) tabBadge.textContent = String(visible);
+        if (window.ynPager && typeof window.ynPager.update === 'function') {
+            window.ynPager.update();
+        }
     };
 
-    if (input && body) {
-        input.addEventListener('input', applyRosterFilters);
+    if (body) {
+        if (input) input.addEventListener('input', applyRosterFilters);
         if (roleSel) roleSel.addEventListener('change', applyRosterFilters);
         if (statusSel) statusSel.addEventListener('change', applyRosterFilters);
         document.querySelector('[data-roster-apply]')?.addEventListener('click', applyRosterFilters);
@@ -42,6 +46,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (input) input.value = '';
             applyRosterFilters();
         });
+        applyRosterFilters();
     }
 
     const toast = document.getElementById('roster-toast');
@@ -264,6 +269,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const statusSel = document.getElementById('club-event-status');
     const typeSel = document.getElementById('club-event-type');
     const empty = document.getElementById('club-event-empty');
+    const countEl = document.querySelector('[data-event-count]');
 
     const applyFilters = () => {
         if (!list) return;
@@ -280,11 +286,21 @@ document.addEventListener('DOMContentLoaded', () => {
             if (show) visible += 1;
         });
         if (empty) empty.hidden = visible !== 0;
+        if (countEl) countEl.textContent = visible + (visible === 1 ? ' event' : ' events');
     };
     [search, statusSel, typeSel].forEach(el => {
         if (el) el.addEventListener('input', applyFilters);
         if (el) el.addEventListener('change', applyFilters);
     });
+    document.querySelector('[data-event-apply]')?.addEventListener('click', applyFilters);
+    document.querySelector('[data-event-reset]')?.addEventListener('click', () => {
+        if (search) search.value = '';
+        if (statusSel) statusSel.value = '';
+        if (typeSel) typeSel.value = '';
+        applyFilters();
+    });
+    applyFilters();
+
 
     const toast = document.getElementById('club-toast');
     let toastTimer = null;
@@ -598,7 +614,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const search = document.getElementById('club-asset-search');
     const categorySel = document.getElementById('club-asset-category');
     const statusSel = document.getElementById('club-asset-status');
-    const empty = document.querySelector('[data-empty-state]');
+    const empty = document.querySelector('#panel-inventory [data-empty-state]');
+    const count = document.querySelector('[data-asset-count]');
+    const tabBadge = document.querySelector('[data-tab-count="inventory"]');
 
     const applyFilters = () => {
         if (!body) return;
@@ -606,19 +624,32 @@ document.addEventListener('DOMContentLoaded', () => {
         const c = categorySel ? categorySel.value.toLowerCase() : '';
         const s = statusSel ? statusSel.value : '';
         let visible = 0;
-        body.querySelectorAll('tr').forEach(row => {
+        body.querySelectorAll('tr[data-asset-row]').forEach(row => {
             const okQ = !q || (row.getAttribute('data-search') || '').includes(q);
             const okC = !c || (row.getAttribute('data-category') || '') === c;
             const okS = !s || (row.getAttribute('data-status') || '') === s;
             const show = okQ && okC && okS;
-            row.style.display = show ? '' : 'none';
+            row.dataset.filterMatch = show ? 'true' : 'false';
+            row.hidden = !show;
             if (show) visible += 1;
         });
         if (empty) empty.classList.toggle('is-visible', visible === 0);
+        if (count) count.textContent = visible + (visible === 1 ? ' item' : ' items');
+        if (tabBadge) tabBadge.textContent = String(visible);
+        if (window.ynPager && typeof window.ynPager.update === 'function') {
+            window.ynPager.update();
+        }
     };
     [search, categorySel, statusSel].forEach(el => {
         if (el) el.addEventListener('input', applyFilters);
         if (el) el.addEventListener('change', applyFilters);
+    });
+    document.querySelector('[data-asset-apply]')?.addEventListener('click', applyFilters);
+    document.querySelector('[data-asset-reset]')?.addEventListener('click', () => {
+        if (search) search.value = '';
+        if (categorySel) categorySel.value = '';
+        if (statusSel) statusSel.value = '';
+        applyFilters();
     });
 
     const toast = document.getElementById('club-toast');
@@ -688,6 +719,53 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    // Adjust-quantity modal (secretary) — fills the real POST form.
+    const adjustModal = document.getElementById('club-adjust-modal');
+    if (adjustModal && body) {
+        const nameEl = document.getElementById('adjust-asset-name');
+        const itemIdInput = document.getElementById('adjust-item-id');
+        const qtyInput = document.getElementById('adjust-quantity');
+        const reason = document.getElementById('adjust-reason');
+        const err = document.getElementById('adjust-error');
+        const adjustForm = document.getElementById('club-adjust-form');
+
+        body.querySelectorAll('[data-action="adjust"]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const target = btn.closest('tr');
+                if (itemIdInput) itemIdInput.value = target.getAttribute('data-id') || '';
+                if (nameEl) nameEl.textContent = target.getAttribute('data-name') || '';
+                if (qtyInput) qtyInput.value = target.getAttribute('data-quantity') || '0';
+                if (reason) reason.value = '';
+                if (err) err.hidden = true;
+            });
+        });
+
+        if (adjustForm) {
+            adjustForm.addEventListener('submit', (e) => {
+                const value = qtyInput ? qtyInput.value.trim() : '';
+                const fail = (m) => { e.preventDefault(); err.textContent = m; err.hidden = false; };
+                if (value === '' || !isFinite(Number(value)) || Number(value) < 0) return fail('Enter a quantity of 0 or more.');
+                if (!reason || !reason.value.trim()) return fail('An adjustment reason is required — it is logged with the change.');
+            });
+        }
+    }
+
+    // Remove zero-stock record modal (secretary) — the button is disabled
+    // while stock remains, so the POST only fires for empty records.
+    const removeModal = document.getElementById('club-remove-modal');
+    if (removeModal && body) {
+        const nameEl = document.getElementById('remove-asset-name');
+        const itemIdInput = document.getElementById('remove-item-id');
+
+        body.querySelectorAll('[data-action="remove"]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const target = btn.closest('tr');
+                if (itemIdInput) itemIdInput.value = target.getAttribute('data-id') || '';
+                if (nameEl) nameEl.textContent = target.getAttribute('data-name') || '';
+            });
+        });
+    }
+
     // Request-from-Division flow (treasurer) — validates, then real POST.
     const reqForm = document.getElementById('club-request-form');
     if (reqForm) {
@@ -704,6 +782,8 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!isFinite(qty) || qty < 1) return fail('Quantity must be at least 1.');
         });
     }
+
+    applyFilters();
 });
 
 }
@@ -716,7 +796,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const search = document.getElementById('club-ledger-search');
     const typeSel = document.getElementById('club-ledger-type');
     const statusSel = document.getElementById('club-ledger-status');
-    const empty = document.querySelector('[data-empty-state]');
+    const countEl = document.querySelector('[data-ledger-count]');
 
     const applyFilters = () => {
         if (!body) return;
@@ -729,15 +809,29 @@ document.addEventListener('DOMContentLoaded', () => {
             const okT = !t || (row.getAttribute('data-type') || '') === t;
             const okS = !s || (row.getAttribute('data-status') || '') === s;
             const show = okQ && okT && okS;
-            row.style.display = show ? '' : 'none';
+            row.dataset.filterMatch = show ? 'true' : 'false';
+            row.hidden = !show;
             if (show) visible += 1;
         });
-        if (empty) empty.classList.toggle('is-visible', visible === 0);
+        const emptyState = body.closest('section')?.querySelector('[data-empty-state]');
+        if (emptyState) emptyState.classList.toggle('is-visible', visible === 0);
+        if (countEl) countEl.textContent = visible + (visible === 1 ? ' transaction' : ' transactions');
+        if (window.ynPager && typeof window.ynPager.update === 'function') {
+            window.ynPager.update();
+        }
     };
     [search, typeSel, statusSel].forEach(el => {
         if (el) el.addEventListener('input', applyFilters);
         if (el) el.addEventListener('change', applyFilters);
     });
+    document.querySelector('[data-ledger-apply]')?.addEventListener('click', applyFilters);
+    document.querySelector('[data-ledger-reset]')?.addEventListener('click', () => {
+        if (search) search.value = '';
+        if (typeSel) typeSel.value = '';
+        if (statusSel) statusSel.value = '';
+        applyFilters();
+    });
+    applyFilters();
 
     const toast = document.getElementById('club-toast');
     let toastTimer = null;

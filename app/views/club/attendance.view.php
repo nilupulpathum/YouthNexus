@@ -29,9 +29,9 @@ $pageScripts = [
 ];
 
 $summaryCards = [
-    ['value' => (string) ($mySummary['sessions'] ?? 0), 'label' => 'Sessions attended', 'note' => 'Club sessions on record', 'icon' => 'calendar', 'tone' => 'blue'],
-    ['value' => (string) ($mySummary['rate'] ?? ''), 'label' => 'Attendance rate', 'note' => 'Across recorded sessions', 'icon' => 'check', 'tone' => 'green'],
-    ['value' => (string) ($mySummary['absent'] ?? 0), 'label' => 'Times absent', 'note' => 'Unlisted defaults to absent', 'icon' => 'clock', 'tone' => 'amber'],
+    ['value' => (string) ($mySummary['sessions'] ?? 0), 'label' => 'Sessions Attended', 'badge' => 'On Record', 'subtitle' => 'Club sessions attended', 'tone' => 'blue'],
+    ['value' => (string) ($mySummary['rate'] ?? ''), 'label' => 'Attendance Rate', 'badge' => 'Overall', 'subtitle' => 'Across recorded sessions', 'tone' => 'green'],
+    ['value' => (string) ($mySummary['absent'] ?? 0), 'label' => 'Times Absent', 'badge' => 'Unlisted = Absent', 'subtitle' => 'Sessions marked absent', 'tone' => 'amber'],
 ];
 
 require __DIR__ . '/../layouts/dashboard-start.view.php';
@@ -43,7 +43,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
     <div class="dw-alert dw-alert--success" id="club-toast" role="status" hidden></div>
     <?php if (!empty($flash)): ?>
         <div class="dw-alert dw-alert--<?= ($flash['type'] ?? '') === 'success' ? 'success' : 'error' ?>" role="status">
-            <?= $e($flash['message'] ?? '') ?>
+            <?= yn_icon(($flash['type'] ?? '') === 'success' ? 'check' : 'info') ?><span><?= $e($flash['message'] ?? '') ?></span>
         </div>
     <?php endif; ?>
 
