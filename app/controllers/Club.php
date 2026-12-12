@@ -887,6 +887,7 @@ class Club extends Controller {
             'open_requests' => $summary['open_requests'],
         ];
         $data['assets'] = $assets;
+        $data['transfers'] = $assetModel->getTransferHistory($clubId);
         $data['can_transfer'] = ($this->roleKey() === 'treasurer');
         $data['can_register'] = ($this->roleKey() === 'secretary');
         $data['can_edit'] = ($this->roleKey() === 'secretary');
@@ -896,6 +897,7 @@ class Club extends Controller {
         $data['categories'] = array_keys($categories);
         $data['custodians'] = $custodians;
         $data['club_name'] = $clubName;
+        $data['club_id'] = $clubId;
         $data['csrf_token'] = $_SESSION['csrf_token'];
         $data['flash'] = $this->pullFlash();
 

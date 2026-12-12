@@ -57,6 +57,28 @@ class ClubAssetModel extends Model {
         );
     }
 
+    /**
+     * Movement history for this club: division allocations into the club and
+     * custody transfers recorded inside it. Both directions share AssetTransfer.
+     */
+    public function getTransferHistory(int $clubId): array {
+        return $this->resultSet(
+            "SELECT t.transfer_id, t.catalog_item_id, t.quantity, t.transfer_date,
+                    t.status, t.notes, t.from_owner_level, t.from_owner_id,
+                    t.to_owner_level, t.to_owner_id, t.created_at,
+                    item.item_name, item.sku, item.unit, item.category,
+                    CONCAT_WS(' ', u.first_name, u.last_name) AS transferred_by_name
+             FROM AssetTransfer t
+             INNER JOIN AssetCatalogItem item ON item.catalog_item_id = t.catalog_item_id
+             INNER JOIN User u ON u.user_id = t.transferred_by
+             WHERE (t.to_owner_level = 'Club' AND t.to_owner_id = ?)
+                OR (t.from_owner_level = 'Club' AND t.from_owner_id = ?)
+             ORDER BY t.transfer_date DESC, t.transfer_id DESC
+             LIMIT 100",
+            [$clubId, $clubId]
+        );
+    }
+
     public function addStock(int $clubId, int $catalogItemId, int $quantity, int $userId, string $notes): void {
         if ($quantity < 1 || !$this->single("SELECT catalog_item_id FROM AssetCatalogItem WHERE catalog_item_id = ?", [$catalogItemId])) {
             throw new InvalidArgumentException('Select a valid asset and enter a positive quantity.');

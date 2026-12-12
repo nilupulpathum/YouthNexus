@@ -9,7 +9,7 @@
  * Verbs (role-guarded, CSRF, audited):
  *   secretary  register stock, adjust quantity, remove zero-stock record
  *   treasurer  transfer custody, request stock from the division
- *   all three  read inventory and division-request history
+ *   all three  read inventory, division-request history and transfer history
  */
 $e = static function ($value) {
     return htmlspecialchars((string) ($value ?? ''), ENT_QUOTES, 'UTF-8');
@@ -19,11 +19,13 @@ require __DIR__ . '/../partials/icons.view.php';
 
 $stats            = $stats ?? [];
 $assets           = $assets ?? [];
+$transfers        = $transfers ?? [];
 $divisionRequests = $divisionRequests ?? [];
 $catalog          = $catalog ?? [];
 $categories       = $categories ?? [];
 $custodians       = $custodians ?? [];
 $club_name        = trim((string) ($club_name ?? '')) ?: 'Your club';
+$club_id          = (int) ($club_id ?? 0);
 $can_transfer     = !empty($can_transfer);
 $can_register     = !empty($can_register);
 $can_edit         = !empty($can_edit);
@@ -129,6 +131,10 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                     <span class="dv-tab__badge<?= $openRequests > 0 ? ' dv-tab__badge--attention' : '' ?>" data-tab-count="requests" data-tab-attention><?= count($divisionRequests) ?></span>
                 </button>
             <?php endif; ?>
+            <button class="dv-tab" type="button" role="tab" id="tab-transfers" data-tab="transfers" aria-controls="panel-transfers" aria-selected="false" tabindex="-1">
+                <span>Transfer History</span>
+                <span class="dv-tab__badge" data-tab-count="transfers"><?= count($transfers) ?></span>
+            </button>
         </div>
 
         <div class="dv-tabpanel" role="tabpanel" id="panel-inventory" aria-labelledby="tab-inventory" data-tab="inventory">
@@ -250,6 +256,72 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                 </section>
             </div>
         <?php endif; ?>
+
+        <div class="dv-tabpanel" role="tabpanel" id="panel-transfers" aria-labelledby="tab-transfers" data-tab="transfers">
+            <div class="dv-tab-search-hint" data-tab-hint hidden></div>
+            <section class="dw-panel" aria-labelledby="club-transfers-heading">
+                <header class="dw-panel__header">
+                    <div>
+                        <h2 id="club-transfers-heading">Transfer History</h2>
+                        <p>Division allocations received and custody movements recorded by <?= $e($club_name) ?></p>
+                    </div>
+                    <span class="dw-count" data-transfer-count><?= count($transfers) ?> transfers</span>
+                </header>
+                <div class="dw-table-wrap">
+                    <table class="dw-table">
+                        <thead>
+                            <tr>
+                                <th>Transfer</th>
+                                <th>Item</th>
+                                <th>Direction</th>
+                                <th>Quantity</th>
+                                <th>Date</th>
+                                <th>Recorded By</th>
+                                <th>Status</th>
+                                <th>Notes</th>
+                            </tr>
+                        </thead>
+                        <tbody id="club-transfer-body">
+                            <?php foreach ($transfers as $t): ?>
+                                <?php
+                                $fromClub = $t->from_owner_level === 'Club' && (int) $t->from_owner_id === $club_id;
+                                $toClub = $t->to_owner_level === 'Club' && (int) $t->to_owner_id === $club_id;
+                                if ($fromClub && $toClub) {
+                                    $direction = 'Custody';
+                                } elseif ($toClub) {
+                                    $direction = 'From Division';
+                                } else {
+                                    $direction = 'Out of Club';
+                                }
+                                $transferRef = 'TRF-' . str_pad((string) $t->transfer_id, 4, '0', STR_PAD_LEFT);
+                                ?>
+                                <tr data-transfer-row data-filter-match="true"
+                                    data-search="<?= $e(strtolower(implode(' ', [$transferRef, $t->item_name, $t->sku, $t->category, $direction, $t->status, $t->notes]))) ?>"
+                                    data-date="<?= $e($t->transfer_date) ?>">
+                                    <td class="dw-table__reference"><?= $e($transferRef) ?></td>
+                                    <td class="dw-table__description">
+                                        <?= $e($t->item_name) ?><br><small><?= $e($t->sku) ?></small>
+                                    </td>
+                                    <td><?= $e($direction) ?></td>
+                                    <td><?= (int) $t->quantity ?> <?= $e($t->unit) ?></td>
+                                    <td><?= $e(date('d M Y', strtotime((string) $t->transfer_date))) ?></td>
+                                    <td><?= $e(trim((string) $t->transferred_by_name) ?: 'Club Treasurer') ?></td>
+                                    <td><?php $status = $t->status; require __DIR__ . '/../partials/divisional/status-pill.view.php'; ?></td>
+                                    <td><?= $e($t->notes ?: '-') ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+                <nav class="yn-pagination" data-yn-pagination data-yn-page-target="club-transfer-body" data-yn-page-size="10"></nav>
+                <?php
+                $emptyTitle = 'No transfers recorded';
+                $emptyMessage = 'Division allocations and custody transfers appear here once recorded.';
+                $emptyVisible = count($transfers) === 0;
+                require __DIR__ . '/../partials/divisional/empty-state.view.php';
+                ?>
+            </section>
+        </div>
     </div>
 </section>
 
