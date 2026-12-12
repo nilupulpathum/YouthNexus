@@ -366,10 +366,13 @@ class AssetModel extends Model {
         $pdo->beginTransaction();
 
         try {
+            $this->assertActiveNationalOfficer($pdo, (int) $userId);
             // 1. Check National available stock with locking
             $stockCheckStmt = $pdo->prepare("SELECT quantity FROM AssetStock WHERE catalog_item_id = ? AND owner_level = 'National' AND owner_id IS NULL FOR UPDATE");
             $stockCheckStmt->execute([$catalogItemId]);
-            $currentNatStock = (int)$stockCheckStmt->fetchColumn();
+            $nationalRows = $stockCheckStmt->fetchAll(PDO::FETCH_COLUMN);
+            if (count($nationalRows) !== 1) { throw new RuntimeException("National stock identity is missing or ambiguous."); }
+            $currentNatStock = (int)$nationalRows[0];
 
             if ($currentNatStock < $quantity) {
                 throw new RuntimeException("Insufficient warehouse stock. Available: {$currentNatStock} units, Requested: {$quantity} units.");
@@ -594,6 +597,7 @@ class AssetModel extends Model {
         $pdo = Database::getInstance()->getConnection();
         $pdo->beginTransaction();
         try {
+            $this->assertActiveNationalOfficer($pdo, $userId);
             $stmt = $pdo->prepare(
                 "SELECT ar.*, z.zonal_name, item.item_name, item.sku, item.unit
                  FROM AssetRequest ar
@@ -703,8 +707,10 @@ class AssetModel extends Model {
              FOR UPDATE"
         );
         $stockStmt->execute([$catalogItemId]);
-        $stock = $stockStmt->fetch();
-        if (!$stock || (int) $stock->quantity < $quantity) {
+        $stockRows = $stockStmt->fetchAll();
+        if (count($stockRows) !== 1) { throw new RuntimeException("National stock identity is missing or ambiguous."); }
+        $stock = $stockRows[0];
+        if ((int) $stock->quantity < $quantity) {
             $available = $stock ? (int) $stock->quantity : 0;
             throw new RuntimeException(
                 "Insufficient national warehouse stock. Available: {$available} units, Requested: {$quantity} units."
@@ -742,5 +748,10 @@ class AssetModel extends Model {
         ]);
 
         return $transferId;
+    }
+    private function assertActiveNationalOfficer(PDO $pdo, int $userId): void {
+        $s = $pdo->prepare("SELECT 1 FROM User WHERE user_id=? AND role='NYSCAdministrator' AND status='Active' FOR UPDATE");
+        $s->execute([$userId]);
+        if (!$s->fetchColumn()) { throw new RuntimeException('Your administrator assignment is no longer valid.'); }
     }
 }

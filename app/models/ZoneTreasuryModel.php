@@ -86,6 +86,7 @@ class ZoneTreasuryModel extends Model {
         $pdo = Database::getInstance()->getConnection();
         $pdo->beginTransaction();
         try {
+            $this->assertActiveZoneOfficer($pdo, $zonalId, $userId);
             $stmt = $pdo->prepare(
                 "SELECT t.*, c.item_name, c.sku, c.unit
                  FROM AssetTransfer t
@@ -189,6 +190,7 @@ class ZoneTreasuryModel extends Model {
         $pdo = Database::getInstance()->getConnection();
         $pdo->beginTransaction();
         try {
+            $this->assertActiveZoneOfficer($pdo, $zonalId, $userId);
             $insert = $pdo->prepare(
                 "INSERT INTO AssetRequest
                     (catalog_item_id, requester_level, requester_id, requested_to_level,
@@ -248,14 +250,11 @@ class ZoneTreasuryModel extends Model {
              FOR UPDATE"
         );
         $select->execute([$catalogItemId]);
-        $stockId = $select->fetchColumn();
-        if ($stockId) {
-            $pdo->prepare("UPDATE AssetStock SET quantity = quantity + ?, updated_at = CURRENT_TIMESTAMP WHERE stock_id = ?")
-                ->execute([$quantity, $stockId]);
-        } else {
-            $pdo->prepare("INSERT INTO AssetStock (catalog_item_id, owner_level, owner_id, quantity) VALUES (?, 'National', NULL, ?)")
-                ->execute([$catalogItemId, $quantity]);
-        }
+        $stockIds = $select->fetchAll(PDO::FETCH_COLUMN);
+        if (count($stockIds) !== 1) { throw new RuntimeException("National stock identity is missing or ambiguous."); }
+        $stockId = $stockIds[0];
+        $pdo->prepare("UPDATE AssetStock SET quantity = quantity + ?, updated_at = CURRENT_TIMESTAMP WHERE stock_id = ?")
+            ->execute([$quantity, $stockId]);
     }
 
     public function addStock(int $zonalId, int $catalogItemId, int $quantity, int $userId, string $notes): void {
@@ -495,5 +494,10 @@ class ZoneTreasuryModel extends Model {
     private function writeAudit($pdo, int $userId, string $action, string $entity, int $targetId, string $details): void {
         $stmt = $pdo->prepare("INSERT INTO AuditLog (actor_user_id, action_type, target_entity, target_id, details) VALUES (?, ?, ?, ?, ?)");
         $stmt->execute([$userId, $action, $entity, $targetId, substr($details, 0, 500)]);
+    }
+    private function assertActiveZoneOfficer(PDO $pdo, int $zonalId, int $userId): void {
+        $s = $pdo->prepare("SELECT 1 FROM User WHERE user_id=? AND role='ZonalTreasurer' AND status='Active' AND zonal_id=? FOR UPDATE");
+        $s->execute([$userId, $zonalId]);
+        if (!$s->fetchColumn()) { throw new RuntimeException('Your zonal assignment is no longer valid.'); }
     }
 }

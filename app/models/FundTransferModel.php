@@ -327,6 +327,16 @@ class FundTransferModel extends Model {
         $pdo->beginTransaction();
 
         try {
+            $actor = $pdo->prepare("SELECT 1 FROM User WHERE user_id=? AND role='NYSCAdministrator' AND status='Active' FOR UPDATE");
+            $actor->execute([(int)$data['authorized_by']]);
+            if (!$actor->fetchColumn()) { throw new RuntimeException('Your administrator assignment is no longer valid.'); }
+            $source = $pdo->prepare("SELECT 1 FROM BankAccount WHERE bank_account_id=? AND owner_level='National' AND status='Active' FOR UPDATE");
+            $source->execute([(int)$data['source_account_id']]);
+            if (!$source->fetchColumn()) { throw new RuntimeException('National source bank account is no longer active.'); }
+            $recipient = $pdo->prepare("SELECT 1 FROM BankAccount WHERE bank_account_id=? AND owner_level='Zonal' AND owner_id=? AND status='Active' AND verification_status='Verified' FOR UPDATE");
+            $recipient->execute([(int)($data['recipient_account_id']??0),(int)$data['target_zonal_id']]);
+            if (!$recipient->fetchColumn()) { throw new RuntimeException('Zonal recipient bank account is no longer verified and active.'); }
+            if (!is_numeric($data['amount']) || !is_finite((float)$data['amount']) || (float)$data['amount']<=0) { throw new InvalidArgumentException('Invalid allocation amount.'); }
             // 1. Insert FundAllocation record
             $sqlAlloc = "INSERT INTO FundAllocation (
                             from_level,
@@ -381,18 +391,14 @@ class FundTransferModel extends Model {
             $stmtZone->execute([(int)$data['target_zonal_id']]);
             $zoneName = $stmtZone->fetchColumn() ?: ('Zone #' . $data['target_zonal_id']);
 
-            // 3. Locate or create National Ledger
-            $stmtNat = $pdo->query("SELECT ledger_id FROM Ledger WHERE owner_level = 'National' LIMIT 1");
-            $natLedgerId = $stmtNat->fetchColumn();
-
-            if (!$natLedgerId) {
-                $pdo->exec("INSERT INTO Ledger (owner_type, owner_level, owner_id, current_balance, status, created_at)
-                            VALUES ('Zone', 'National', 0, 100000000.00, 'Active', NOW())");
-                $natLedgerId = (int)$pdo->lastInsertId();
-            }
+            // Never fabricate a national opening balance when the national ledger is missing.
+            $stmtNat = $pdo->query("SELECT ledger_id FROM Ledger WHERE owner_level = 'National' AND status='Active' FOR UPDATE");
+            $nationalLedgers = $stmtNat->fetchAll(PDO::FETCH_COLUMN);
+            if (count($nationalLedgers) !== 1) { throw new RuntimeException('A single active national ledger must be configured before allocation.'); }
+            $natLedgerId = $nationalLedgers[0];
 
             // 4. Locate or create Destination Zone Ledger
-            $stmtZoneLedger = $pdo->prepare("SELECT ledger_id FROM Ledger WHERE owner_type = 'Zone' AND owner_id = ? LIMIT 1");
+            $stmtZoneLedger = $pdo->prepare("SELECT ledger_id FROM Ledger WHERE owner_type = 'Zone' AND owner_level = 'Zonal' AND owner_id = ? AND status='Active' FOR UPDATE");
             $stmtZoneLedger->execute([(int)$data['target_zonal_id']]);
             $zoneLedgerId = $stmtZoneLedger->fetchColumn();
 
@@ -429,8 +435,9 @@ class FundTransferModel extends Model {
             ]);
 
             // Deduct from National Ledger
-            $stmtUpdNat = $pdo->prepare("UPDATE Ledger SET current_balance = current_balance - ? WHERE ledger_id = ?");
-            $stmtUpdNat->execute([(float)$data['amount'], $natLedgerId]);
+            $stmtUpdNat = $pdo->prepare("UPDATE Ledger SET current_balance = current_balance - CAST(? AS DECIMAL(15,2)) WHERE ledger_id = ? AND status='Active' AND current_balance >= CAST(? AS DECIMAL(15,2))");
+            $stmtUpdNat->execute([$data['amount'], $natLedgerId, $data['amount']]);
+            if ($stmtUpdNat->rowCount() !== 1) { throw new RuntimeException('Insufficient national ledger balance.'); }
 
             // 6. Insert paired LedgerEntry #2: Destination Zone Inflow (Income)
             $stmtEntry->execute([

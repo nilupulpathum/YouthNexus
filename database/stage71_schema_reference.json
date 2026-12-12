@@ -1,0 +1,1283 @@
+{
+  "tables": {
+    "analyticssnapshot": "(\n  `snapshot_id` int(11) NOT NULL AUTO_INCREMENT,\n  `metric_name` varchar(100) NOT NULL,\n  `scope_level` enum('National','Zonal','Divisional') NOT NULL DEFAULT 'National',\n  `scope_id` int(11) DEFAULT NULL,\n  `value` decimal(15,2) NOT NULL DEFAULT 0.00,\n  `snapshot_date` date NOT NULL,\n  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  PRIMARY KEY (`snapshot_id`),\n  KEY `idx_metric_scope` (`metric_name`,`scope_level`,`scope_id`,`snapshot_date`)\n) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "announcement": "(\n  `announcement_id` int(11) NOT NULL AUTO_INCREMENT,\n  `title` varchar(150) NOT NULL,\n  `body` text NOT NULL,\n  `level` enum('Club','Divisional','Zonal','NYSC') NOT NULL DEFAULT 'Divisional',\n  `organizer_club_id` int(11) DEFAULT NULL,\n  `organizer_division_id` int(11) DEFAULT NULL,\n  `organizer_zonal_id` int(11) DEFAULT NULL,\n  `target_audience` enum('AllDivisionalClubs','ClubPresidentsSecretaries','AllMembers') DEFAULT NULL,\n  `category` varchar(100) DEFAULT NULL,\n  `priority` enum('Normal','Urgent') NOT NULL DEFAULT 'Normal',\n  `status` enum('Draft','Published','Retracted','Archived') NOT NULL DEFAULT 'Draft',\n  `view_count` int(11) NOT NULL DEFAULT 0,\n  `created_by` int(11) NOT NULL,\n  `published_at` datetime DEFAULT NULL,\n  `content_edited_at` datetime DEFAULT NULL,\n  `deleted_at` datetime DEFAULT NULL,\n  `lifecycle_reason` text DEFAULT NULL,\n  `lifecycle_changed_by` int(11) DEFAULT NULL,\n  `lifecycle_changed_at` datetime DEFAULT NULL,\n  `last_edited_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),\n  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  PRIMARY KEY (`announcement_id`),\n  KEY `organizer_division_id` (`organizer_division_id`),\n  KEY `created_by` (`created_by`),\n  KEY `idx_announcement_club` (`organizer_club_id`),\n  KEY `idx_announcement_zonal` (`organizer_zonal_id`),\n  KEY `idx_announcement_level_status` (`level`,`status`),\n  CONSTRAINT `announcement_ibfk_1` FOREIGN KEY (`organizer_division_id`) REFERENCES `division` (`division_id`),\n  CONSTRAINT `announcement_ibfk_2` FOREIGN KEY (`created_by`) REFERENCES `user` (`user_id`),\n  CONSTRAINT `fk_announcement_club` FOREIGN KEY (`organizer_club_id`) REFERENCES `club` (`club_id`),\n  CONSTRAINT `fk_announcement_zonal` FOREIGN KEY (`organizer_zonal_id`) REFERENCES `zone` (`zonal_id`)\n) ENGINE=InnoDB AUTO_INCREMENT=15 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci",
+    "announcementattachment": "(\n  `attachment_id` int(11) NOT NULL AUTO_INCREMENT,\n  `announcement_id` int(11) NOT NULL,\n  `file_name` varchar(255) NOT NULL,\n  `file_path` varchar(255) NOT NULL,\n  `file_size` int(11) NOT NULL,\n  `uploaded_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  PRIMARY KEY (`attachment_id`),\n  KEY `announcement_id` (`announcement_id`),\n  CONSTRAINT `announcementattachment_ibfk_1` FOREIGN KEY (`announcement_id`) REFERENCES `announcement` (`announcement_id`)\n) ENGINE=InnoDB AUTO_INCREMENT=11 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci",
+    "announcementattachmenthistory": "(\n  `history_id` int(11) NOT NULL AUTO_INCREMENT,\n  `announcement_id` int(11) NOT NULL,\n  `original_attachment_id` int(11) NOT NULL,\n  `file_name` varchar(255) NOT NULL,\n  `file_path` varchar(255) NOT NULL,\n  `file_size` int(11) NOT NULL,\n  `removed_by` int(11) NOT NULL,\n  `removed_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  PRIMARY KEY (`history_id`),\n  KEY `fk_announcement_attachment_history_user` (`removed_by`),\n  KEY `idx_announcement_attachment_history` (`announcement_id`,`removed_at`),\n  CONSTRAINT `fk_announcement_attachment_history_announcement` FOREIGN KEY (`announcement_id`) REFERENCES `announcement` (`announcement_id`),\n  CONSTRAINT `fk_announcement_attachment_history_user` FOREIGN KEY (`removed_by`) REFERENCES `user` (`user_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "announcementaudience": "(\n  `audience_id` int(11) NOT NULL AUTO_INCREMENT,\n  `announcement_id` int(11) NOT NULL,\n  `target_role` varchar(50) NOT NULL,\n  `selection_mode` enum('All','Selected') NOT NULL DEFAULT 'All',\n  PRIMARY KEY (`audience_id`),\n  UNIQUE KEY `uq_announcement_target_role` (`announcement_id`,`target_role`),\n  KEY `idx_announcement_audience_role` (`target_role`),\n  CONSTRAINT `announcementaudience_ibfk_1` FOREIGN KEY (`announcement_id`) REFERENCES `announcement` (`announcement_id`) ON DELETE CASCADE\n) ENGINE=InnoDB AUTO_INCREMENT=57 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "announcementaudienceuser": "(\n  `audience_id` int(11) NOT NULL,\n  `user_id` int(11) NOT NULL,\n  PRIMARY KEY (`audience_id`,`user_id`),\n  KEY `idx_announcement_audience_user_user` (`user_id`),\n  CONSTRAINT `announcementaudienceuser_ibfk_1` FOREIGN KEY (`audience_id`) REFERENCES `announcementaudience` (`audience_id`) ON DELETE CASCADE,\n  CONSTRAINT `announcementaudienceuser_ibfk_2` FOREIGN KEY (`user_id`) REFERENCES `user` (`user_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "announcementread": "(\n  `read_id` int(11) NOT NULL AUTO_INCREMENT,\n  `announcement_id` int(11) NOT NULL,\n  `user_id` int(11) NOT NULL,\n  `read_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  PRIMARY KEY (`read_id`),\n  UNIQUE KEY `announcement_id` (`announcement_id`,`user_id`),\n  KEY `user_id` (`user_id`),\n  CONSTRAINT `announcementread_ibfk_1` FOREIGN KEY (`announcement_id`) REFERENCES `announcement` (`announcement_id`),\n  CONSTRAINT `announcementread_ibfk_2` FOREIGN KEY (`user_id`) REFERENCES `user` (`user_id`)\n) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci",
+    "assetaudit": "(\n  `asset_audit_id` int(11) NOT NULL AUTO_INCREMENT,\n  `club_id` int(11) NOT NULL,\n  `audit_year` int(11) NOT NULL,\n  `due_date` date NOT NULL,\n  `status` enum('Pending','Submitted','Approved','Overdue') NOT NULL DEFAULT 'Pending',\n  `submitted_at` timestamp NULL DEFAULT NULL,\n  `reviewed_by` int(11) DEFAULT NULL,\n  `reviewed_at` timestamp NULL DEFAULT NULL,\n  `notes` text DEFAULT NULL,\n  PRIMARY KEY (`asset_audit_id`),\n  KEY `idx_club_year` (`club_id`,`audit_year`),\n  KEY `idx_status` (`status`),\n  CONSTRAINT `assetaudit_ibfk_1` FOREIGN KEY (`club_id`) REFERENCES `club` (`club_id`) ON DELETE CASCADE\n) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "assetcatalogitem": "(\n  `catalog_item_id` int(11) NOT NULL AUTO_INCREMENT,\n  `category` varchar(60) NOT NULL,\n  `item_name` varchar(150) NOT NULL,\n  `sku` varchar(50) NOT NULL,\n  `specifications` varchar(255) DEFAULT NULL,\n  `unit` varchar(50) NOT NULL DEFAULT 'Units',\n  `national_low_stock_threshold` int(11) NOT NULL DEFAULT 10,\n  `zonal_required_threshold` int(11) NOT NULL DEFAULT 2,\n  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  PRIMARY KEY (`catalog_item_id`),\n  UNIQUE KEY `sku` (`sku`),\n  KEY `idx_category` (`category`)\n) ENGINE=InnoDB AUTO_INCREMENT=24 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "assetinspection": "(\n  `inspection_id` int(11) NOT NULL AUTO_INCREMENT,\n  `inspection_reference` varchar(50) NOT NULL,\n  `club_id` int(11) NOT NULL,\n  `division_id` int(11) NOT NULL,\n  `treasurer_id` int(11) NOT NULL,\n  `coordinator_id` int(11) DEFAULT NULL,\n  `president_id` int(11) DEFAULT NULL,\n  `inspection_date` date NOT NULL,\n  `status` enum('Draft','UnderPresidentReview','PresidentResponded','UnderCoordinatorReview','ClarificationRequested','PresidentClarified','Approved','ReinspectionRequested','Escalated','Cancelled') NOT NULL DEFAULT 'Draft',\n  `original_inspection_id` int(11) DEFAULT NULL,\n  `reinspection_reason` text DEFAULT NULL,\n  `acknowledgement_type` enum('None','FindingResponse','ZeroDiscrepancyConfirmation') NOT NULL DEFAULT 'None',\n  `acknowledgement_by` int(11) DEFAULT NULL,\n  `acknowledged_at` datetime DEFAULT NULL,\n  `submitted_at` datetime DEFAULT NULL,\n  `sources_snapshotted_at` datetime DEFAULT NULL,\n  `decided_at` datetime DEFAULT NULL,\n  `coordinator_notes` text DEFAULT NULL,\n  `active_club_id` int(11) GENERATED ALWAYS AS (case when `status` in ('Cancelled','Approved','ReinspectionRequested') then NULL else `club_id` end) STORED,\n  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),\n  PRIMARY KEY (`inspection_id`),\n  UNIQUE KEY `inspection_reference` (`inspection_reference`),\n  UNIQUE KEY `uk_ai_single_active_per_club` (`active_club_id`),\n  KEY `fk_ai_acknowledgement_by` (`acknowledgement_by`),\n  KEY `idx_ai_club_status` (`club_id`,`status`),\n  KEY `idx_ai_division_status` (`division_id`,`status`),\n  KEY `idx_ai_treasurer` (`treasurer_id`),\n  KEY `idx_ai_coordinator` (`coordinator_id`),\n  KEY `idx_ai_president` (`president_id`),\n  KEY `idx_ai_original_inspection` (`original_inspection_id`),\n  CONSTRAINT `fk_ai_acknowledgement_by` FOREIGN KEY (`acknowledgement_by`) REFERENCES `user` (`user_id`),\n  CONSTRAINT `fk_ai_club` FOREIGN KEY (`club_id`) REFERENCES `club` (`club_id`),\n  CONSTRAINT `fk_ai_coordinator` FOREIGN KEY (`coordinator_id`) REFERENCES `user` (`user_id`),\n  CONSTRAINT `fk_ai_division` FOREIGN KEY (`division_id`) REFERENCES `division` (`division_id`),\n  CONSTRAINT `fk_ai_original_inspection` FOREIGN KEY (`original_inspection_id`) REFERENCES `assetinspection` (`inspection_id`),\n  CONSTRAINT `fk_ai_president` FOREIGN KEY (`president_id`) REFERENCES `user` (`user_id`),\n  CONSTRAINT `fk_ai_treasurer` FOREIGN KEY (`treasurer_id`) REFERENCES `user` (`user_id`)\n) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "assetinspectionactionlog": "(\n  `log_id` int(11) NOT NULL AUTO_INCREMENT,\n  `inspection_id` int(11) NOT NULL,\n  `actor_id` int(11) NOT NULL,\n  `actor_role` enum('DivisionalTreasurer','ClubPresident','DivisionalCoordinator','System','ZonalCoordinator') NOT NULL,\n  `action_type` varchar(60) NOT NULL,\n  `from_status` varchar(50) DEFAULT NULL,\n  `to_status` varchar(50) DEFAULT NULL,\n  `sequence_number` int(11) NOT NULL,\n  `details` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`details`)),\n  `ip_address` varchar(45) DEFAULT NULL,\n  `user_agent` varchar(255) DEFAULT NULL,\n  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  PRIMARY KEY (`log_id`),\n  UNIQUE KEY `uk_aial_inspection_sequence` (`inspection_id`,`sequence_number`),\n  KEY `idx_aial_inspection` (`inspection_id`),\n  KEY `idx_aial_actor` (`actor_id`),\n  KEY `idx_aial_action_type` (`action_type`),\n  CONSTRAINT `fk_aial_actor` FOREIGN KEY (`actor_id`) REFERENCES `user` (`user_id`),\n  CONSTRAINT `fk_aial_inspection` FOREIGN KEY (`inspection_id`) REFERENCES `assetinspection` (`inspection_id`) ON DELETE CASCADE\n) ENGINE=InnoDB AUTO_INCREMENT=22 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "assetinspectioncorrectiveaction": "(\n  `corrective_action_id` int(11) NOT NULL AUTO_INCREMENT,\n  `inspection_id` int(11) NOT NULL,\n  `finding_id` int(11) NOT NULL,\n  `action_type` enum('AdjustCatalogStock','Recover','Repair','RegisterAsset','VerifyOwnership','Investigate','FollowUpInspection','CorrectRecords') NOT NULL,\n  `status` enum('Proposed','Authorized','Reported','Completed','Rejected') NOT NULL DEFAULT 'Proposed',\n  `proposed_by` int(11) NOT NULL,\n  `proposal_notes` text NOT NULL,\n  `decision_by` int(11) DEFAULT NULL,\n  `decision_notes` text DEFAULT NULL,\n  `reported_by` int(11) DEFAULT NULL,\n  `completion_notes` text DEFAULT NULL,\n  `verified_by` int(11) DEFAULT NULL,\n  `verification_notes` text DEFAULT NULL,\n  `applied_delta` int(11) DEFAULT NULL,\n  `stock_before` int(11) DEFAULT NULL,\n  `stock_after` int(11) DEFAULT NULL,\n  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),\n  `active_finding_id` int(11) GENERATED ALWAYS AS (case when `status` = 'Rejected' then NULL else `finding_id` end) STORED,\n  PRIMARY KEY (`corrective_action_id`),\n  UNIQUE KEY `uq_aica_active_finding` (`active_finding_id`),\n  KEY `idx_aica_inspection` (`inspection_id`),\n  KEY `idx_aica_finding` (`finding_id`),\n  KEY `proposed_by` (`proposed_by`),\n  KEY `decision_by` (`decision_by`),\n  KEY `reported_by` (`reported_by`),\n  KEY `verified_by` (`verified_by`),\n  CONSTRAINT `assetinspectioncorrectiveaction_ibfk_1` FOREIGN KEY (`inspection_id`) REFERENCES `assetinspection` (`inspection_id`),\n  CONSTRAINT `assetinspectioncorrectiveaction_ibfk_2` FOREIGN KEY (`finding_id`) REFERENCES `assetinspectionfinding` (`finding_id`),\n  CONSTRAINT `assetinspectioncorrectiveaction_ibfk_3` FOREIGN KEY (`proposed_by`) REFERENCES `user` (`user_id`),\n  CONSTRAINT `assetinspectioncorrectiveaction_ibfk_4` FOREIGN KEY (`decision_by`) REFERENCES `user` (`user_id`),\n  CONSTRAINT `assetinspectioncorrectiveaction_ibfk_5` FOREIGN KEY (`reported_by`) REFERENCES `user` (`user_id`),\n  CONSTRAINT `assetinspectioncorrectiveaction_ibfk_6` FOREIGN KEY (`verified_by`) REFERENCES `user` (`user_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci",
+    "assetinspectionemailoutbox": "(\n  `outbox_id` int(11) NOT NULL AUTO_INCREMENT,\n  `inspection_id` int(11) NOT NULL,\n  `recipient_email` varchar(150) NOT NULL,\n  `recipient_user_id` int(11) DEFAULT NULL,\n  `email_subject` varchar(255) NOT NULL,\n  `email_body_html` mediumtext NOT NULL,\n  `dispatch_status` enum('Pending','Sending','Sent','Failed') NOT NULL DEFAULT 'Pending',\n  `lease_token` char(36) DEFAULT NULL,\n  `lease_expires_at` datetime DEFAULT NULL,\n  `attempts` int(11) NOT NULL DEFAULT 0,\n  `max_attempts` int(11) NOT NULL DEFAULT 3,\n  `last_error` text DEFAULT NULL,\n  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  `sent_at` datetime DEFAULT NULL,\n  PRIMARY KEY (`outbox_id`),\n  KEY `fk_aieo_recipient` (`recipient_user_id`),\n  KEY `idx_aieo_dispatch` (`dispatch_status`,`lease_expires_at`,`attempts`),\n  KEY `idx_aieo_inspection` (`inspection_id`),\n  CONSTRAINT `fk_aieo_inspection` FOREIGN KEY (`inspection_id`) REFERENCES `assetinspection` (`inspection_id`),\n  CONSTRAINT `fk_aieo_recipient` FOREIGN KEY (`recipient_user_id`) REFERENCES `user` (`user_id`)\n) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "assetinspectionevidence": "(\n  `evidence_id` int(11) NOT NULL AUTO_INCREMENT,\n  `inspection_id` int(11) NOT NULL,\n  `inspection_item_id` int(11) DEFAULT NULL,\n  `finding_id` int(11) DEFAULT NULL,\n  `response_id` int(11) DEFAULT NULL,\n  `uploader_id` int(11) NOT NULL,\n  `uploader_role` enum('DivisionalTreasurer','ClubPresident','DivisionalCoordinator') NOT NULL,\n  `file_path` varchar(500) NOT NULL,\n  `file_name` varchar(255) NOT NULL,\n  `file_type` varchar(100) NOT NULL,\n  `file_size_bytes` int(11) NOT NULL,\n  `sha256_hash` char(64) NOT NULL,\n  `caption` varchar(255) DEFAULT NULL,\n  `uploaded_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  PRIMARY KEY (`evidence_id`),\n  KEY `idx_aie_inspection` (`inspection_id`),\n  KEY `idx_aie_item` (`inspection_item_id`),\n  KEY `idx_aie_finding` (`finding_id`),\n  KEY `idx_aie_response` (`response_id`),\n  KEY `idx_aie_uploader` (`uploader_id`),\n  CONSTRAINT `fk_aie_finding` FOREIGN KEY (`finding_id`) REFERENCES `assetinspectionfinding` (`finding_id`) ON DELETE CASCADE,\n  CONSTRAINT `fk_aie_inspection` FOREIGN KEY (`inspection_id`) REFERENCES `assetinspection` (`inspection_id`) ON DELETE CASCADE,\n  CONSTRAINT `fk_aie_item` FOREIGN KEY (`inspection_item_id`) REFERENCES `assetinspectionitem` (`inspection_item_id`) ON DELETE CASCADE,\n  CONSTRAINT `fk_aie_response` FOREIGN KEY (`response_id`) REFERENCES `assetinspectionfindingresponse` (`response_id`) ON DELETE CASCADE,\n  CONSTRAINT `fk_aie_uploader` FOREIGN KEY (`uploader_id`) REFERENCES `user` (`user_id`)\n) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "assetinspectionfinding": "(\n  `finding_id` int(11) NOT NULL AUTO_INCREMENT,\n  `inspection_id` int(11) NOT NULL,\n  `inspection_item_id` int(11) NOT NULL,\n  `discrepancy_type` enum('QuantityShortage','QuantitySurplus','DamagedCondition','PoorCondition','MissingRegistrationAsset','DiscoveredUnregistered','VerificationException','ConditionDeterioration') NOT NULL,\n  `severity` enum('Low','Medium','High','Critical') NOT NULL,\n  `system_notes` text DEFAULT NULL,\n  `coordinator_decision` enum('Pending','AcceptExplanation','RequireReinspection','EscalateToBoard','Dismissed') NOT NULL DEFAULT 'Pending',\n  `coordinator_decision_notes` text DEFAULT NULL,\n  `coordinator_decision_at` datetime DEFAULT NULL,\n  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),\n  PRIMARY KEY (`finding_id`),\n  UNIQUE KEY `uk_aif_item_discrepancy` (`inspection_item_id`,`discrepancy_type`),\n  KEY `idx_aif_inspection` (`inspection_id`),\n  KEY `idx_aif_decision` (`coordinator_decision`),\n  CONSTRAINT `fk_aif_inspection` FOREIGN KEY (`inspection_id`) REFERENCES `assetinspection` (`inspection_id`) ON DELETE CASCADE,\n  CONSTRAINT `fk_aif_item` FOREIGN KEY (`inspection_item_id`) REFERENCES `assetinspectionitem` (`inspection_item_id`) ON DELETE CASCADE\n) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "assetinspectionfindingresponse": "(\n  `response_id` int(11) NOT NULL AUTO_INCREMENT,\n  `finding_id` int(11) NOT NULL,\n  `inspection_id` int(11) NOT NULL,\n  `president_id` int(11) NOT NULL,\n  `response_round` int(11) NOT NULL DEFAULT 1,\n  `explanation` text NOT NULL,\n  `is_clarification` tinyint(1) NOT NULL DEFAULT 0,\n  `clarification_requested_by` int(11) DEFAULT NULL,\n  `clarification_prompt` text DEFAULT NULL,\n  `submitted_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  PRIMARY KEY (`response_id`),\n  UNIQUE KEY `uk_aifr_finding_round` (`finding_id`,`response_round`),\n  KEY `fk_aifr_clarification_by` (`clarification_requested_by`),\n  KEY `idx_aifr_inspection` (`inspection_id`),\n  KEY `idx_aifr_president` (`president_id`),\n  CONSTRAINT `fk_aifr_clarification_by` FOREIGN KEY (`clarification_requested_by`) REFERENCES `user` (`user_id`),\n  CONSTRAINT `fk_aifr_finding` FOREIGN KEY (`finding_id`) REFERENCES `assetinspectionfinding` (`finding_id`) ON DELETE CASCADE,\n  CONSTRAINT `fk_aifr_inspection` FOREIGN KEY (`inspection_id`) REFERENCES `assetinspection` (`inspection_id`) ON DELETE CASCADE,\n  CONSTRAINT `fk_aifr_president` FOREIGN KEY (`president_id`) REFERENCES `user` (`user_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "assetinspectionitem": "(\n  `inspection_item_id` int(11) NOT NULL AUTO_INCREMENT,\n  `inspection_id` int(11) NOT NULL,\n  `source_type` enum('CatalogStock','RegistrationAsset','Discovered','AcquiredAsset') NOT NULL,\n  `catalog_item_id` int(11) DEFAULT NULL,\n  `registration_asset_id` int(11) DEFAULT NULL,\n  `registration_asset_name_snapshot` varchar(200) DEFAULT NULL,\n  `registration_asset_condition_snapshot` enum('Excellent','Good','Fair','Poor') DEFAULT NULL,\n  `registration_asset_photo_path_snapshot` varchar(500) DEFAULT NULL,\n  `custom_item_name` varchar(200) DEFAULT NULL,\n  `book_quantity` int(11) NOT NULL DEFAULT 0,\n  `physical_quantity` int(11) NOT NULL DEFAULT 0,\n  `qty_excellent` int(11) NOT NULL DEFAULT 0,\n  `qty_good` int(11) NOT NULL DEFAULT 0,\n  `qty_fair` int(11) NOT NULL DEFAULT 0,\n  `qty_poor` int(11) NOT NULL DEFAULT 0,\n  `storage_location` varchar(150) NOT NULL,\n  `custodian_name` varchar(100) DEFAULT NULL,\n  `reconciliation_status` enum('None','ProposedByTreasurer','ApprovedByCoordinator','RejectedByCoordinator') NOT NULL DEFAULT 'None',\n  `reconciled_with_item_id` int(11) DEFAULT NULL,\n  `proposed_absorbed_quantity` int(11) NOT NULL DEFAULT 0,\n  `approved_absorbed_quantity` int(11) NOT NULL DEFAULT 0,\n  `treasurer_notes` text DEFAULT NULL,\n  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),\n  `verification_status` enum('Unchecked','Verified','Partial','Inaccessible','OnLoan','UnderRepair') NOT NULL DEFAULT 'Unchecked',\n  `verification_issues` varchar(255) NOT NULL DEFAULT '',\n  `location_breakdown` text DEFAULT NULL,\n  `observed_asset_tags` text DEFAULT NULL,\n  `snapshot_stock_id` int(11) DEFAULT NULL,\n  `snapshot_stock_revision` bigint(20) unsigned DEFAULT NULL,\n  `acquisition_id` int(11) DEFAULT NULL,\n  PRIMARY KEY (`inspection_item_id`),\n  UNIQUE KEY `uk_aii_inspection_catalog` (`inspection_id`,`catalog_item_id`),\n  UNIQUE KEY `uk_aii_inspection_reg_asset` (`inspection_id`,`registration_asset_id`),\n  UNIQUE KEY `uq_aii_acquisition` (`inspection_id`,`acquisition_id`),\n  KEY `fk_aii_catalog` (`catalog_item_id`),\n  KEY `fk_aii_reg_asset` (`registration_asset_id`),\n  KEY `idx_aii_inspection_source` (`inspection_id`,`source_type`),\n  KEY `idx_aii_reconciled_with` (`reconciled_with_item_id`),\n  KEY `fk_aii_acquisition` (`acquisition_id`),\n  CONSTRAINT `fk_aii_acquisition` FOREIGN KEY (`acquisition_id`) REFERENCES `clubassetacquisition` (`acquisition_id`),\n  CONSTRAINT `fk_aii_catalog` FOREIGN KEY (`catalog_item_id`) REFERENCES `assetcatalogitem` (`catalog_item_id`),\n  CONSTRAINT `fk_aii_inspection` FOREIGN KEY (`inspection_id`) REFERENCES `assetinspection` (`inspection_id`) ON DELETE CASCADE,\n  CONSTRAINT `fk_aii_reconciled_with` FOREIGN KEY (`reconciled_with_item_id`) REFERENCES `assetinspectionitem` (`inspection_item_id`),\n  CONSTRAINT `fk_aii_reg_asset` FOREIGN KEY (`registration_asset_id`) REFERENCES `clubasset` (`asset_id`)\n) ENGINE=InnoDB AUTO_INCREMENT=17 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "assetinspectionschedule": "(\n  `schedule_id` int(11) NOT NULL AUTO_INCREMENT,\n  `club_id` int(11) NOT NULL,\n  `division_id` int(11) NOT NULL,\n  `treasurer_id` int(11) NOT NULL,\n  `president_id` int(11) NOT NULL,\n  `coordinator_id` int(11) NOT NULL,\n  `planned_date` date NOT NULL,\n  `status` enum('Planned','Linked','Cancelled') NOT NULL DEFAULT 'Planned',\n  `inspection_id` int(11) DEFAULT NULL,\n  `revision` int(11) NOT NULL DEFAULT 1,\n  `last_reminder_date` date DEFAULT NULL,\n  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),\n  `planned_club_id` int(11) GENERATED ALWAYS AS (case when `status` = 'Planned' then `club_id` else NULL end) STORED,\n  PRIMARY KEY (`schedule_id`),\n  UNIQUE KEY `uq_ais_planned_club` (`planned_club_id`),\n  UNIQUE KEY `uq_ais_inspection` (`inspection_id`),\n  KEY `idx_ais_div_date` (`division_id`,`planned_date`),\n  KEY `idx_ais_pres_date` (`president_id`,`planned_date`),\n  KEY `fk_ais_club` (`club_id`),\n  KEY `fk_ais_treas` (`treasurer_id`),\n  KEY `fk_ais_coord` (`coordinator_id`),\n  CONSTRAINT `fk_ais_club` FOREIGN KEY (`club_id`) REFERENCES `club` (`club_id`),\n  CONSTRAINT `fk_ais_coord` FOREIGN KEY (`coordinator_id`) REFERENCES `user` (`user_id`),\n  CONSTRAINT `fk_ais_div` FOREIGN KEY (`division_id`) REFERENCES `division` (`division_id`),\n  CONSTRAINT `fk_ais_inspection` FOREIGN KEY (`inspection_id`) REFERENCES `assetinspection` (`inspection_id`),\n  CONSTRAINT `fk_ais_pres` FOREIGN KEY (`president_id`) REFERENCES `user` (`user_id`),\n  CONSTRAINT `fk_ais_treas` FOREIGN KEY (`treasurer_id`) REFERENCES `user` (`user_id`),\n  CONSTRAINT `chk_ais_link` CHECK (`status` = 'Linked' and `inspection_id` is not null or `status` <> 'Linked' and `inspection_id` is null),\n  CONSTRAINT `chk_ais_revision` CHECK (`revision` > 0)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "assetinspectionscheduleevent": "(\n  `event_id` int(11) NOT NULL AUTO_INCREMENT,\n  `schedule_id` int(11) NOT NULL,\n  `revision` int(11) NOT NULL,\n  `actor_id` int(11) NOT NULL,\n  `event_type` enum('Created','Rescheduled','Cancelled','Reminded','Linked') NOT NULL,\n  `old_date` date DEFAULT NULL,\n  `new_date` date NOT NULL,\n  `notes` varchar(1000) NOT NULL,\n  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  PRIMARY KEY (`event_id`),\n  UNIQUE KEY `uq_aise_revision` (`schedule_id`,`revision`),\n  KEY `fk_aise_actor` (`actor_id`),\n  CONSTRAINT `fk_aise_actor` FOREIGN KEY (`actor_id`) REFERENCES `user` (`user_id`),\n  CONSTRAINT `fk_aise_schedule` FOREIGN KEY (`schedule_id`) REFERENCES `assetinspectionschedule` (`schedule_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "assetrequest": "(\n  `asset_request_id` int(11) NOT NULL AUTO_INCREMENT,\n  `catalog_item_id` int(11) NOT NULL,\n  `requester_level` enum('Club','Divisional') NOT NULL,\n  `requester_id` int(11) NOT NULL,\n  `requested_to_level` enum('Divisional','Zonal') NOT NULL,\n  `requested_to_id` int(11) NOT NULL,\n  `scope_direction` enum('ClubToDivision','DivisionToZonal') NOT NULL,\n  `quantity` int(11) NOT NULL,\n  `reason` text NOT NULL,\n  `status` enum('Pending','Approved','Rejected','Withdrawn') NOT NULL DEFAULT 'Pending',\n  `remarks` text DEFAULT NULL,\n  `requested_by` int(11) NOT NULL,\n  `requested_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  `decided_by` int(11) DEFAULT NULL,\n  `decided_at` timestamp NULL DEFAULT NULL,\n  PRIMARY KEY (`asset_request_id`),\n  KEY `fk_asset_request_catalog` (`catalog_item_id`),\n  KEY `fk_asset_request_requested_by` (`requested_by`),\n  KEY `fk_asset_request_decided_by` (`decided_by`),\n  KEY `idx_asset_request_target` (`requested_to_level`,`requested_to_id`,`status`),\n  KEY `idx_asset_request_requester` (`requester_level`,`requester_id`,`status`),\n  KEY `idx_asset_request_direction` (`scope_direction`,`status`),\n  CONSTRAINT `fk_asset_request_catalog` FOREIGN KEY (`catalog_item_id`) REFERENCES `assetcatalogitem` (`catalog_item_id`),\n  CONSTRAINT `fk_asset_request_decided_by` FOREIGN KEY (`decided_by`) REFERENCES `user` (`user_id`),\n  CONSTRAINT `fk_asset_request_requested_by` FOREIGN KEY (`requested_by`) REFERENCES `user` (`user_id`)\n) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "assetretirement": "(\n  `retirement_id` int(11) NOT NULL AUTO_INCREMENT,\n  `stock_id` int(11) NOT NULL,\n  `quantity` int(11) NOT NULL,\n  `action_type` enum('Retired','WrittenOff') NOT NULL,\n  `reason` text NOT NULL,\n  `recorded_by` int(11) NOT NULL,\n  `recorded_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  PRIMARY KEY (`retirement_id`),\n  KEY `fk_asset_retirement_user` (`recorded_by`),\n  KEY `idx_asset_retirement_stock` (`stock_id`,`recorded_at`),\n  CONSTRAINT `fk_asset_retirement_stock` FOREIGN KEY (`stock_id`) REFERENCES `assetstock` (`stock_id`),\n  CONSTRAINT `fk_asset_retirement_user` FOREIGN KEY (`recorded_by`) REFERENCES `user` (`user_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "assetstock": "(\n  `stock_id` int(11) NOT NULL AUTO_INCREMENT,\n  `catalog_item_id` int(11) NOT NULL,\n  `owner_level` enum('National','Zonal','Divisional','Club') NOT NULL DEFAULT 'National',\n  `owner_id` int(11) DEFAULT NULL,\n  `quantity` int(11) NOT NULL DEFAULT 0,\n  `allocated_quantity` int(11) NOT NULL DEFAULT 0,\n  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),\n  `inspection_revision` bigint(20) unsigned NOT NULL DEFAULT 0,\n  PRIMARY KEY (`stock_id`),\n  UNIQUE KEY `uk_catalog_owner` (`catalog_item_id`,`owner_level`,`owner_id`),\n  KEY `idx_owner` (`owner_level`,`owner_id`),\n  CONSTRAINT `assetstock_ibfk_1` FOREIGN KEY (`catalog_item_id`) REFERENCES `assetcatalogitem` (`catalog_item_id`) ON DELETE CASCADE\n) ENGINE=InnoDB AUTO_INCREMENT=272 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "assettransfer": "(\n  `transfer_id` int(11) NOT NULL AUTO_INCREMENT,\n  `catalog_item_id` int(11) NOT NULL,\n  `from_owner_level` enum('National','Zonal','Divisional','Club') NOT NULL DEFAULT 'National',\n  `from_owner_id` int(11) DEFAULT NULL,\n  `to_owner_level` enum('National','Zonal','Divisional','Club') NOT NULL DEFAULT 'Zonal',\n  `to_owner_id` int(11) NOT NULL,\n  `quantity` int(11) NOT NULL,\n  `transfer_date` date NOT NULL,\n  `transferred_by` int(11) NOT NULL,\n  `status` enum('Completed','Pending','In-Transit','Cancelled') NOT NULL DEFAULT 'Completed',\n  `notes` text DEFAULT NULL,\n  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  PRIMARY KEY (`transfer_id`),\n  KEY `catalog_item_id` (`catalog_item_id`),\n  KEY `transferred_by` (`transferred_by`),\n  KEY `idx_transfer_date` (`transfer_date`),\n  KEY `idx_to_owner` (`to_owner_level`,`to_owner_id`),\n  KEY `idx_status` (`status`),\n  CONSTRAINT `assettransfer_ibfk_1` FOREIGN KEY (`catalog_item_id`) REFERENCES `assetcatalogitem` (`catalog_item_id`) ON DELETE CASCADE,\n  CONSTRAINT `assettransfer_ibfk_2` FOREIGN KEY (`transferred_by`) REFERENCES `user` (`user_id`) ON DELETE CASCADE\n) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "attendance": "(\n  `attendance_id` int(11) NOT NULL AUTO_INCREMENT,\n  `event_id` int(11) NOT NULL,\n  `user_id` int(11) NOT NULL,\n  `status` enum('Present','Absent') NOT NULL DEFAULT 'Absent',\n  `check_in_time` datetime DEFAULT NULL,\n  `check_out_time` datetime DEFAULT NULL,\n  `remark` varchar(500) DEFAULT NULL,\n  `location` varchar(255) DEFAULT NULL,\n  `photo_url` varchar(255) DEFAULT NULL,\n  `recorded_by` int(11) DEFAULT NULL,\n  `recorded_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),\n  PRIMARY KEY (`attendance_id`),\n  UNIQUE KEY `uq_event_user` (`event_id`,`user_id`),\n  KEY `recorded_by` (`recorded_by`),\n  KEY `idx_attendance_event` (`event_id`),\n  KEY `idx_attendance_user` (`user_id`),\n  KEY `idx_attendance_status` (`status`),\n  CONSTRAINT `attendance_ibfk_1` FOREIGN KEY (`event_id`) REFERENCES `event` (`event_id`),\n  CONSTRAINT `attendance_ibfk_2` FOREIGN KEY (`user_id`) REFERENCES `user` (`user_id`),\n  CONSTRAINT `attendance_ibfk_3` FOREIGN KEY (`recorded_by`) REFERENCES `user` (`user_id`)\n) ENGINE=InnoDB AUTO_INCREMENT=95 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "audit": "(\n  `audit_id` int(11) NOT NULL AUTO_INCREMENT,\n  `financial_year` int(11) NOT NULL,\n  `scope_level` enum('National','Zonal','Divisional','Club') NOT NULL DEFAULT 'Club',\n  `scope_id` int(11) DEFAULT NULL,\n  `opening_balance` decimal(15,2) NOT NULL DEFAULT 0.00,\n  `total_income` decimal(15,2) NOT NULL DEFAULT 0.00,\n  `total_transfers_received` decimal(15,2) NOT NULL DEFAULT 0.00,\n  `total_expenses` decimal(15,2) NOT NULL DEFAULT 0.00,\n  `total_transfers_distributed` decimal(15,2) NOT NULL DEFAULT 0.00,\n  `expected_closing_balance` decimal(15,2) NOT NULL DEFAULT 0.00,\n  `actual_closing_balance` decimal(15,2) NOT NULL DEFAULT 0.00,\n  `math_check_status` enum('Passed','Mismatch') NOT NULL DEFAULT 'Passed',\n  `receipt_threshold_amount` decimal(15,2) NOT NULL DEFAULT 5000.00,\n  `hoarding_margin_pct` decimal(5,2) NOT NULL DEFAULT 80.00,\n  `void_rate_threshold_pct` decimal(5,2) NOT NULL DEFAULT 10.00,\n  `audit_status` enum('Pending','ClarificationRequested','Completed','InProgress','Overdue','Cancelled','Reopened') NOT NULL DEFAULT 'Pending',\n  `initiated_by` int(11) DEFAULT NULL,\n  `initiated_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  `signed_off_by` int(11) DEFAULT NULL,\n  `signed_off_at` timestamp NULL DEFAULT NULL,\n  `locked` tinyint(1) NOT NULL DEFAULT 0,\n  `audit_type` enum('Weekly','BiWeekly','Monthly') NOT NULL DEFAULT 'Monthly',\n  `period_start` date DEFAULT NULL,\n  `period_end` date DEFAULT NULL,\n  `auditor_notes` text DEFAULT NULL,\n  `clarification_reason` varchar(100) DEFAULT NULL,\n  `lifecycle_reason` text DEFAULT NULL,\n  `lifecycle_changed_by` int(11) DEFAULT NULL,\n  `lifecycle_changed_at` datetime DEFAULT NULL,\n  PRIMARY KEY (`audit_id`),\n  KEY `idx_audit_scope` (`scope_level`,`scope_id`,`financial_year`),\n  KEY `idx_audit_status` (`audit_status`)\n) ENGINE=InnoDB AUTO_INCREMENT=11 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "auditlog": "(\n  `log_id` int(11) NOT NULL AUTO_INCREMENT,\n  `actor_user_id` int(11) NOT NULL,\n  `action_type` varchar(50) NOT NULL,\n  `target_entity` varchar(50) NOT NULL,\n  `target_id` int(11) NOT NULL,\n  `timestamp` timestamp NOT NULL DEFAULT current_timestamp(),\n  `details` varchar(500) DEFAULT NULL,\n  PRIMARY KEY (`log_id`),\n  KEY `idx_action` (`action_type`),\n  KEY `idx_actor` (`actor_user_id`),\n  KEY `idx_target` (`target_entity`,`target_id`),\n  CONSTRAINT `auditlog_ibfk_1` FOREIGN KEY (`actor_user_id`) REFERENCES `user` (`user_id`)\n) ENGINE=InnoDB AUTO_INCREMENT=83 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci",
+    "bankaccount": "(\n  `bank_account_id` int(11) NOT NULL AUTO_INCREMENT,\n  `owner_level` enum('National','Zonal','Divisional','Club') NOT NULL DEFAULT 'National',\n  `owner_id` int(11) DEFAULT NULL,\n  `bank_name` varchar(100) NOT NULL,\n  `branch_name` varchar(100) NOT NULL,\n  `account_number` varchar(50) NOT NULL,\n  `account_label` varchar(200) NOT NULL,\n  `gateway_type` enum('RTGS','SLIPS','API','Cheque') NOT NULL DEFAULT 'RTGS',\n  `verification_status` enum('Verified','Unverified') NOT NULL DEFAULT 'Verified',\n  `status` enum('Active','Inactive') NOT NULL DEFAULT 'Active',\n  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  `zonal_uniq` int(11) GENERATED ALWAYS AS (if(`owner_level` = 'Zonal',`owner_id`,NULL)) STORED,\n  PRIMARY KEY (`bank_account_id`),\n  UNIQUE KEY `uq_bankaccount_zonal_owner` (`zonal_uniq`),\n  KEY `idx_owner` (`owner_level`,`owner_id`),\n  KEY `idx_status` (`status`)\n) ENGINE=InnoDB AUTO_INCREMENT=24 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "certificate": "(\n  `certificate_id` int(11) NOT NULL AUTO_INCREMENT,\n  `owner_type` enum('Club','Member') NOT NULL,\n  `owner_id` int(11) NOT NULL,\n  `certificate_type` enum('ClubRegistration','Volunteer') NOT NULL DEFAULT 'ClubRegistration',\n  `qr_code` varchar(500) DEFAULT NULL,\n  `issued_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  `pdf_url` varchar(500) DEFAULT NULL,\n  PRIMARY KEY (`certificate_id`),\n  KEY `idx_owner` (`owner_type`,`owner_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci",
+    "club": "(\n  `club_id` int(11) NOT NULL AUTO_INCREMENT,\n  `club_name` varchar(150) NOT NULL,\n  `description` varchar(500) DEFAULT NULL,\n  `division_id` int(11) NOT NULL,\n  `registration_date` date NOT NULL,\n  `status` enum('Pending','Active','Flagged','Disbanded') NOT NULL DEFAULT 'Pending',\n  `no_of_members` int(11) NOT NULL DEFAULT 0,\n  `club_code` varchar(20) NOT NULL,\n  `overall_health_score` decimal(5,2) DEFAULT 0.00,\n  `health_status` enum('Green','Yellow','Red') DEFAULT 'Green',\n  `flagged` tinyint(1) NOT NULL DEFAULT 0,\n  `disband_reason` varchar(500) DEFAULT NULL,\n  `disbanded_at` datetime DEFAULT NULL,\n  `disbanded_by` int(11) DEFAULT NULL,\n  `source_application_id` int(11) DEFAULT NULL,\n  PRIMARY KEY (`club_id`),\n  UNIQUE KEY `club_code` (`club_code`),\n  UNIQUE KEY `club_name` (`club_name`,`division_id`),\n  UNIQUE KEY `source_application_id` (`source_application_id`),\n  KEY `division_id` (`division_id`),\n  KEY `fk_club_disbanded_by` (`disbanded_by`),\n  CONSTRAINT `club_ibfk_1` FOREIGN KEY (`division_id`) REFERENCES `division` (`division_id`),\n  CONSTRAINT `fk_club_disbanded_by` FOREIGN KEY (`disbanded_by`) REFERENCES `user` (`user_id`) ON DELETE SET NULL,\n  CONSTRAINT `fk_club_source_app` FOREIGN KEY (`source_application_id`) REFERENCES `clubapplication` (`application_id`)\n) ENGINE=InnoDB AUTO_INCREMENT=1012 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci",
+    "clubapplication": "(\n  `application_id` int(11) NOT NULL AUTO_INCREMENT,\n  `application_ref` varchar(100) DEFAULT NULL,\n  `proposer_user_id` int(11) DEFAULT NULL,\n  `club_name` varchar(150) NOT NULL,\n  `description` varchar(500) DEFAULT NULL,\n  `club_logo_path` varchar(500) DEFAULT NULL,\n  `category` varchar(50) DEFAULT NULL,\n  `date_establishment` date DEFAULT NULL,\n  `no_of_members` int(11) DEFAULT 0,\n  `proposed_division_id` int(11) DEFAULT NULL,\n  `location_type` varchar(50) DEFAULT NULL,\n  `street_address` varchar(500) DEFAULT NULL,\n  `city` varchar(100) DEFAULT NULL,\n  `state_province` varchar(100) DEFAULT NULL,\n  `postal_code` varchar(20) DEFAULT NULL,\n  `country` varchar(80) DEFAULT 'Sri Lanka',\n  `district` varchar(100) DEFAULT NULL,\n  `bank_name` varchar(100) DEFAULT NULL,\n  `bank_branch` varchar(100) DEFAULT NULL,\n  `account_holder` varchar(200) DEFAULT NULL,\n  `account_number` varchar(50) DEFAULT NULL,\n  `bank_confirmed` tinyint(1) DEFAULT 0,\n  `constitution_path` varchar(500) DEFAULT NULL,\n  `venue_proof_path` varchar(500) DEFAULT NULL,\n  `venue_established` varchar(100) DEFAULT NULL,\n  `nic_president_path` varchar(500) DEFAULT NULL,\n  `nic_secretary_path` varchar(500) DEFAULT NULL,\n  `nic_treasurer_path` varchar(500) DEFAULT NULL,\n  `info_accuracy` tinyint(1) DEFAULT 0,\n  `terms_accepted` tinyint(1) DEFAULT 0,\n  `digital_signature` varchar(200) DEFAULT NULL,\n  `status` enum('Pending','Approved','Rejected','Withdrawn','Archived') NOT NULL DEFAULT 'Pending',\n  `submitted_at` timestamp NULL DEFAULT NULL,\n  `reviewed_by` int(11) DEFAULT NULL,\n  `reviewed_at` timestamp NULL DEFAULT NULL,\n  `rejection_remarks` varchar(500) DEFAULT NULL,\n  `archived_by` int(11) DEFAULT NULL,\n  `archived_at` datetime DEFAULT NULL,\n  `archive_reason` text DEFAULT NULL,\n  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  PRIMARY KEY (`application_id`),\n  KEY `reviewed_by` (`reviewed_by`),\n  KEY `idx_app_status` (`status`),\n  KEY `idx_proposer` (`proposer_user_id`),\n  KEY `idx_division` (`proposed_division_id`),\n  CONSTRAINT `clubapplication_ibfk_1` FOREIGN KEY (`proposer_user_id`) REFERENCES `user` (`user_id`),\n  CONSTRAINT `clubapplication_ibfk_2` FOREIGN KEY (`proposed_division_id`) REFERENCES `division` (`division_id`),\n  CONSTRAINT `clubapplication_ibfk_3` FOREIGN KEY (`reviewed_by`) REFERENCES `user` (`user_id`),\n  CONSTRAINT `chk_application_known_proposer` CHECK (`proposer_user_id` is not null or `status` = 'Archived' and `archive_reason` is not null)\n) ENGINE=InnoDB AUTO_INCREMENT=24 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "clubapplicationphoto": "(\n  `photo_id` int(11) NOT NULL AUTO_INCREMENT,\n  `application_id` int(11) NOT NULL,\n  `photo_path` varchar(500) NOT NULL,\n  `uploaded_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  PRIMARY KEY (`photo_id`),\n  KEY `application_id` (`application_id`),\n  CONSTRAINT `clubapplicationphoto_ibfk_1` FOREIGN KEY (`application_id`) REFERENCES `clubapplication` (`application_id`) ON DELETE CASCADE\n) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci",
+    "clubasset": "(\n  `asset_id` int(11) NOT NULL AUTO_INCREMENT,\n  `application_id` int(11) NOT NULL,\n  `asset_name` varchar(200) NOT NULL,\n  `quantity` int(11) NOT NULL DEFAULT 1,\n  `condition` enum('Excellent','Good','Fair','Poor') DEFAULT 'Good',\n  `photo_path` varchar(500) DEFAULT NULL,\n  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  PRIMARY KEY (`asset_id`),\n  KEY `application_id` (`application_id`),\n  CONSTRAINT `clubasset_ibfk_1` FOREIGN KEY (`application_id`) REFERENCES `clubapplication` (`application_id`) ON DELETE CASCADE\n) ENGINE=InnoDB AUTO_INCREMENT=18 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci",
+    "clubassetacquisition": "(\n  `acquisition_id` int(11) NOT NULL AUTO_INCREMENT,\n  `club_id` int(11) NOT NULL,\n  `inspection_item_id` int(11) NOT NULL,\n  `corrective_action_id` int(11) NOT NULL,\n  `evidence_id` int(11) NOT NULL,\n  `verified_by` int(11) NOT NULL,\n  `acquisition_reference` varchar(80) NOT NULL,\n  `asset_name` varchar(200) NOT NULL,\n  `quantity` int(11) NOT NULL,\n  `catalog_item_id` int(11) DEFAULT NULL,\n  `stock_id` int(11) DEFAULT NULL,\n  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  PRIMARY KEY (`acquisition_id`),\n  UNIQUE KEY `uq_caa_item` (`inspection_item_id`),\n  UNIQUE KEY `uq_caa_action` (`corrective_action_id`),\n  UNIQUE KEY `uq_caa_reference` (`club_id`,`acquisition_reference`),\n  UNIQUE KEY `uq_caa_name` (`club_id`,`asset_name`),\n  KEY `idx_caa_club_catalog` (`club_id`,`catalog_item_id`),\n  KEY `fk_caa_evidence` (`evidence_id`),\n  KEY `fk_caa_actor` (`verified_by`),\n  KEY `fk_caa_catalog` (`catalog_item_id`),\n  CONSTRAINT `fk_caa_action` FOREIGN KEY (`corrective_action_id`) REFERENCES `assetinspectioncorrectiveaction` (`corrective_action_id`),\n  CONSTRAINT `fk_caa_actor` FOREIGN KEY (`verified_by`) REFERENCES `user` (`user_id`),\n  CONSTRAINT `fk_caa_catalog` FOREIGN KEY (`catalog_item_id`) REFERENCES `assetcatalogitem` (`catalog_item_id`),\n  CONSTRAINT `fk_caa_club` FOREIGN KEY (`club_id`) REFERENCES `club` (`club_id`),\n  CONSTRAINT `fk_caa_evidence` FOREIGN KEY (`evidence_id`) REFERENCES `assetinspectionevidence` (`evidence_id`),\n  CONSTRAINT `fk_caa_item` FOREIGN KEY (`inspection_item_id`) REFERENCES `assetinspectionitem` (`inspection_item_id`),\n  CONSTRAINT `chk_caa_quantity` CHECK (`quantity` > 0),\n  CONSTRAINT `chk_caa_stock` CHECK (`catalog_item_id` is null and `stock_id` is null or `catalog_item_id` is not null and `stock_id` is not null)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "clubhealthflag": "(\n  `health_flag_id` int(11) NOT NULL AUTO_INCREMENT,\n  `club_id` int(11) NOT NULL,\n  `flag_category` enum('AutomaticDormancy','FinancialConcern','EventAttendanceConcern','GovernanceConcern') NOT NULL,\n  `source` enum('System','Manual') NOT NULL DEFAULT 'Manual',\n  `reason` text NOT NULL,\n  `status` enum('Open','UnderReview','Escalated','Resolved','Dismissed','Withdrawn') NOT NULL DEFAULT 'Open',\n  `raised_by` int(11) DEFAULT NULL,\n  `raised_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  `resolved_by` int(11) DEFAULT NULL,\n  `resolved_at` timestamp NULL DEFAULT NULL,\n  `resolution_notes` text DEFAULT NULL,\n  PRIMARY KEY (`health_flag_id`),\n  KEY `fk_health_flag_raised_by` (`raised_by`),\n  KEY `fk_health_flag_resolved_by` (`resolved_by`),\n  KEY `idx_health_flag_club_status` (`club_id`,`status`),\n  KEY `idx_health_flag_category` (`flag_category`,`status`),\n  CONSTRAINT `fk_health_flag_club` FOREIGN KEY (`club_id`) REFERENCES `club` (`club_id`) ON DELETE CASCADE,\n  CONSTRAINT `fk_health_flag_raised_by` FOREIGN KEY (`raised_by`) REFERENCES `user` (`user_id`),\n  CONSTRAINT `fk_health_flag_resolved_by` FOREIGN KEY (`resolved_by`) REFERENCES `user` (`user_id`)\n) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "clubhealthscore": "(\n  `score_id` int(11) NOT NULL AUTO_INCREMENT,\n  `club_id` int(11) NOT NULL,\n  `calculated_date` date NOT NULL,\n  `health_status` enum('Green','Yellow','Red') NOT NULL DEFAULT 'Green',\n  `overall_score` decimal(5,2) NOT NULL DEFAULT 0.00,\n  `governance_score` decimal(5,2) NOT NULL DEFAULT 0.00,\n  `activity_score` decimal(5,2) NOT NULL DEFAULT 0.00,\n  `finance_score` decimal(5,2) NOT NULL DEFAULT 0.00,\n  `reporting_score` decimal(5,2) NOT NULL DEFAULT 0.00,\n  PRIMARY KEY (`score_id`),\n  KEY `idx_club_date` (`club_id`,`calculated_date`),\n  CONSTRAINT `clubhealthscore_ibfk_1` FOREIGN KEY (`club_id`) REFERENCES `club` (`club_id`) ON DELETE CASCADE\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "clubhealthsnapshot": "(\n  `snapshot_id` int(11) NOT NULL AUTO_INCREMENT,\n  `club_id` int(11) NOT NULL,\n  `score_month` date NOT NULL,\n  `window_start` date NOT NULL,\n  `window_end` date NOT NULL,\n  `event_score` decimal(5,2) NOT NULL DEFAULT 0.00,\n  `finance_score` decimal(5,2) NOT NULL DEFAULT 0.00,\n  `attendance_score` decimal(5,2) NOT NULL DEFAULT 0.00,\n  `overall_score` decimal(5,2) NOT NULL DEFAULT 0.00,\n  `health_status` enum('Green','Yellow','Red') NOT NULL,\n  `completed_events` int(11) NOT NULL DEFAULT 0,\n  `attendance_present` int(11) NOT NULL DEFAULT 0,\n  `attendance_recorded` int(11) NOT NULL DEFAULT 0,\n  `approved_entries` int(11) NOT NULL DEFAULT 0,\n  `expense_entries` int(11) NOT NULL DEFAULT 0,\n  `receipted_expenses` int(11) NOT NULL DEFAULT 0,\n  `reconciled_entries` int(11) NOT NULL DEFAULT 0,\n  `calculated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),\n  PRIMARY KEY (`snapshot_id`),\n  UNIQUE KEY `uq_health_snapshot_month` (`club_id`,`score_month`),\n  KEY `idx_health_snapshot_status` (`score_month`,`health_status`),\n  CONSTRAINT `fk_health_snapshot_club` FOREIGN KEY (`club_id`) REFERENCES `club` (`club_id`) ON DELETE CASCADE\n) ENGINE=InnoDB AUTO_INCREMENT=14695 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "division": "(\n  `division_id` int(11) NOT NULL AUTO_INCREMENT,\n  `division_name` varchar(100) NOT NULL,\n  `zonal_id` int(11) NOT NULL,\n  PRIMARY KEY (`division_id`),\n  UNIQUE KEY `division_name` (`division_name`,`zonal_id`),\n  KEY `zonal_id` (`zonal_id`),\n  CONSTRAINT `division_ibfk_1` FOREIGN KEY (`zonal_id`) REFERENCES `zone` (`zonal_id`)\n) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci",
+    "divisionassetreceipt": "(\n  `receipt_id` int(11) NOT NULL AUTO_INCREMENT,\n  `transfer_id` int(11) NOT NULL,\n  `previous_received` int(11) NOT NULL,\n  `quantity` int(11) NOT NULL,\n  `received_by` int(11) NOT NULL,\n  `notes` varchar(500) NOT NULL,\n  `received_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  PRIMARY KEY (`receipt_id`),\n  UNIQUE KEY `uk_dar_transfer_previous` (`transfer_id`,`previous_received`),\n  KEY `received_by` (`received_by`),\n  CONSTRAINT `divisionassetreceipt_ibfk_1` FOREIGN KEY (`transfer_id`) REFERENCES `assettransfer` (`transfer_id`),\n  CONSTRAINT `divisionassetreceipt_ibfk_2` FOREIGN KEY (`received_by`) REFERENCES `user` (`user_id`),\n  CONSTRAINT `CONSTRAINT_1` CHECK (`previous_received` >= 0 and `quantity` > 0)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci",
+    "divisionreceiptissue": "(\n  `issue_id` int(11) NOT NULL AUTO_INCREMENT,\n  `transfer_id` int(11) DEFAULT NULL,\n  `allocation_id` int(11) DEFAULT NULL,\n  `status` enum('Open','Responded','Resolved') NOT NULL DEFAULT 'Open',\n  `reason` varchar(500) NOT NULL,\n  `opened_by` int(11) NOT NULL,\n  `opened_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  `sender_response` varchar(500) DEFAULT NULL,\n  `responded_by` int(11) DEFAULT NULL,\n  `responded_at` datetime DEFAULT NULL,\n  `resolution` varchar(500) DEFAULT NULL,\n  `resolved_by` int(11) DEFAULT NULL,\n  `resolved_at` datetime DEFAULT NULL,\n  PRIMARY KEY (`issue_id`),\n  KEY `idx_dri_transfer` (`transfer_id`,`status`),\n  KEY `idx_dri_allocation` (`allocation_id`,`status`),\n  KEY `opened_by` (`opened_by`),\n  KEY `responded_by` (`responded_by`),\n  KEY `resolved_by` (`resolved_by`),\n  CONSTRAINT `divisionreceiptissue_ibfk_1` FOREIGN KEY (`transfer_id`) REFERENCES `assettransfer` (`transfer_id`),\n  CONSTRAINT `divisionreceiptissue_ibfk_2` FOREIGN KEY (`allocation_id`) REFERENCES `fundallocation` (`allocation_id`),\n  CONSTRAINT `divisionreceiptissue_ibfk_3` FOREIGN KEY (`opened_by`) REFERENCES `user` (`user_id`),\n  CONSTRAINT `divisionreceiptissue_ibfk_4` FOREIGN KEY (`responded_by`) REFERENCES `user` (`user_id`),\n  CONSTRAINT `divisionreceiptissue_ibfk_5` FOREIGN KEY (`resolved_by`) REFERENCES `user` (`user_id`),\n  CONSTRAINT `CONSTRAINT_1` CHECK (`transfer_id` is null <> (`allocation_id` is null))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci",
+    "endorsement": "(\n  `endorsement_id` int(11) NOT NULL AUTO_INCREMENT,\n  `member_user_id` int(11) NOT NULL,\n  `endorser_user_id` int(11) NOT NULL,\n  `endorser_role` varchar(60) NOT NULL DEFAULT '',\n  `text` varchar(1000) NOT NULL,\n  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  PRIMARY KEY (`endorsement_id`),\n  UNIQUE KEY `uq_endorsement_pair` (`member_user_id`,`endorser_user_id`),\n  KEY `endorser_user_id` (`endorser_user_id`),\n  KEY `idx_endorsement_member` (`member_user_id`),\n  CONSTRAINT `endorsement_ibfk_1` FOREIGN KEY (`member_user_id`) REFERENCES `user` (`user_id`),\n  CONSTRAINT `endorsement_ibfk_2` FOREIGN KEY (`endorser_user_id`) REFERENCES `user` (`user_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "event": "(\n  `event_id` int(11) NOT NULL AUTO_INCREMENT,\n  `title` varchar(150) NOT NULL,\n  `description` varchar(1000) DEFAULT NULL,\n  `event_type` varchar(50) DEFAULT NULL,\n  `max_attendance` int(11) DEFAULT NULL,\n  `start_datetime` datetime NOT NULL,\n  `end_datetime` datetime NOT NULL,\n  `location` varchar(255) DEFAULT NULL,\n  `organizer_club_id` int(11) DEFAULT NULL,\n  `organizer_division_id` int(11) DEFAULT NULL,\n  `organizer_zonal_id` int(11) DEFAULT NULL,\n  `target_scope` enum('AllInScope','SelectedClubs') NOT NULL,\n  `status` enum('Draft','PendingApproval','Withdrawn','Approved','CancellationPending','Cancelled','Rejected','Completed') NOT NULL DEFAULT 'PendingApproval',\n  `created_by` int(11) NOT NULL,\n  `approved_by` int(11) DEFAULT NULL,\n  `rejection_remarks` varchar(500) DEFAULT NULL,\n  `lifecycle_reason` text DEFAULT NULL,\n  `lifecycle_requested_by` int(11) DEFAULT NULL,\n  `lifecycle_requested_at` datetime DEFAULT NULL,\n  `lifecycle_decided_by` int(11) DEFAULT NULL,\n  `lifecycle_decided_at` datetime DEFAULT NULL,\n  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  PRIMARY KEY (`event_id`),\n  KEY `organizer_club_id` (`organizer_club_id`),\n  KEY `organizer_division_id` (`organizer_division_id`),\n  KEY `organizer_zonal_id` (`organizer_zonal_id`),\n  KEY `created_by` (`created_by`),\n  KEY `approved_by` (`approved_by`),\n  CONSTRAINT `event_ibfk_1` FOREIGN KEY (`organizer_club_id`) REFERENCES `club` (`club_id`),\n  CONSTRAINT `event_ibfk_2` FOREIGN KEY (`organizer_division_id`) REFERENCES `division` (`division_id`),\n  CONSTRAINT `event_ibfk_3` FOREIGN KEY (`organizer_zonal_id`) REFERENCES `zone` (`zonal_id`),\n  CONSTRAINT `event_ibfk_4` FOREIGN KEY (`created_by`) REFERENCES `user` (`user_id`),\n  CONSTRAINT `event_ibfk_5` FOREIGN KEY (`approved_by`) REFERENCES `user` (`user_id`)\n) ENGINE=InnoDB AUTO_INCREMENT=43 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci",
+    "eventphoto": "(\n  `photo_id` int(11) NOT NULL AUTO_INCREMENT,\n  `event_id` int(11) NOT NULL,\n  `photo_url` varchar(255) NOT NULL,\n  `uploaded_by` int(11) NOT NULL,\n  `uploaded_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  PRIMARY KEY (`photo_id`),\n  KEY `event_id` (`event_id`),\n  KEY `uploaded_by` (`uploaded_by`),\n  CONSTRAINT `eventphoto_ibfk_1` FOREIGN KEY (`event_id`) REFERENCES `event` (`event_id`),\n  CONSTRAINT `eventphoto_ibfk_2` FOREIGN KEY (`uploaded_by`) REFERENCES `user` (`user_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci",
+    "eventrsvp": "(\n  `rsvp_id` int(11) NOT NULL AUTO_INCREMENT,\n  `user_id` int(11) NOT NULL,\n  `event_id` int(11) NOT NULL,\n  `response` enum('attending','declined') NOT NULL,\n  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),\n  PRIMARY KEY (`rsvp_id`),\n  UNIQUE KEY `uq_rsvp_pair` (`user_id`,`event_id`),\n  KEY `idx_rsvp_event` (`event_id`),\n  CONSTRAINT `eventrsvp_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `user` (`user_id`),\n  CONSTRAINT `eventrsvp_ibfk_2` FOREIGN KEY (`event_id`) REFERENCES `event` (`event_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "eventtarget": "(\n  `target_id` int(11) NOT NULL AUTO_INCREMENT,\n  `event_id` int(11) NOT NULL,\n  `target_club_id` int(11) DEFAULT NULL,\n  `max_attendance` int(11) DEFAULT NULL,\n  `target_division_id` int(11) DEFAULT NULL,\n  `target_zonal_id` int(11) DEFAULT NULL,\n  PRIMARY KEY (`target_id`),\n  KEY `event_id` (`event_id`),\n  KEY `target_club_id` (`target_club_id`),\n  KEY `target_division_id` (`target_division_id`),\n  KEY `target_zonal_id` (`target_zonal_id`),\n  CONSTRAINT `eventtarget_ibfk_1` FOREIGN KEY (`event_id`) REFERENCES `event` (`event_id`),\n  CONSTRAINT `eventtarget_ibfk_2` FOREIGN KEY (`target_club_id`) REFERENCES `club` (`club_id`),\n  CONSTRAINT `eventtarget_ibfk_3` FOREIGN KEY (`target_division_id`) REFERENCES `division` (`division_id`),\n  CONSTRAINT `eventtarget_ibfk_4` FOREIGN KEY (`target_zonal_id`) REFERENCES `zone` (`zonal_id`)\n) ENGINE=InnoDB AUTO_INCREMENT=15 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci",
+    "executivenominee": "(\n  `nominee_id` int(11) NOT NULL AUTO_INCREMENT,\n  `application_id` int(11) NOT NULL,\n  `role_type` enum('President','Secretary','Treasurer') NOT NULL,\n  `name` varchar(100) NOT NULL,\n  `email` varchar(100) DEFAULT NULL,\n  `NIC` varchar(20) DEFAULT NULL,\n  `phone_number` varchar(20) DEFAULT NULL,\n  `date_of_birth` date DEFAULT NULL,\n  `photo_path` varchar(500) DEFAULT NULL,\n  `index_number` varchar(30) DEFAULT NULL,\n  PRIMARY KEY (`nominee_id`),\n  KEY `idx_app_nominee` (`application_id`),\n  KEY `idx_role_type` (`role_type`),\n  CONSTRAINT `executivenominee_ibfk_1` FOREIGN KEY (`application_id`) REFERENCES `clubapplication` (`application_id`) ON DELETE CASCADE\n) ENGINE=InnoDB AUTO_INCREMENT=28 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci",
+    "fundallocation": "(\n  `allocation_id` int(11) NOT NULL AUTO_INCREMENT,\n  `from_level` enum('National','Zonal','Divisional') NOT NULL DEFAULT 'National',\n  `from_id` int(11) DEFAULT NULL,\n  `to_level` enum('Zonal','Divisional','Club') NOT NULL DEFAULT 'Zonal',\n  `to_id` int(11) NOT NULL,\n  `source_bank_account_id` int(11) NOT NULL,\n  `recipient_bank_account_id` int(11) DEFAULT NULL,\n  `amount` decimal(15,2) NOT NULL,\n  `fund_category` varchar(100) DEFAULT NULL,\n  `transfer_date` date NOT NULL,\n  `reference_no` varchar(50) NOT NULL,\n  `disbursement_method` enum('RTGS','ChequeSLIPS') NOT NULL DEFAULT 'RTGS',\n  `purpose_description` text NOT NULL,\n  `status` enum('PendingApproval','Rejected','Processing','Completed','Failed') NOT NULL DEFAULT 'PendingApproval',\n  `authorized_by` int(11) NOT NULL,\n  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  PRIMARY KEY (`allocation_id`),\n  UNIQUE KEY `reference_no` (`reference_no`),\n  KEY `source_bank_account_id` (`source_bank_account_id`),\n  KEY `authorized_by` (`authorized_by`),\n  KEY `idx_status` (`status`),\n  KEY `idx_date` (`transfer_date`),\n  KEY `idx_dest` (`to_level`,`to_id`),\n  KEY `idx_ref` (`reference_no`),\n  KEY `idx_recipient_bank` (`recipient_bank_account_id`),\n  CONSTRAINT `fk_fund_alloc_recipient_ba` FOREIGN KEY (`recipient_bank_account_id`) REFERENCES `bankaccount` (`bank_account_id`) ON DELETE SET NULL,\n  CONSTRAINT `fundallocation_ibfk_1` FOREIGN KEY (`source_bank_account_id`) REFERENCES `bankaccount` (`bank_account_id`),\n  CONSTRAINT `fundallocation_ibfk_2` FOREIGN KEY (`authorized_by`) REFERENCES `user` (`user_id`)\n) ENGINE=InnoDB AUTO_INCREMENT=16 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "fundbudget": "(\n  `budget_id` int(11) NOT NULL AUTO_INCREMENT,\n  `fiscal_year` int(11) NOT NULL,\n  `quarter` varchar(10) NOT NULL,\n  `total_cap` decimal(15,2) NOT NULL,\n  `set_by` int(11) NOT NULL,\n  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  PRIMARY KEY (`budget_id`),\n  UNIQUE KEY `uq_year_quarter` (`fiscal_year`,`quarter`),\n  KEY `set_by` (`set_by`),\n  CONSTRAINT `fundbudget_ibfk_1` FOREIGN KEY (`set_by`) REFERENCES `user` (`user_id`)\n) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "handoverlog": "(\n  `handover_id` int(11) NOT NULL AUTO_INCREMENT,\n  `club_id` int(11) NOT NULL,\n  `outgoing_user_id` int(11) NOT NULL,\n  `incoming_user_id` int(11) NOT NULL,\n  `asset_checklist` text DEFAULT NULL,\n  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  PRIMARY KEY (`handover_id`),\n  KEY `outgoing_user_id` (`outgoing_user_id`),\n  KEY `incoming_user_id` (`incoming_user_id`),\n  KEY `idx_handover_club` (`club_id`),\n  CONSTRAINT `handoverlog_ibfk_1` FOREIGN KEY (`club_id`) REFERENCES `club` (`club_id`),\n  CONSTRAINT `handoverlog_ibfk_2` FOREIGN KEY (`outgoing_user_id`) REFERENCES `user` (`user_id`),\n  CONSTRAINT `handoverlog_ibfk_3` FOREIGN KEY (`incoming_user_id`) REFERENCES `user` (`user_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "ledger": "(\n  `ledger_id` int(11) NOT NULL AUTO_INCREMENT,\n  `owner_type` enum('Zone','Division','Club') NOT NULL,\n  `owner_level` enum('National','Zonal','Divisional','Club') NOT NULL,\n  `owner_id` int(11) NOT NULL,\n  `current_balance` decimal(15,2) NOT NULL DEFAULT 0.00,\n  `status` enum('Active','Closed') NOT NULL DEFAULT 'Active',\n  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  PRIMARY KEY (`ledger_id`),\n  UNIQUE KEY `uq_ledger_owner` (`owner_type`,`owner_id`),\n  KEY `idx_ledger_owner_level` (`owner_level`),\n  KEY `idx_ledger_status` (`status`)\n) ENGINE=InnoDB AUTO_INCREMENT=22 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "ledgerentry": "(\n  `entry_id` int(11) NOT NULL AUTO_INCREMENT,\n  `ledger_id` int(11) NOT NULL,\n  `amount` decimal(15,2) NOT NULL,\n  `type` enum('Income','Expense') NOT NULL,\n  `category` varchar(100) DEFAULT NULL,\n  `description` text DEFAULT NULL,\n  `attachment_url` varchar(255) DEFAULT NULL,\n  `status` enum('Pending','Approved','Rejected','Voided') NOT NULL DEFAULT 'Pending',\n  `reconciled` tinyint(1) NOT NULL DEFAULT 0,\n  `created_by` int(11) DEFAULT NULL,\n  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  `allocation_id` int(11) DEFAULT NULL,\n  `reversal_of_entry_id` int(11) DEFAULT NULL,\n  `void_request_id` int(11) DEFAULT NULL,\n  `date` date NOT NULL,\n  PRIMARY KEY (`entry_id`),\n  UNIQUE KEY `uq_ledger_reversal_source` (`reversal_of_entry_id`),\n  UNIQUE KEY `uq_ledger_void_request` (`void_request_id`),\n  KEY `idx_ledger_entry_ledger` (`ledger_id`),\n  KEY `idx_ledger_entry_date` (`date`),\n  KEY `idx_ledger_entry_status` (`status`),\n  KEY `idx_ledger_entry_type` (`type`),\n  KEY `fk_ledger_entry_allocation` (`allocation_id`),\n  CONSTRAINT `fk_ledger_entry_allocation` FOREIGN KEY (`allocation_id`) REFERENCES `fundallocation` (`allocation_id`) ON DELETE SET NULL,\n  CONSTRAINT `fk_ledger_entry_ledger` FOREIGN KEY (`ledger_id`) REFERENCES `ledger` (`ledger_id`) ON UPDATE CASCADE\n) ENGINE=InnoDB AUTO_INCREMENT=55 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "notification": "(\n  `notification_id` int(11) NOT NULL AUTO_INCREMENT,\n  `recipient_id` int(11) NOT NULL,\n  `type` varchar(50) NOT NULL DEFAULT 'General',\n  `message` varchar(500) NOT NULL,\n  `related_entity_type` varchar(50) DEFAULT NULL,\n  `related_entity_id` int(11) DEFAULT NULL,\n  `read_status` tinyint(1) NOT NULL DEFAULT 0,\n  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  PRIMARY KEY (`notification_id`),\n  KEY `idx_notification_recipient` (`recipient_id`,`read_status`)\n) ENGINE=InnoDB AUTO_INCREMENT=17 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "passwordreset": "(\n  `reset_id` int(11) NOT NULL AUTO_INCREMENT,\n  `user_id` int(11) NOT NULL,\n  `otp_code` varchar(255) NOT NULL,\n  `token_hash` varchar(255) DEFAULT NULL,\n  `attempts` tinyint(4) NOT NULL DEFAULT 0,\n  `expires_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  `is_used` tinyint(1) NOT NULL DEFAULT 0,\n  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  PRIMARY KEY (`reset_id`),\n  KEY `user_id` (`user_id`),\n  KEY `idx_password_reset_token` (`token_hash`),\n  CONSTRAINT `passwordreset_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `user` (`user_id`)\n) ENGINE=InnoDB AUTO_INCREMENT=13 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci",
+    "redflag": "(\n  `red_flag_id` int(11) NOT NULL AUTO_INCREMENT,\n  `audit_id` int(11) NOT NULL,\n  `entry_id` int(11) DEFAULT NULL,\n  `reference` varchar(100) DEFAULT NULL,\n  `amount` decimal(15,2) DEFAULT NULL,\n  `flag_type` enum('MissingReceipt','FundHoarding','HighVoidRate','MathMismatch') NOT NULL DEFAULT 'MissingReceipt',\n  `description` text NOT NULL,\n  `note` text DEFAULT NULL,\n  `status` enum('Open','ClarificationRequested','Resolved','Unresolved') NOT NULL DEFAULT 'Open',\n  `escalated_at` timestamp NULL DEFAULT NULL,\n  `division_id` int(11) DEFAULT NULL,\n  `flagged_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  PRIMARY KEY (`red_flag_id`),\n  KEY `idx_red_flag_audit` (`audit_id`),\n  KEY `idx_red_flag_entry` (`entry_id`),\n  KEY `idx_red_flag_status` (`status`),\n  KEY `fk_redflag_division` (`division_id`),\n  CONSTRAINT `fk_redflag_division` FOREIGN KEY (`division_id`) REFERENCES `division` (`division_id`)\n) ENGINE=InnoDB AUTO_INCREMENT=15 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "report": "(\n  `report_id` int(11) NOT NULL AUTO_INCREMENT,\n  `report_type_id` int(11) DEFAULT NULL,\n  `scope_level` varchar(50) NOT NULL DEFAULT 'Divisional',\n  `scope_id` int(11) DEFAULT NULL,\n  `date_range_start` date DEFAULT NULL,\n  `date_range_end` date DEFAULT NULL,\n  `format` enum('PDF','CSV','OnScreen') NOT NULL DEFAULT 'OnScreen',\n  `file_path` varchar(500) DEFAULT NULL,\n  `data_snapshot` longtext DEFAULT NULL,\n  `status` varchar(50) NOT NULL DEFAULT 'Active',\n  `archived_at` datetime DEFAULT NULL,\n  `archived_by` int(11) DEFAULT NULL,\n  `archive_reason` text DEFAULT NULL,\n  `restored_by` int(11) DEFAULT NULL,\n  `restored_at` datetime DEFAULT NULL,\n  `generated_by` int(11) DEFAULT NULL,\n  `generated_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  PRIMARY KEY (`report_id`),\n  KEY `idx_report_scope` (`scope_level`,`scope_id`,`status`),\n  KEY `idx_report_type` (`report_type_id`),\n  KEY `idx_report_archived_by` (`archived_by`)\n) ENGINE=InnoDB AUTO_INCREMENT=17 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "reportshare": "(\n  `share_id` int(11) NOT NULL AUTO_INCREMENT,\n  `report_id` int(11) NOT NULL,\n  `shared_by` int(11) NOT NULL,\n  `recipient_email` varchar(255) NOT NULL,\n  `method` enum('Email','Link') NOT NULL DEFAULT 'Email',\n  `shared_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  PRIMARY KEY (`share_id`),\n  KEY `idx_rpt` (`report_id`),\n  KEY `idx_user` (`shared_by`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "reporttypecatalog": "(\n  `report_type_id` int(11) NOT NULL AUTO_INCREMENT,\n  `category` enum('Financial','Assets','Events','Attendance','Club Health','User Interactions') NOT NULL,\n  `type_name` varchar(120) NOT NULL,\n  `description` text DEFAULT NULL,\n  `sort_order` tinyint(3) unsigned NOT NULL DEFAULT 0,\n  PRIMARY KEY (`report_type_id`),\n  UNIQUE KEY `uq_cat_type` (`category`,`type_name`)\n) ENGINE=InnoDB AUTO_INCREMENT=76 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "skill": "(\n  `skill_id` int(11) NOT NULL AUTO_INCREMENT,\n  `name` varchar(100) NOT NULL,\n  `icon` varchar(30) NOT NULL DEFAULT 'check',\n  `description` varchar(255) DEFAULT NULL,\n  PRIMARY KEY (`skill_id`),\n  UNIQUE KEY `name` (`name`),\n  KEY `idx_skill_name` (`name`)\n) ENGINE=InnoDB AUTO_INCREMENT=14 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "user": "(\n  `user_id` int(11) NOT NULL AUTO_INCREMENT,\n  `username` varchar(50) NOT NULL,\n  `email` varchar(100) NOT NULL,\n  `password_hash` varchar(255) NOT NULL,\n  `status` enum('Active','Suspended','Disabled') NOT NULL DEFAULT 'Active',\n  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  `last_login_at` timestamp NULL DEFAULT NULL,\n  `first_name` varchar(50) NOT NULL,\n  `last_name` varchar(50) NOT NULL,\n  `phone_number` varchar(20) DEFAULT NULL,\n  `NIC` varchar(20) DEFAULT NULL,\n  `address` varchar(255) DEFAULT NULL,\n  `date_of_birth` date DEFAULT NULL,\n  `guardian_consent` tinyint(1) DEFAULT NULL,\n  `profile_picture_url` varchar(255) DEFAULT NULL,\n  `email_notifications_enabled` tinyint(1) NOT NULL DEFAULT 1,\n  `announcement_email_enabled` tinyint(1) NOT NULL DEFAULT 1,\n  `role` enum('ClubMember','ClubPresident','ClubSecretary','ClubTreasurer','DivisionalCoordinator','DivisionalSecretary','DivisionalTreasurer','ZonalCoordinator','ZonalSecretary','ZonalTreasurer','NYSCAdministrator','UnassignedUser') NOT NULL DEFAULT 'UnassignedUser',\n  `club_id` int(11) DEFAULT NULL,\n  `division_id` int(11) DEFAULT NULL,\n  `zonal_id` int(11) DEFAULT NULL,\n  `membership_date` date DEFAULT NULL,\n  `membership_status` enum('Active','Inactive') DEFAULT NULL,\n  `term_start_date` date DEFAULT NULL,\n  `term_end_date` date DEFAULT NULL,\n  `assigned_date` date DEFAULT NULL,\n  `eligibility_checked` tinyint(1) DEFAULT NULL,\n  `must_change_password` tinyint(1) NOT NULL DEFAULT 0,\n  PRIMARY KEY (`user_id`),\n  UNIQUE KEY `username` (`username`),\n  UNIQUE KEY `email` (`email`),\n  UNIQUE KEY `NIC` (`NIC`),\n  KEY `club_id` (`club_id`),\n  KEY `division_id` (`division_id`),\n  KEY `zonal_id` (`zonal_id`),\n  CONSTRAINT `user_ibfk_1` FOREIGN KEY (`club_id`) REFERENCES `club` (`club_id`),\n  CONSTRAINT `user_ibfk_2` FOREIGN KEY (`division_id`) REFERENCES `division` (`division_id`),\n  CONSTRAINT `user_ibfk_3` FOREIGN KEY (`zonal_id`) REFERENCES `zone` (`zonal_id`)\n) ENGINE=InnoDB AUTO_INCREMENT=53 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci",
+    "voidrequest": "(\n  `void_request_id` int(11) NOT NULL AUTO_INCREMENT,\n  `entry_id` int(11) NOT NULL,\n  `requested_by` int(11) NOT NULL,\n  `requested_to` int(11) NOT NULL,\n  `scope_direction` enum('ClubToDivision','DivisionToZonal') NOT NULL,\n  `reason` text NOT NULL,\n  `status` enum('Pending','Approved','Rejected','Withdrawn') NOT NULL DEFAULT 'Pending',\n  `remarks` text DEFAULT NULL,\n  `requested_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  `decided_at` timestamp NULL DEFAULT NULL,\n  `decided_by` int(11) DEFAULT NULL,\n  PRIMARY KEY (`void_request_id`),\n  KEY `fk_void_request_requested_by` (`requested_by`),\n  KEY `fk_void_request_decided_by` (`decided_by`),\n  KEY `idx_entry` (`entry_id`),\n  KEY `idx_status` (`status`),\n  KEY `idx_requested_to` (`requested_to`,`status`),\n  KEY `idx_direction_status` (`scope_direction`,`status`),\n  CONSTRAINT `fk_void_request_decided_by` FOREIGN KEY (`decided_by`) REFERENCES `user` (`user_id`),\n  CONSTRAINT `fk_void_request_entry` FOREIGN KEY (`entry_id`) REFERENCES `ledgerentry` (`entry_id`) ON UPDATE CASCADE,\n  CONSTRAINT `fk_void_request_requested_by` FOREIGN KEY (`requested_by`) REFERENCES `user` (`user_id`),\n  CONSTRAINT `fk_void_request_requested_to` FOREIGN KEY (`requested_to`) REFERENCES `user` (`user_id`)\n) ENGINE=InnoDB AUTO_INCREMENT=22 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "volunteerhistory": "(\n  `history_id` int(11) NOT NULL AUTO_INCREMENT,\n  `user_id` int(11) NOT NULL,\n  `club_id` int(11) DEFAULT NULL,\n  `event_id` int(11) DEFAULT NULL,\n  `hours` decimal(8,2) NOT NULL DEFAULT 0.00,\n  `date` date NOT NULL,\n  `status` enum('Pending','Verified','Rejected') NOT NULL DEFAULT 'Verified',\n  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  PRIMARY KEY (`history_id`),\n  KEY `idx_user` (`user_id`),\n  KEY `idx_club` (`club_id`),\n  KEY `idx_date` (`date`),\n  KEY `idx_status` (`status`)\n) ENGINE=InnoDB AUTO_INCREMENT=12 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "zone": "(\n  `zonal_id` int(11) NOT NULL AUTO_INCREMENT,\n  `zonal_name` varchar(100) NOT NULL,\n  `province` varchar(100) DEFAULT NULL,\n  `hub_name` varchar(100) DEFAULT NULL,\n  PRIMARY KEY (`zonal_id`),\n  UNIQUE KEY `zonal_name` (`zonal_name`)\n) ENGINE=InnoDB AUTO_INCREMENT=13 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"
+  },
+  "post_tables": {
+    "assettransfer": "(\n  `transfer_id` int(11) NOT NULL AUTO_INCREMENT,\n  `catalog_item_id` int(11) NOT NULL,\n  `from_owner_level` enum('National','Zonal','Divisional','Club') NOT NULL DEFAULT 'National',\n  `from_owner_id` int(11) DEFAULT NULL,\n  `to_owner_level` enum('National','Zonal','Divisional','Club') NOT NULL DEFAULT 'Zonal',\n  `to_owner_id` int(11) NOT NULL,\n  `quantity` int(11) NOT NULL,\n  `transfer_date` date NOT NULL,\n  `transferred_by` int(11) NOT NULL,\n  `status` enum('Completed','Pending','In-Transit','Cancelled','Rejected') NOT NULL DEFAULT 'Completed',\n  `notes` text DEFAULT NULL,\n  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  `decided_by` int(11) DEFAULT NULL,\n  `decided_at` datetime DEFAULT NULL,\n  `decision_note` text DEFAULT NULL,\n  PRIMARY KEY (`transfer_id`),\n  KEY `catalog_item_id` (`catalog_item_id`),\n  KEY `transferred_by` (`transferred_by`),\n  KEY `idx_transfer_date` (`transfer_date`),\n  KEY `idx_to_owner` (`to_owner_level`,`to_owner_id`),\n  KEY `idx_status` (`status`),\n  KEY `idx_at_decided_by` (`decided_by`),\n  CONSTRAINT `assettransfer_ibfk_1` FOREIGN KEY (`catalog_item_id`) REFERENCES `assetcatalogitem` (`catalog_item_id`) ON DELETE CASCADE,\n  CONSTRAINT `assettransfer_ibfk_2` FOREIGN KEY (`transferred_by`) REFERENCES `user` (`user_id`) ON DELETE CASCADE,\n  CONSTRAINT `fk_at_decided_by` FOREIGN KEY (`decided_by`) REFERENCES `user` (`user_id`)\n) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "assetrequest": "(\n  `asset_request_id` int(11) NOT NULL AUTO_INCREMENT,\n  `catalog_item_id` int(11) NOT NULL,\n  `requester_level` enum('Club','Divisional','Zonal') NOT NULL,\n  `requester_id` int(11) NOT NULL,\n  `requested_to_level` enum('Divisional','Zonal','National') NOT NULL,\n  `requested_to_id` int(11) NOT NULL,\n  `scope_direction` enum('ClubToDivision','DivisionToZonal','ZonalToNational') NOT NULL,\n  `quantity` int(11) NOT NULL,\n  `reason` text NOT NULL,\n  `status` enum('Pending','Approved','Rejected','Withdrawn') NOT NULL DEFAULT 'Pending',\n  `remarks` text DEFAULT NULL,\n  `requested_by` int(11) NOT NULL,\n  `requested_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  `decided_by` int(11) DEFAULT NULL,\n  `decided_at` timestamp NULL DEFAULT NULL,\n  PRIMARY KEY (`asset_request_id`),\n  KEY `fk_asset_request_catalog` (`catalog_item_id`),\n  KEY `fk_asset_request_requested_by` (`requested_by`),\n  KEY `fk_asset_request_decided_by` (`decided_by`),\n  KEY `idx_asset_request_target` (`requested_to_level`,`requested_to_id`,`status`),\n  KEY `idx_asset_request_requester` (`requester_level`,`requester_id`,`status`),\n  KEY `idx_asset_request_direction` (`scope_direction`,`status`),\n  CONSTRAINT `fk_asset_request_catalog` FOREIGN KEY (`catalog_item_id`) REFERENCES `assetcatalogitem` (`catalog_item_id`),\n  CONSTRAINT `fk_asset_request_decided_by` FOREIGN KEY (`decided_by`) REFERENCES `user` (`user_id`),\n  CONSTRAINT `fk_asset_request_requested_by` FOREIGN KEY (`requested_by`) REFERENCES `user` (`user_id`)\n) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "fundallocation": "(\n  `allocation_id` int(11) NOT NULL AUTO_INCREMENT,\n  `from_level` enum('National','Zonal','Divisional') NOT NULL DEFAULT 'National',\n  `from_id` int(11) DEFAULT NULL,\n  `to_level` enum('Zonal','Divisional','Club') NOT NULL DEFAULT 'Zonal',\n  `to_id` int(11) NOT NULL,\n  `source_bank_account_id` int(11) NOT NULL,\n  `recipient_bank_account_id` int(11) DEFAULT NULL,\n  `amount` decimal(15,2) NOT NULL,\n  `fund_category` varchar(100) DEFAULT NULL,\n  `transfer_date` date NOT NULL,\n  `reference_no` varchar(50) NOT NULL,\n  `disbursement_method` enum('RTGS','ChequeSLIPS') DEFAULT NULL,\n  `purpose_description` text NOT NULL,\n  `receipt_url` varchar(255) DEFAULT NULL,\n  `status` enum('PendingApproval','Rejected','Processing','Completed','Failed') NOT NULL DEFAULT 'PendingApproval',\n  `authorized_by` int(11) NOT NULL,\n  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  PRIMARY KEY (`allocation_id`),\n  UNIQUE KEY `reference_no` (`reference_no`),\n  KEY `source_bank_account_id` (`source_bank_account_id`),\n  KEY `authorized_by` (`authorized_by`),\n  KEY `idx_status` (`status`),\n  KEY `idx_date` (`transfer_date`),\n  KEY `idx_dest` (`to_level`,`to_id`),\n  KEY `idx_ref` (`reference_no`),\n  KEY `idx_recipient_bank` (`recipient_bank_account_id`),\n  CONSTRAINT `fk_fund_alloc_recipient_ba` FOREIGN KEY (`recipient_bank_account_id`) REFERENCES `bankaccount` (`bank_account_id`) ON DELETE SET NULL,\n  CONSTRAINT `fundallocation_ibfk_1` FOREIGN KEY (`source_bank_account_id`) REFERENCES `bankaccount` (`bank_account_id`),\n  CONSTRAINT `fundallocation_ibfk_2` FOREIGN KEY (`authorized_by`) REFERENCES `user` (`user_id`)\n) ENGINE=InnoDB AUTO_INCREMENT=16 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+  },
+  "retired": [
+    "assetinspectionschedule",
+    "assetinspectionscheduleevent"
+  ],
+  "pre_triggers": [
+    "trg_ai_verify_club_division_insert",
+    "trg_ai_verify_club_division_update",
+    "trg_ai_stage43b_transition",
+    "trg_ai_stage57_escalation_close",
+    "trg_ai_prevent_inspection_delete",
+    "trg_aial_stage57_zonal_review_insert",
+    "trg_aial_prevent_log_update",
+    "trg_aial_prevent_log_delete",
+    "trg_aica_stage43b_insert",
+    "trg_aica_stage43b_update",
+    "trg_aica_stage43b_delete",
+    "trg_aie_verify_attachment_inspection_insert",
+    "trg_aie_protect_evidence_update",
+    "trg_aie_prevent_evidence_delete",
+    "trg_aif_prevent_insert_after_submit",
+    "trg_aif_verify_item_inspection_insert",
+    "trg_aif_protect_original_finding",
+    "trg_aif_prevent_delete_finding",
+    "trg_aifr_verify_finding_inspection_insert",
+    "trg_aifr_prevent_response_update",
+    "trg_aifr_prevent_response_delete",
+    "trg_aii_prevent_insert_after_submit",
+    "trg_aii_verify_reconciliation_target_insert",
+    "trg_aii_stage56_acquisition_insert",
+    "trg_aii_prevent_update_after_submit",
+    "trg_aii_verify_reconciliation_target_update",
+    "trg_aii_stage32_protect",
+    "trg_aii_stage43b_snapshot_update",
+    "trg_aii_stage56_acquisition_update",
+    "trg_aii_prevent_delete_after_submit",
+    "trg_aii_stage43b_snapshot_delete",
+    "trg_ais_stage59_update",
+    "trg_ais_stage59_delete",
+    "trg_aise_stage59_update",
+    "trg_aise_stage59_delete",
+    "trg_assetstock_inspection_revision",
+    "trg_caa_stage56_insert",
+    "trg_caa_stage56_update",
+    "trg_caa_stage56_delete"
+  ],
+  "retired_triggers": [
+    "trg_ais_stage59_delete",
+    "trg_ais_stage59_update",
+    "trg_aise_stage59_delete",
+    "trg_aise_stage59_update"
+  ],
+  "workflow": {
+    "clubfundreconciliation": {
+      "columns": {
+        "event_id": {
+          "type": "bigint(20) unsigned",
+          "nullable": false,
+          "auto": true,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "allocation_id": {
+          "type": "int(11)",
+          "nullable": false,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "issue_id": {
+          "type": "int(11)",
+          "nullable": true,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "related_event_id": {
+          "type": "bigint(20) unsigned",
+          "nullable": true,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "event_type": {
+          "type": "enum('Payment','Supplement','Correction','Observation','Response','Accept','Reject','Receipt')",
+          "nullable": false,
+          "auto": false,
+          "charset": "utf8mb4",
+          "collation": "utf8mb4_unicode_ci",
+          "default": null
+        },
+        "amount": {
+          "type": "decimal(15,2)",
+          "nullable": true,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "bank_reference": {
+          "type": "varchar(150)",
+          "nullable": true,
+          "auto": false,
+          "charset": "utf8mb4",
+          "collation": "utf8mb4_unicode_ci",
+          "default": null
+        },
+        "reference_key": {
+          "type": "char(64)",
+          "nullable": true,
+          "auto": false,
+          "charset": "ascii",
+          "collation": "ascii_bin",
+          "default": null
+        },
+        "bank_date": {
+          "type": "date",
+          "nullable": true,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "reason_code": {
+          "type": "varchar(40)",
+          "nullable": true,
+          "auto": false,
+          "charset": "utf8mb4",
+          "collation": "utf8mb4_unicode_ci",
+          "default": null
+        },
+        "notes": {
+          "type": "varchar(500)",
+          "nullable": true,
+          "auto": false,
+          "charset": "utf8mb4",
+          "collation": "utf8mb4_unicode_ci",
+          "default": null
+        },
+        "evidence_mime": {
+          "type": "varchar(40)",
+          "nullable": true,
+          "auto": false,
+          "charset": "utf8mb4",
+          "collation": "utf8mb4_unicode_ci",
+          "default": null
+        },
+        "evidence_hash": {
+          "type": "char(64)",
+          "nullable": true,
+          "auto": false,
+          "charset": "ascii",
+          "collation": "ascii_bin",
+          "default": null
+        },
+        "evidence_size": {
+          "type": "int(10) unsigned",
+          "nullable": true,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "evidence_data": {
+          "type": "mediumblob",
+          "nullable": true,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "actor_user_id": {
+          "type": "int(11)",
+          "nullable": false,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "created_at": {
+          "type": "timestamp",
+          "nullable": false,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": "current_timestamp()"
+        }
+      },
+      "keys": {
+        "PRIMARY": {
+          "unique": true,
+          "columns": [
+            "event_id"
+          ]
+        },
+        "uq_cfr_reference": {
+          "unique": true,
+          "columns": [
+            "reference_key"
+          ]
+        },
+        "ix_cfr_allocation": {
+          "unique": false,
+          "columns": [
+            "allocation_id",
+            "event_id"
+          ]
+        },
+        "ix_cfr_issue": {
+          "unique": false,
+          "columns": [
+            "issue_id",
+            "event_id"
+          ]
+        }
+      },
+      "fk": {
+        "fk_cfr_allocation": {
+          "columns": [
+            "allocation_id"
+          ],
+          "table": "fundallocation",
+          "references": [
+            "allocation_id"
+          ]
+        },
+        "fk_cfr_issue": {
+          "columns": [
+            "issue_id"
+          ],
+          "table": "divisionreceiptissue",
+          "references": [
+            "issue_id"
+          ]
+        },
+        "fk_cfr_related": {
+          "columns": [
+            "related_event_id"
+          ],
+          "table": "clubfundreconciliation",
+          "references": [
+            "event_id"
+          ]
+        },
+        "fk_cfr_actor": {
+          "columns": [
+            "actor_user_id"
+          ],
+          "table": "user",
+          "references": [
+            "user_id"
+          ]
+        }
+      },
+      "checks": {
+        "ck_cfr_amount": "amount IS NULL OR amount >= 0",
+        "ck_cfr_evidence": "(evidence_data IS NULL AND evidence_mime IS NULL AND evidence_hash IS NULL AND evidence_size IS NULL) OR (evidence_data IS NOT NULL AND evidence_mime IS NOT NULL AND evidence_size IS NOT NULL AND evidence_mime IN ('application/pdf','image/jpeg','image/png') AND evidence_hash IS NOT NULL AND evidence_size BETWEEN 1 AND 5242880 AND OCTET_LENGTH(evidence_data)=evidence_size)"
+      },
+      "ddl": "CREATE TABLE clubfundreconciliation (\n        event_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,\n        allocation_id INT NOT NULL,\n        issue_id INT NULL,\n        related_event_id BIGINT UNSIGNED NULL,\n        event_type ENUM('Payment','Supplement','Correction','Observation','Response','Accept','Reject','Receipt') NOT NULL,\n        amount DECIMAL(15,2) NULL,\n        bank_reference VARCHAR(150) NULL,\n        reference_key CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,\n        bank_date DATE NULL,\n        reason_code VARCHAR(40) NULL,\n        notes VARCHAR(500) NULL,\n        evidence_mime VARCHAR(40) NULL,\n        evidence_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,\n        evidence_size INT UNSIGNED NULL,\n        evidence_data MEDIUMBLOB NULL,\n        actor_user_id INT NOT NULL,\n        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,\n        PRIMARY KEY(event_id),\n        UNIQUE KEY uq_cfr_reference(reference_key),\n        KEY ix_cfr_allocation(allocation_id,event_id),\n        KEY ix_cfr_issue(issue_id,event_id),\n        CONSTRAINT fk_cfr_allocation FOREIGN KEY(allocation_id) REFERENCES `fundallocation`(allocation_id),\n        CONSTRAINT fk_cfr_issue FOREIGN KEY(issue_id) REFERENCES `divisionreceiptissue`(issue_id),\n        CONSTRAINT fk_cfr_related FOREIGN KEY(related_event_id) REFERENCES clubfundreconciliation(event_id),\n        CONSTRAINT fk_cfr_actor FOREIGN KEY(actor_user_id) REFERENCES `user`(user_id),\n        CONSTRAINT ck_cfr_amount CHECK(amount IS NULL OR amount >= 0),\n        CONSTRAINT ck_cfr_evidence CHECK((evidence_data IS NULL AND evidence_mime IS NULL AND evidence_hash IS NULL AND evidence_size IS NULL) OR (evidence_data IS NOT NULL AND evidence_mime IS NOT NULL AND evidence_size IS NOT NULL AND evidence_mime IN ('application/pdf','image/jpeg','image/png') AND evidence_hash IS NOT NULL AND evidence_size BETWEEN 1 AND 5242880 AND OCTET_LENGTH(evidence_data)=evidence_size))\n    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+    },
+    "clubassetreceiptevent": {
+      "columns": {
+        "event_id": {
+          "type": "bigint(20) unsigned",
+          "nullable": false,
+          "auto": true,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "transfer_id": {
+          "type": "int(11)",
+          "nullable": false,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "actor_user_id": {
+          "type": "int(11)",
+          "nullable": false,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "event_type": {
+          "type": "enum('Dispatch','Observation','Response','Accept','Reject','Receipt')",
+          "nullable": false,
+          "auto": false,
+          "charset": "utf8mb4",
+          "collation": "utf8mb4_unicode_ci",
+          "default": null
+        },
+        "quantity": {
+          "type": "int(11)",
+          "nullable": true,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "previous_received": {
+          "type": "int(11)",
+          "nullable": true,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "related_event_id": {
+          "type": "bigint(20) unsigned",
+          "nullable": true,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "request_id": {
+          "type": "int(11)",
+          "nullable": true,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "dispatch_token": {
+          "type": "char(64)",
+          "nullable": true,
+          "auto": false,
+          "charset": "ascii",
+          "collation": "ascii_bin",
+          "default": null
+        },
+        "dispatch_marker": {
+          "type": "int(11)",
+          "nullable": true,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "reason_code": {
+          "type": "varchar(40)",
+          "nullable": true,
+          "auto": false,
+          "charset": "utf8mb4",
+          "collation": "utf8mb4_unicode_ci",
+          "default": null
+        },
+        "verified_date": {
+          "type": "date",
+          "nullable": false,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "notes": {
+          "type": "varchar(500)",
+          "nullable": false,
+          "auto": false,
+          "charset": "utf8mb4",
+          "collation": "utf8mb4_unicode_ci",
+          "default": null
+        },
+        "evidence_mime": {
+          "type": "varchar(40)",
+          "nullable": false,
+          "auto": false,
+          "charset": "utf8mb4",
+          "collation": "utf8mb4_unicode_ci",
+          "default": null
+        },
+        "evidence_hash": {
+          "type": "char(64)",
+          "nullable": false,
+          "auto": false,
+          "charset": "ascii",
+          "collation": "ascii_bin",
+          "default": null
+        },
+        "evidence_size": {
+          "type": "int(10) unsigned",
+          "nullable": false,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "evidence_data": {
+          "type": "mediumblob",
+          "nullable": false,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "created_at": {
+          "type": "timestamp",
+          "nullable": false,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": "current_timestamp()"
+        }
+      },
+      "keys": {
+        "PRIMARY": {
+          "unique": true,
+          "columns": [
+            "event_id"
+          ]
+        },
+        "ix_care_transfer": {
+          "unique": false,
+          "columns": [
+            "transfer_id",
+            "event_id"
+          ]
+        },
+        "uq_care_dispatch": {
+          "unique": true,
+          "columns": [
+            "dispatch_marker"
+          ]
+        },
+        "uq_care_token": {
+          "unique": true,
+          "columns": [
+            "dispatch_token"
+          ]
+        },
+        "uq_care_request": {
+          "unique": true,
+          "columns": [
+            "request_id"
+          ]
+        },
+        "uq_care_batch": {
+          "unique": true,
+          "columns": [
+            "transfer_id",
+            "previous_received"
+          ]
+        },
+        "uq_care_chain": {
+          "unique": true,
+          "columns": [
+            "related_event_id"
+          ]
+        }
+      },
+      "fk": {
+        "fk_care_transfer": {
+          "columns": [
+            "transfer_id"
+          ],
+          "table": "assettransfer",
+          "references": [
+            "transfer_id"
+          ]
+        },
+        "fk_care_user": {
+          "columns": [
+            "actor_user_id"
+          ],
+          "table": "user",
+          "references": [
+            "user_id"
+          ]
+        },
+        "fk_care_request": {
+          "columns": [
+            "request_id"
+          ],
+          "table": "assetrequest",
+          "references": [
+            "asset_request_id"
+          ]
+        },
+        "fk_care_related": {
+          "columns": [
+            "related_event_id"
+          ],
+          "table": "clubassetreceiptevent",
+          "references": [
+            "event_id"
+          ]
+        }
+      },
+      "checks": {
+        "ck_care_dispatch": "(event_type='Dispatch' AND dispatch_marker IS NOT NULL AND dispatch_marker=transfer_id AND dispatch_token IS NOT NULL AND related_event_id IS NULL) OR (event_type<>'Dispatch' AND dispatch_marker IS NULL AND dispatch_token IS NULL AND request_id IS NULL AND related_event_id IS NOT NULL)",
+        "ck_care_quantity": "(event_type IN ('Dispatch','Receipt','Accept') AND quantity IS NOT NULL AND quantity>0) OR (event_type IN ('Observation','Reject') AND quantity IS NOT NULL AND quantity>=0) OR (event_type='Response' AND quantity IS NULL)",
+        "ck_care_batch": "(event_type='Receipt' AND previous_received IS NOT NULL AND previous_received>=0) OR (event_type<>'Receipt' AND previous_received IS NULL)",
+        "ck_care_proof": "evidence_mime IN ('application/pdf','image/jpeg','image/png') AND evidence_size BETWEEN 1 AND 5242880 AND OCTET_LENGTH(evidence_data)=evidence_size"
+      },
+      "ddl": "CREATE TABLE clubassetreceiptevent (\n      event_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,\n      transfer_id INT NOT NULL, actor_user_id INT NOT NULL,\n      event_type ENUM('Dispatch','Observation','Response','Accept','Reject','Receipt') NOT NULL,\n      quantity INT NULL, previous_received INT NULL, related_event_id BIGINT UNSIGNED NULL,\n      request_id INT NULL, dispatch_token CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL, dispatch_marker INT NULL,\n      reason_code VARCHAR(40) NULL, verified_date DATE NOT NULL, notes VARCHAR(500) NOT NULL,\n      evidence_mime VARCHAR(40) NOT NULL, evidence_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n      evidence_size INT UNSIGNED NOT NULL, evidence_data MEDIUMBLOB NOT NULL,\n      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,\n      PRIMARY KEY(event_id), KEY ix_care_transfer(transfer_id,event_id),\n      UNIQUE KEY uq_care_dispatch(dispatch_marker), UNIQUE KEY uq_care_token(dispatch_token), UNIQUE KEY uq_care_request(request_id),\n      UNIQUE KEY uq_care_batch(transfer_id,previous_received), UNIQUE KEY uq_care_chain(related_event_id),\n      CONSTRAINT fk_care_transfer FOREIGN KEY(transfer_id) REFERENCES `assettransfer`(transfer_id),\n      CONSTRAINT fk_care_user FOREIGN KEY(actor_user_id) REFERENCES `user`(user_id),\n      CONSTRAINT fk_care_request FOREIGN KEY(request_id) REFERENCES `assetrequest`(asset_request_id),\n      CONSTRAINT fk_care_related FOREIGN KEY(related_event_id) REFERENCES clubassetreceiptevent(event_id),\n      CONSTRAINT ck_care_dispatch CHECK((event_type='Dispatch' AND dispatch_marker IS NOT NULL AND dispatch_marker=transfer_id AND dispatch_token IS NOT NULL AND related_event_id IS NULL) OR (event_type<>'Dispatch' AND dispatch_marker IS NULL AND dispatch_token IS NULL AND request_id IS NULL AND related_event_id IS NOT NULL)),\n      CONSTRAINT ck_care_quantity CHECK((event_type IN ('Dispatch','Receipt','Accept') AND quantity IS NOT NULL AND quantity>0) OR (event_type IN ('Observation','Reject') AND quantity IS NOT NULL AND quantity>=0) OR (event_type='Response' AND quantity IS NULL)),\n      CONSTRAINT ck_care_batch CHECK((event_type='Receipt' AND previous_received IS NOT NULL AND previous_received>=0) OR (event_type<>'Receipt' AND previous_received IS NULL)),\n      CONSTRAINT ck_care_proof CHECK(evidence_mime IN ('application/pdf','image/jpeg','image/png') AND evidence_size BETWEEN 1 AND 5242880 AND OCTET_LENGTH(evidence_data)=evidence_size)\n    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+    },
+    "clubassetcancellationevent": {
+      "columns": {
+        "event_id": {
+          "type": "bigint(20) unsigned",
+          "nullable": false,
+          "auto": true,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "transfer_id": {
+          "type": "int(11)",
+          "nullable": false,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "actor_user_id": {
+          "type": "int(11)",
+          "nullable": false,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "action": {
+          "type": "enum('Request','Approve','Reject','Withdraw','Execute')",
+          "nullable": false,
+          "auto": false,
+          "charset": "utf8mb4",
+          "collation": "utf8mb4_unicode_ci",
+          "default": null
+        },
+        "receipt_version": {
+          "type": "bigint(20) unsigned",
+          "nullable": false,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "related_event_id": {
+          "type": "bigint(20) unsigned",
+          "nullable": true,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "first_marker": {
+          "type": "int(11)",
+          "nullable": true,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "notes": {
+          "type": "varchar(500)",
+          "nullable": false,
+          "auto": false,
+          "charset": "utf8mb4",
+          "collation": "utf8mb4_unicode_ci",
+          "default": null
+        },
+        "evidence_mime": {
+          "type": "varchar(40)",
+          "nullable": true,
+          "auto": false,
+          "charset": "utf8mb4",
+          "collation": "utf8mb4_unicode_ci",
+          "default": null
+        },
+        "evidence_hash": {
+          "type": "char(64)",
+          "nullable": true,
+          "auto": false,
+          "charset": "ascii",
+          "collation": "ascii_bin",
+          "default": null
+        },
+        "evidence_size": {
+          "type": "int(10) unsigned",
+          "nullable": true,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "evidence_data": {
+          "type": "mediumblob",
+          "nullable": true,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "created_at": {
+          "type": "timestamp",
+          "nullable": false,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": "current_timestamp()"
+        }
+      },
+      "keys": {
+        "PRIMARY": {
+          "unique": true,
+          "columns": [
+            "event_id"
+          ]
+        },
+        "ix_cace_transfer": {
+          "unique": false,
+          "columns": [
+            "transfer_id",
+            "event_id"
+          ]
+        },
+        "uq_cace_first": {
+          "unique": true,
+          "columns": [
+            "first_marker"
+          ]
+        },
+        "uq_cace_chain": {
+          "unique": true,
+          "columns": [
+            "related_event_id"
+          ]
+        }
+      },
+      "fk": {
+        "fk_cace_transfer": {
+          "columns": [
+            "transfer_id"
+          ],
+          "table": "assettransfer",
+          "references": [
+            "transfer_id"
+          ]
+        },
+        "fk_cace_user": {
+          "columns": [
+            "actor_user_id"
+          ],
+          "table": "user",
+          "references": [
+            "user_id"
+          ]
+        },
+        "fk_cace_receipt": {
+          "columns": [
+            "receipt_version"
+          ],
+          "table": "clubassetreceiptevent",
+          "references": [
+            "event_id"
+          ]
+        },
+        "fk_cace_chain": {
+          "columns": [
+            "related_event_id"
+          ],
+          "table": "clubassetcancellationevent",
+          "references": [
+            "event_id"
+          ]
+        }
+      },
+      "checks": {
+        "ck_cace_chain": "(related_event_id IS NULL AND first_marker IS NOT NULL AND first_marker=transfer_id AND action='Request') OR (related_event_id IS NOT NULL AND first_marker IS NULL)",
+        "ck_cace_proof": "(action IN ('Request','Execute') AND evidence_mime IS NOT NULL AND evidence_mime IN ('application/pdf','image/jpeg','image/png') AND evidence_hash IS NOT NULL AND evidence_size IS NOT NULL AND evidence_size BETWEEN 1 AND 5242880 AND evidence_data IS NOT NULL AND OCTET_LENGTH(evidence_data)=evidence_size) OR (action IN ('Approve','Reject','Withdraw') AND evidence_mime IS NULL AND evidence_hash IS NULL AND evidence_size IS NULL AND evidence_data IS NULL)"
+      },
+      "ddl": "CREATE TABLE clubassetcancellationevent (\n      event_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,\n      transfer_id INT NOT NULL, actor_user_id INT NOT NULL,\n      action ENUM('Request','Approve','Reject','Withdraw','Execute') NOT NULL,\n      receipt_version BIGINT UNSIGNED NOT NULL, related_event_id BIGINT UNSIGNED NULL, first_marker INT NULL,\n      notes VARCHAR(500) NOT NULL, evidence_mime VARCHAR(40) NULL,\n      evidence_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,\n      evidence_size INT UNSIGNED NULL, evidence_data MEDIUMBLOB NULL,\n      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,\n      PRIMARY KEY(event_id), KEY ix_cace_transfer(transfer_id,event_id),\n      UNIQUE KEY uq_cace_first(first_marker), UNIQUE KEY uq_cace_chain(related_event_id),\n      CONSTRAINT fk_cace_transfer FOREIGN KEY(transfer_id) REFERENCES `assettransfer`(transfer_id),\n      CONSTRAINT fk_cace_user FOREIGN KEY(actor_user_id) REFERENCES `user`(user_id),\n      CONSTRAINT fk_cace_receipt FOREIGN KEY(receipt_version) REFERENCES clubassetreceiptevent(event_id),\n      CONSTRAINT fk_cace_chain FOREIGN KEY(related_event_id) REFERENCES clubassetcancellationevent(event_id),\n      CONSTRAINT ck_cace_chain CHECK((related_event_id IS NULL AND first_marker IS NOT NULL AND first_marker=transfer_id AND action='Request') OR (related_event_id IS NOT NULL AND first_marker IS NULL)),\n      CONSTRAINT ck_cace_proof CHECK((action IN ('Request','Execute') AND evidence_mime IS NOT NULL AND evidence_mime IN ('application/pdf','image/jpeg','image/png') AND evidence_hash IS NOT NULL AND evidence_size IS NOT NULL AND evidence_size BETWEEN 1 AND 5242880 AND evidence_data IS NOT NULL AND OCTET_LENGTH(evidence_data)=evidence_size) OR (action IN ('Approve','Reject','Withdraw') AND evidence_mime IS NULL AND evidence_hash IS NULL AND evidence_size IS NULL AND evidence_data IS NULL))\n    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+    },
+    "clubfundcancellationevent": {
+      "columns": {
+        "event_id": {
+          "type": "bigint(20) unsigned",
+          "nullable": false,
+          "auto": true,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "allocation_id": {
+          "type": "int(11)",
+          "nullable": false,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "actor_user_id": {
+          "type": "int(11)",
+          "nullable": false,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "actor_role": {
+          "type": "enum('DivisionalTreasurer','ClubTreasurer','DivisionalCoordinator')",
+          "nullable": false,
+          "auto": false,
+          "charset": "utf8mb4",
+          "collation": "utf8mb4_unicode_ci",
+          "default": null
+        },
+        "action": {
+          "type": "enum('Request','Confirm','Approve','Reject','Withdraw','Execute')",
+          "nullable": false,
+          "auto": false,
+          "charset": "utf8mb4",
+          "collation": "utf8mb4_unicode_ci",
+          "default": null
+        },
+        "reconciliation_version": {
+          "type": "bigint(20) unsigned",
+          "nullable": false,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "related_event_id": {
+          "type": "bigint(20) unsigned",
+          "nullable": true,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "first_marker": {
+          "type": "int(11)",
+          "nullable": true,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "settlement_mode": {
+          "type": "enum('NoDebit','Returned')",
+          "nullable": true,
+          "auto": false,
+          "charset": "utf8mb4",
+          "collation": "utf8mb4_unicode_ci",
+          "default": null
+        },
+        "returned_amount": {
+          "type": "decimal(15,2)",
+          "nullable": true,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "bank_reference": {
+          "type": "varchar(150)",
+          "nullable": true,
+          "auto": false,
+          "charset": "utf8mb4",
+          "collation": "utf8mb4_unicode_ci",
+          "default": null
+        },
+        "bank_date": {
+          "type": "date",
+          "nullable": true,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "settlement_key": {
+          "type": "char(64)",
+          "nullable": true,
+          "auto": false,
+          "charset": "ascii",
+          "collation": "ascii_bin",
+          "default": null
+        },
+        "notes": {
+          "type": "varchar(500)",
+          "nullable": false,
+          "auto": false,
+          "charset": "utf8mb4",
+          "collation": "utf8mb4_unicode_ci",
+          "default": null
+        },
+        "evidence_mime": {
+          "type": "varchar(40)",
+          "nullable": true,
+          "auto": false,
+          "charset": "utf8mb4",
+          "collation": "utf8mb4_unicode_ci",
+          "default": null
+        },
+        "evidence_hash": {
+          "type": "char(64)",
+          "nullable": true,
+          "auto": false,
+          "charset": "ascii",
+          "collation": "ascii_bin",
+          "default": null
+        },
+        "evidence_size": {
+          "type": "int(10) unsigned",
+          "nullable": true,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "evidence_data": {
+          "type": "mediumblob",
+          "nullable": true,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "reversal_entry_id": {
+          "type": "int(11)",
+          "nullable": true,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": null
+        },
+        "created_at": {
+          "type": "timestamp",
+          "nullable": false,
+          "auto": false,
+          "charset": null,
+          "collation": null,
+          "default": "current_timestamp()"
+        }
+      },
+      "keys": {
+        "PRIMARY": {
+          "unique": true,
+          "columns": [
+            "event_id"
+          ]
+        },
+        "ix_cfce_allocation": {
+          "unique": false,
+          "columns": [
+            "allocation_id",
+            "event_id"
+          ]
+        },
+        "uq_cfce_first": {
+          "unique": true,
+          "columns": [
+            "first_marker"
+          ]
+        },
+        "uq_cfce_chain": {
+          "unique": true,
+          "columns": [
+            "related_event_id"
+          ]
+        },
+        "uq_cfce_settlement": {
+          "unique": true,
+          "columns": [
+            "settlement_key"
+          ]
+        },
+        "uq_cfce_reversal": {
+          "unique": true,
+          "columns": [
+            "reversal_entry_id"
+          ]
+        }
+      },
+      "fk": {
+        "fk_cfce_allocation": {
+          "columns": [
+            "allocation_id"
+          ],
+          "table": "fundallocation",
+          "references": [
+            "allocation_id"
+          ]
+        },
+        "fk_cfce_user": {
+          "columns": [
+            "actor_user_id"
+          ],
+          "table": "user",
+          "references": [
+            "user_id"
+          ]
+        },
+        "fk_cfce_recon": {
+          "columns": [
+            "reconciliation_version"
+          ],
+          "table": "clubfundreconciliation",
+          "references": [
+            "event_id"
+          ]
+        },
+        "fk_cfce_chain": {
+          "columns": [
+            "related_event_id"
+          ],
+          "table": "clubfundcancellationevent",
+          "references": [
+            "event_id"
+          ]
+        },
+        "fk_cfce_entry": {
+          "columns": [
+            "reversal_entry_id"
+          ],
+          "table": "ledgerentry",
+          "references": [
+            "entry_id"
+          ]
+        }
+      },
+      "checks": {
+        "ck_cfce_chain": "(related_event_id IS NULL AND first_marker IS NOT NULL AND first_marker=allocation_id AND action='Request') OR (related_event_id IS NOT NULL AND first_marker IS NULL)",
+        "ck_cfce_execute": "(action='Execute' AND reversal_entry_id IS NOT NULL AND settlement_key IS NOT NULL) OR (action<>'Execute' AND reversal_entry_id IS NULL AND settlement_key IS NULL)",
+        "ck_cfce_settlement": "(action IN ('Request','Execute') AND settlement_mode IS NOT NULL AND returned_amount IS NOT NULL AND bank_reference IS NOT NULL AND bank_date IS NOT NULL AND ((settlement_mode='NoDebit' AND returned_amount=0) OR (settlement_mode='Returned' AND returned_amount>0))) OR (action NOT IN ('Request','Execute') AND settlement_mode IS NULL AND returned_amount IS NULL AND bank_reference IS NULL AND bank_date IS NULL)",
+        "ck_cfce_proof": "(action IN ('Request','Confirm','Execute') AND evidence_mime IS NOT NULL AND evidence_mime IN ('application/pdf','image/jpeg','image/png') AND evidence_hash IS NOT NULL AND evidence_size IS NOT NULL AND evidence_size BETWEEN 1 AND 5242880 AND evidence_data IS NOT NULL AND OCTET_LENGTH(evidence_data)=evidence_size) OR (action IN ('Approve','Reject','Withdraw') AND evidence_mime IS NULL AND evidence_hash IS NULL AND evidence_size IS NULL AND evidence_data IS NULL)"
+      },
+      "ddl": "CREATE TABLE clubfundcancellationevent (\n      event_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,\n      allocation_id INT NOT NULL, actor_user_id INT NOT NULL,\n      actor_role ENUM('DivisionalTreasurer','ClubTreasurer','DivisionalCoordinator') NOT NULL,\n      action ENUM('Request','Confirm','Approve','Reject','Withdraw','Execute') NOT NULL,\n      reconciliation_version BIGINT UNSIGNED NOT NULL, related_event_id BIGINT UNSIGNED NULL, first_marker INT NULL,\n      settlement_mode ENUM('NoDebit','Returned') NULL, returned_amount DECIMAL(15,2) NULL, bank_reference VARCHAR(150) NULL, bank_date DATE NULL,\n      settlement_key CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,\n      notes VARCHAR(500) NOT NULL, evidence_mime VARCHAR(40) NULL, evidence_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL, evidence_size INT UNSIGNED NULL, evidence_data MEDIUMBLOB NULL,\n      reversal_entry_id INT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,\n      PRIMARY KEY(event_id), KEY ix_cfce_allocation(allocation_id,event_id),\n      UNIQUE KEY uq_cfce_first(first_marker), UNIQUE KEY uq_cfce_chain(related_event_id), UNIQUE KEY uq_cfce_settlement(settlement_key), UNIQUE KEY uq_cfce_reversal(reversal_entry_id),\n      CONSTRAINT fk_cfce_allocation FOREIGN KEY(allocation_id) REFERENCES `fundallocation`(allocation_id),\n      CONSTRAINT fk_cfce_user FOREIGN KEY(actor_user_id) REFERENCES `user`(user_id),\n      CONSTRAINT fk_cfce_recon FOREIGN KEY(reconciliation_version) REFERENCES clubfundreconciliation(event_id),\n      CONSTRAINT fk_cfce_chain FOREIGN KEY(related_event_id) REFERENCES clubfundcancellationevent(event_id),\n      CONSTRAINT fk_cfce_entry FOREIGN KEY(reversal_entry_id) REFERENCES `ledgerentry`(entry_id),\n      CONSTRAINT ck_cfce_chain CHECK((related_event_id IS NULL AND first_marker IS NOT NULL AND first_marker=allocation_id AND action='Request') OR (related_event_id IS NOT NULL AND first_marker IS NULL)),\n      CONSTRAINT ck_cfce_execute CHECK((action='Execute' AND reversal_entry_id IS NOT NULL AND settlement_key IS NOT NULL) OR (action<>'Execute' AND reversal_entry_id IS NULL AND settlement_key IS NULL)),\n      CONSTRAINT ck_cfce_settlement CHECK((action IN ('Request','Execute') AND settlement_mode IS NOT NULL AND returned_amount IS NOT NULL AND bank_reference IS NOT NULL AND bank_date IS NOT NULL AND ((settlement_mode='NoDebit' AND returned_amount=0) OR (settlement_mode='Returned' AND returned_amount>0))) OR (action NOT IN ('Request','Execute') AND settlement_mode IS NULL AND returned_amount IS NULL AND bank_reference IS NULL AND bank_date IS NULL)),\n      CONSTRAINT ck_cfce_proof CHECK((action IN ('Request','Confirm','Execute') AND evidence_mime IS NOT NULL AND evidence_mime IN ('application/pdf','image/jpeg','image/png') AND evidence_hash IS NOT NULL AND evidence_size IS NOT NULL AND evidence_size BETWEEN 1 AND 5242880 AND evidence_data IS NOT NULL AND OCTET_LENGTH(evidence_data)=evidence_size) OR (action IN ('Approve','Reject','Withdraw') AND evidence_mime IS NULL AND evidence_hash IS NULL AND evidence_size IS NULL AND evidence_data IS NULL))\n    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+    }
+  },
+  "triggers": {
+    "trg_ai_verify_club_division_insert": {
+      "mode": "NO_AUTO_VALUE_ON_ZERO",
+      "timing": "BEFORE",
+      "event": "INSERT",
+      "table": "assetinspection",
+      "body": "BEGIN\n        DECLARE v_club_div INT;\n        SELECT `division_id` INTO v_club_div FROM `club` WHERE `club_id` = NEW.`club_id`;\n        IF v_club_div IS NULL OR v_club_div <> NEW.`division_id` THEN\n            SIGNAL SQLSTATE '45000'\n                SET MESSAGE_TEXT = 'Integrity violation: Target club does not belong to the specified division.';\n        END IF;\n    END"
+    },
+    "trg_ai_verify_club_division_update": {
+      "mode": "NO_AUTO_VALUE_ON_ZERO",
+      "timing": "BEFORE",
+      "event": "UPDATE",
+      "table": "assetinspection",
+      "body": "BEGIN\n        DECLARE v_club_div INT;\n        IF (NEW.`club_id` <> OLD.`club_id` OR NEW.`division_id` <> OLD.`division_id`) THEN\n            SELECT `division_id` INTO v_club_div FROM `club` WHERE `club_id` = NEW.`club_id`;\n            IF v_club_div IS NULL OR v_club_div <> NEW.`division_id` THEN\n                SIGNAL SQLSTATE '45000'\n                    SET MESSAGE_TEXT = 'Integrity violation: Target club does not belong to the specified division.';\n            END IF;\n        END IF;\n\n        -- Snapshot completion is a one-way transition: NULL -> timestamp.\n        IF NOT (NEW.`sources_snapshotted_at` <=> OLD.`sources_snapshotted_at`) THEN\n            IF OLD.`sources_snapshotted_at` IS NOT NULL\n               OR NEW.`sources_snapshotted_at` IS NULL\n               OR NEW.`status` <> 'Draft' THEN\n                SIGNAL SQLSTATE '45000'\n                    SET MESSAGE_TEXT = 'Integrity violation: Source snapshot completion can only be recorded once while Draft.';\n            END IF;\n        END IF;\n\n        -- Submission requires a completed source snapshot; cancellation is allowed.\n        IF OLD.`status` = 'Draft'\n           AND NEW.`status` NOT IN ('Draft', 'Cancelled')\n           AND NEW.`sources_snapshotted_at` IS NULL THEN\n            SIGNAL SQLSTATE '45000'\n                SET MESSAGE_TEXT = 'Workflow violation: Complete the source inventory snapshot before submission.';\n        END IF;\n    END"
+    },
+    "trg_ai_stage43b_transition": {
+      "mode": "NO_ZERO_IN_DATE,NO_ZERO_DATE,NO_ENGINE_SUBSTITUTION",
+      "timing": "BEFORE",
+      "event": "UPDATE",
+      "table": "assetinspection",
+      "body": "BEGIN\n    IF NEW.status <> OLD.status AND NOT (\n        (OLD.status = 'Draft' AND NEW.status IN ('UnderPresidentReview','Cancelled'))\n        OR (OLD.status = 'UnderPresidentReview' AND NEW.status = 'PresidentResponded')\n        OR (OLD.status IN ('PresidentResponded','PresidentClarified') AND NEW.status = 'UnderCoordinatorReview')\n        OR (OLD.status = 'UnderCoordinatorReview' AND NEW.status IN ('ClarificationRequested','Approved','ReinspectionRequested','Escalated'))\n        OR (OLD.status = 'ClarificationRequested' AND NEW.status = 'PresidentClarified')\n        OR (OLD.status = 'Escalated' AND NEW.status IN ('Approved','ReinspectionRequested'))\n    ) THEN\n        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Invalid inspection status transition';\n    END IF;\n    IF NEW.inspection_id <> OLD.inspection_id\n        OR NOT (BINARY NEW.inspection_reference <=> BINARY OLD.inspection_reference)\n        OR NEW.club_id <> OLD.club_id OR NEW.division_id <> OLD.division_id\n        OR NEW.treasurer_id <> OLD.treasurer_id\n        OR NOT (NEW.president_id <=> OLD.president_id)\n        OR NOT (NEW.coordinator_id <=> OLD.coordinator_id)\n        OR NEW.inspection_date <> OLD.inspection_date\n        OR NOT (NEW.original_inspection_id <=> OLD.original_inspection_id)\n        OR NOT (BINARY NEW.reinspection_reason <=> BINARY OLD.reinspection_reason) THEN\n        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Inspection identity and assignments cannot be changed';\n    END IF;\nEND"
+    },
+    "trg_ai_stage57_escalation_close": {
+      "mode": "NO_ZERO_IN_DATE,NO_ZERO_DATE,NO_ENGINE_SUBSTITUTION",
+      "timing": "BEFORE",
+      "event": "UPDATE",
+      "table": "assetinspection",
+      "body": "BEGIN\n    IF OLD.status = 'Escalated' AND NEW.status IN ('Approved','ReinspectionRequested') THEN\n        IF NOT EXISTS (\n            SELECT 1 FROM AssetInspectionActionLog l\n            WHERE l.inspection_id=OLD.inspection_id AND l.actor_role='ZonalCoordinator'\n              AND l.action_type='ZonalEscalationReviewed' AND l.from_status='Escalated' AND l.to_status='Escalated'\n              AND JSON_UNQUOTE(JSON_EXTRACT(l.details,'$.outcome'))=IF(NEW.status='Approved','approve','reinspection')\n              AND NOT EXISTS (SELECT 1 FROM AssetInspectionActionLog later WHERE later.inspection_id=l.inspection_id AND later.sequence_number>l.sequence_number)\n        ) OR EXISTS (SELECT 1 FROM AssetInspectionFinding f WHERE f.inspection_id=OLD.inspection_id\n                     AND (f.coordinator_decision='Pending' OR (NEW.status='Approved' AND f.coordinator_decision='RequireReinspection')))\n          OR EXISTS (SELECT 1 FROM AssetInspectionItem i WHERE i.inspection_id=OLD.inspection_id AND i.reconciliation_status='ProposedByTreasurer') THEN\n            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Current matching zonal review and complete decisions required';\n        END IF;\n    END IF;\nEND"
+    },
+    "trg_ai_prevent_inspection_delete": {
+      "mode": "NO_AUTO_VALUE_ON_ZERO",
+      "timing": "BEFORE",
+      "event": "DELETE",
+      "table": "assetinspection",
+      "body": "BEGIN\n        SIGNAL SQLSTATE '45000'\n            SET MESSAGE_TEXT = 'Immutability violation: Inspection records and their audit history cannot be deleted.';\n    END"
+    },
+    "trg_aial_stage57_zonal_review_insert": {
+      "mode": "NO_ZERO_IN_DATE,NO_ZERO_DATE,NO_ENGINE_SUBSTITUTION",
+      "timing": "BEFORE",
+      "event": "INSERT",
+      "table": "assetinspectionactionlog",
+      "body": "BEGIN\n    IF NEW.actor_role = 'ZonalCoordinator' OR NEW.action_type = 'ZonalEscalationReviewed' THEN\n        IF NEW.actor_role <> 'ZonalCoordinator' OR NEW.action_type <> 'ZonalEscalationReviewed'\n          OR NOT (NEW.from_status <=> 'Escalated') OR NOT (NEW.to_status <=> 'Escalated')\n          OR NOT EXISTS (SELECT 1 FROM AssetInspection ai JOIN Division d ON d.division_id=ai.division_id\n                         JOIN User u ON u.zonal_id=d.zonal_id WHERE ai.inspection_id=NEW.inspection_id\n                         AND ai.status='Escalated' AND u.user_id=NEW.actor_id AND u.status='Active' AND u.role='ZonalCoordinator')\n          OR COALESCE(JSON_UNQUOTE(JSON_EXTRACT(NEW.details,'$.outcome')), '') NOT IN ('approve','reinspection')\n          OR CHAR_LENGTH(TRIM(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(NEW.details,'$.notes')), ''))) NOT BETWEEN 10 AND 4000 THEN\n            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Invalid zonal escalation review';\n        END IF;\n    END IF;\nEND"
+    },
+    "trg_aial_prevent_log_update": {
+      "mode": "NO_AUTO_VALUE_ON_ZERO",
+      "timing": "BEFORE",
+      "event": "UPDATE",
+      "table": "assetinspectionactionlog",
+      "body": "BEGIN\n        SIGNAL SQLSTATE '45000'\n            SET MESSAGE_TEXT = 'Immutability violation: Action audit logs cannot be modified.';\n    END"
+    },
+    "trg_aial_prevent_log_delete": {
+      "mode": "NO_AUTO_VALUE_ON_ZERO",
+      "timing": "BEFORE",
+      "event": "DELETE",
+      "table": "assetinspectionactionlog",
+      "body": "BEGIN\n        SIGNAL SQLSTATE '45000'\n            SET MESSAGE_TEXT = 'Immutability violation: Action audit logs cannot be deleted.';\n    END"
+    },
+    "trg_aica_stage43b_insert": {
+      "mode": "NO_ZERO_IN_DATE,NO_ZERO_DATE,NO_ENGINE_SUBSTITUTION",
+      "timing": "BEFORE",
+      "event": "INSERT",
+      "table": "assetinspectioncorrectiveaction",
+      "body": "BEGIN\n    DECLARE v_valid INT DEFAULT 0;\n    SELECT COUNT(*) INTO v_valid\n      FROM assetinspectionfinding f JOIN assetinspection i ON i.inspection_id = f.inspection_id\n      WHERE f.finding_id = NEW.finding_id AND i.inspection_id = NEW.inspection_id\n        AND i.status = 'Approved' AND f.coordinator_decision = 'AcceptExplanation'\n        AND i.treasurer_id = NEW.proposed_by;\n    IF v_valid <> 1 OR NEW.status <> 'Proposed' THEN\n        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Corrective action requires an approved inspection and accepted finding';\n    END IF;\nEND"
+    },
+    "trg_aica_stage43b_update": {
+      "mode": "NO_ZERO_IN_DATE,NO_ZERO_DATE,NO_ENGINE_SUBSTITUTION",
+      "timing": "BEFORE",
+      "event": "UPDATE",
+      "table": "assetinspectioncorrectiveaction",
+      "body": "BEGIN\n    IF OLD.status IN ('Completed','Rejected') THEN\n        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Final corrective action cannot be modified';\n    END IF;\n    IF NEW.corrective_action_id <> OLD.corrective_action_id\n        OR NEW.inspection_id <> OLD.inspection_id OR NEW.finding_id <> OLD.finding_id\n        OR NEW.action_type <> OLD.action_type OR NEW.proposed_by <> OLD.proposed_by\n        OR NOT (BINARY NEW.proposal_notes <=> BINARY OLD.proposal_notes) THEN\n        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Corrective action proposal identity cannot be changed';\n    END IF;\n    \n    IF NEW.status <> OLD.status AND NOT (\n        (OLD.status = 'Proposed' AND NEW.status = 'Rejected')\n        OR (OLD.status = 'Proposed' AND OLD.action_type <> 'AdjustCatalogStock' AND NEW.status = 'Authorized')\n        OR (OLD.status = 'Proposed' AND OLD.action_type = 'AdjustCatalogStock' AND NEW.status = 'Completed')\n        OR (OLD.status = 'Authorized' AND NEW.status = 'Reported')\n        OR (OLD.status = 'Reported' AND NEW.status IN ('Authorized','Completed'))\n    ) THEN\n        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Invalid corrective action status transition';\n    END IF;\nEND"
+    },
+    "trg_aica_stage43b_delete": {
+      "mode": "NO_ZERO_IN_DATE,NO_ZERO_DATE,NO_ENGINE_SUBSTITUTION",
+      "timing": "BEFORE",
+      "event": "DELETE",
+      "table": "assetinspectioncorrectiveaction",
+      "body": "BEGIN\n    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Corrective action history cannot be deleted';\nEND"
+    },
+    "trg_aie_verify_attachment_inspection_insert": {
+      "mode": "NO_AUTO_VALUE_ON_ZERO",
+      "timing": "BEFORE",
+      "event": "INSERT",
+      "table": "assetinspectionevidence",
+      "body": "BEGIN\n        DECLARE v_item_insp INT;\n        DECLARE v_finding_insp INT;\n        DECLARE v_resp_insp INT;\n        DECLARE v_resp_finding INT;\n\n        IF NEW.`inspection_item_id` IS NOT NULL THEN\n            SELECT `inspection_id` INTO v_item_insp\n            FROM `assetinspectionitem`\n            WHERE `inspection_item_id` = NEW.`inspection_item_id`;\n\n            IF v_item_insp IS NULL OR v_item_insp <> NEW.`inspection_id` THEN\n                SIGNAL SQLSTATE '45000'\n                    SET MESSAGE_TEXT = 'Integrity violation: Evidence inspection_item_id must belong to the same inspection.';\n            END IF;\n        END IF;\n\n        IF NEW.`finding_id` IS NOT NULL THEN\n            SELECT `inspection_id` INTO v_finding_insp\n            FROM `assetinspectionfinding`\n            WHERE `finding_id` = NEW.`finding_id`;\n\n            IF v_finding_insp IS NULL OR v_finding_insp <> NEW.`inspection_id` THEN\n                SIGNAL SQLSTATE '45000'\n                    SET MESSAGE_TEXT = 'Integrity violation: Evidence finding_id must belong to the same inspection.';\n            END IF;\n        END IF;\n\n        IF NEW.`response_id` IS NOT NULL THEN\n            SELECT `inspection_id`, `finding_id` INTO v_resp_insp, v_resp_finding\n            FROM `assetinspectionfindingresponse`\n            WHERE `response_id` = NEW.`response_id`;\n\n            IF v_resp_insp IS NULL OR v_resp_insp <> NEW.`inspection_id` THEN\n                SIGNAL SQLSTATE '45000'\n                    SET MESSAGE_TEXT = 'Integrity violation: Evidence response_id must belong to the same inspection.';\n            END IF;\n\n            IF NEW.`finding_id` IS NULL OR v_resp_finding <> NEW.`finding_id` THEN\n                SIGNAL SQLSTATE '45000'\n                    SET MESSAGE_TEXT = 'Integrity violation: Evidence response_id must belong to the specified finding_id.';\n            END IF;\n        END IF;\n    END"
+    },
+    "trg_aie_protect_evidence_update": {
+      "mode": "NO_AUTO_VALUE_ON_ZERO",
+      "timing": "BEFORE",
+      "event": "UPDATE",
+      "table": "assetinspectionevidence",
+      "body": "BEGIN\n        SIGNAL SQLSTATE '45000'\n            SET MESSAGE_TEXT = 'Immutability violation: Evidence records are immutable and cannot be modified.';\n    END"
+    },
+    "trg_aie_prevent_evidence_delete": {
+      "mode": "NO_AUTO_VALUE_ON_ZERO",
+      "timing": "BEFORE",
+      "event": "DELETE",
+      "table": "assetinspectionevidence",
+      "body": "BEGIN\n        DECLARE v_status VARCHAR(50);\n        SELECT `status` INTO v_status FROM `assetinspection` WHERE `inspection_id` = OLD.`inspection_id`;\n        IF v_status <> 'Draft' THEN\n            SIGNAL SQLSTATE '45000'\n                SET MESSAGE_TEXT = 'Immutability violation: Evidence cannot be deleted once an inspection has been submitted.';\n        END IF;\n    END"
+    },
+    "trg_aif_prevent_insert_after_submit": {
+      "mode": "NO_AUTO_VALUE_ON_ZERO",
+      "timing": "BEFORE",
+      "event": "INSERT",
+      "table": "assetinspectionfinding",
+      "body": "BEGIN\n        DECLARE v_status VARCHAR(50);\n        SELECT `status` INTO v_status FROM `assetinspection` WHERE `inspection_id` = NEW.`inspection_id`;\n        IF v_status <> 'Draft' THEN\n            SIGNAL SQLSTATE '45000'\n                SET MESSAGE_TEXT = 'Immutability violation: Cannot insert findings into an inspection that has already been submitted.';\n        END IF;\n    END"
+    },
+    "trg_aif_verify_item_inspection_insert": {
+      "mode": "NO_AUTO_VALUE_ON_ZERO",
+      "timing": "BEFORE",
+      "event": "INSERT",
+      "table": "assetinspectionfinding",
+      "body": "BEGIN\n        DECLARE v_item_insp INT;\n        SELECT `inspection_id` INTO v_item_insp\n        FROM `assetinspectionitem`\n        WHERE `inspection_item_id` = NEW.`inspection_item_id`;\n\n        IF v_item_insp IS NULL OR v_item_insp <> NEW.`inspection_id` THEN\n            SIGNAL SQLSTATE '45000'\n                SET MESSAGE_TEXT = 'Integrity violation: Finding inspection_item_id must belong to the same inspection.';\n        END IF;\n    END"
+    },
+    "trg_aif_protect_original_finding": {
+      "mode": "NO_AUTO_VALUE_ON_ZERO",
+      "timing": "BEFORE",
+      "event": "UPDATE",
+      "table": "assetinspectionfinding",
+      "body": "BEGIN\n        IF (NEW.`discrepancy_type` <> OLD.`discrepancy_type`\n            OR NEW.`severity` <> OLD.`severity`\n            OR (NEW.`system_notes` <=> OLD.`system_notes`) = 0\n            OR NEW.`inspection_id` <> OLD.`inspection_id`\n            OR NEW.`inspection_item_id` <> OLD.`inspection_item_id`) THEN\n            SIGNAL SQLSTATE '45000'\n                SET MESSAGE_TEXT = 'Immutability violation: Original finding details and discrepancy classifications cannot be modified.';\n        END IF;\n    END"
+    },
+    "trg_aif_prevent_delete_finding": {
+      "mode": "NO_AUTO_VALUE_ON_ZERO",
+      "timing": "BEFORE",
+      "event": "DELETE",
+      "table": "assetinspectionfinding",
+      "body": "BEGIN\n        DECLARE v_status VARCHAR(50);\n        SELECT `status` INTO v_status FROM `assetinspection` WHERE `inspection_id` = OLD.`inspection_id`;\n        IF v_status <> 'Draft' THEN\n            SIGNAL SQLSTATE '45000'\n                SET MESSAGE_TEXT = 'Immutability violation: Inspection findings cannot be deleted after inspection submission.';\n        END IF;\n    END"
+    },
+    "trg_aifr_verify_finding_inspection_insert": {
+      "mode": "NO_AUTO_VALUE_ON_ZERO",
+      "timing": "BEFORE",
+      "event": "INSERT",
+      "table": "assetinspectionfindingresponse",
+      "body": "BEGIN\n        DECLARE v_finding_insp INT;\n        SELECT `inspection_id` INTO v_finding_insp\n        FROM `assetinspectionfinding`\n        WHERE `finding_id` = NEW.`finding_id`;\n\n        IF v_finding_insp IS NULL OR v_finding_insp <> NEW.`inspection_id` THEN\n            SIGNAL SQLSTATE '45000'\n                SET MESSAGE_TEXT = 'Integrity violation: Response finding_id must belong to the same inspection.';\n        END IF;\n    END"
+    },
+    "trg_aifr_prevent_response_update": {
+      "mode": "NO_AUTO_VALUE_ON_ZERO",
+      "timing": "BEFORE",
+      "event": "UPDATE",
+      "table": "assetinspectionfindingresponse",
+      "body": "BEGIN\n        SIGNAL SQLSTATE '45000'\n            SET MESSAGE_TEXT = 'Immutability violation: President finding responses are append-only and cannot be modified.';\n    END"
+    },
+    "trg_aifr_prevent_response_delete": {
+      "mode": "NO_AUTO_VALUE_ON_ZERO",
+      "timing": "BEFORE",
+      "event": "DELETE",
+      "table": "assetinspectionfindingresponse",
+      "body": "BEGIN\n        SIGNAL SQLSTATE '45000'\n            SET MESSAGE_TEXT = 'Immutability violation: President finding responses cannot be deleted.';\n    END"
+    },
+    "trg_aii_prevent_insert_after_submit": {
+      "mode": "NO_AUTO_VALUE_ON_ZERO",
+      "timing": "BEFORE",
+      "event": "INSERT",
+      "table": "assetinspectionitem",
+      "body": "BEGIN\n        DECLARE v_status VARCHAR(50);\n        DECLARE v_snapshot_at DATETIME;\n        SELECT `status`, `sources_snapshotted_at` INTO v_status, v_snapshot_at\n        FROM `assetinspection` WHERE `inspection_id` = NEW.`inspection_id`;\n        IF v_status <> 'Draft'\n           OR (v_snapshot_at IS NOT NULL AND NEW.`source_type` <> 'Discovered') THEN\n            SIGNAL SQLSTATE '45000'\n                SET MESSAGE_TEXT = 'Immutability violation: Source snapshot rows are closed after snapshot completion; only Treasurer-discovered items may be added while Draft.';\n        END IF;\n    END"
+    },
+    "trg_aii_verify_reconciliation_target_insert": {
+      "mode": "NO_AUTO_VALUE_ON_ZERO",
+      "timing": "BEFORE",
+      "event": "INSERT",
+      "table": "assetinspectionitem",
+      "body": "BEGIN\n        DECLARE v_target_insp INT;\n        DECLARE v_target_source VARCHAR(30);\n        DECLARE v_target_book INT;\n        DECLARE v_target_phys INT;\n        DECLARE v_total_absorbed INT;\n\n        IF NEW.`reconciled_with_item_id` IS NOT NULL THEN\n            SELECT `inspection_id`, `source_type`, `book_quantity`, `physical_quantity`\n              INTO v_target_insp, v_target_source, v_target_book, v_target_phys\n            FROM `assetinspectionitem`\n            WHERE `inspection_item_id` = NEW.`reconciled_with_item_id`;\n\n            IF v_target_insp IS NULL OR v_target_insp <> NEW.`inspection_id` THEN\n                SIGNAL SQLSTATE '45000'\n                    SET MESSAGE_TEXT = 'Integrity violation: Reconciliation target must belong to the same inspection.';\n            END IF;\n\n            IF v_target_source <> 'CatalogStock' THEN\n                SIGNAL SQLSTATE '45000'\n                    SET MESSAGE_TEXT = 'Integrity violation: Reconciliation target must be a CatalogStock item.';\n            END IF;\n\n            IF NEW.`reconciliation_status` = 'ApprovedByCoordinator' THEN\n                SELECT COALESCE(SUM(`approved_absorbed_quantity`), 0) INTO v_total_absorbed\n                FROM `assetinspectionitem`\n                WHERE `reconciled_with_item_id` = NEW.`reconciled_with_item_id`\n                  AND `reconciliation_status` = 'ApprovedByCoordinator';\n\n                IF (v_total_absorbed + NEW.`approved_absorbed_quantity`) > GREATEST(0, v_target_book - v_target_phys) THEN\n                    SIGNAL SQLSTATE '45000'\n                        SET MESSAGE_TEXT = 'Integrity violation: Total approved absorbed quantity cannot exceed catalog item shortage.';\n                END IF;\n            END IF;\n        END IF;\n    END"
+    },
+    "trg_aii_stage56_acquisition_insert": {
+      "mode": "NO_ZERO_IN_DATE,NO_ZERO_DATE,NO_ENGINE_SUBSTITUTION",
+      "timing": "BEFORE",
+      "event": "INSERT",
+      "table": "assetinspectionitem",
+      "body": "BEGIN\n    DECLARE v_valid INT DEFAULT 0;\n    IF NEW.source_type='AcquiredAsset' THEN\n        SELECT COUNT(*) INTO v_valid FROM clubassetacquisition a JOIN assetinspection i ON i.club_id=a.club_id\n          WHERE a.acquisition_id=NEW.acquisition_id AND i.inspection_id=NEW.inspection_id AND a.catalog_item_id IS NULL\n            AND NEW.catalog_item_id IS NULL AND NEW.registration_asset_id IS NULL\n            AND BINARY NEW.custom_item_name=BINARY a.asset_name AND NEW.book_quantity=a.quantity;\n        IF v_valid <> 1 THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Invalid acquired-asset snapshot source'; END IF;\n    ELSEIF NEW.acquisition_id IS NOT NULL THEN\n        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Only acquired-asset snapshots may reference an acquisition';\n    END IF;\nEND"
+    },
+    "trg_aii_prevent_update_after_submit": {
+      "mode": "NO_AUTO_VALUE_ON_ZERO",
+      "timing": "BEFORE",
+      "event": "UPDATE",
+      "table": "assetinspectionitem",
+      "body": "BEGIN\n        DECLARE v_status VARCHAR(50);\n        IF NEW.`inspection_id` <> OLD.`inspection_id` THEN\n            SIGNAL SQLSTATE '45000'\n                SET MESSAGE_TEXT = 'Immutability violation: An inspection item cannot be moved to another inspection.';\n        END IF;\n        SELECT `status` INTO v_status FROM `assetinspection` WHERE `inspection_id` = OLD.`inspection_id`;\n        IF v_status <> 'Draft' THEN\n            IF (NEW.`source_type` <> OLD.`source_type`\n                OR (NEW.`catalog_item_id` <=> OLD.`catalog_item_id`) = 0\n                OR (NEW.`registration_asset_id` <=> OLD.`registration_asset_id`) = 0\n                OR (NEW.`registration_asset_name_snapshot` <=> OLD.`registration_asset_name_snapshot`) = 0\n                OR (NEW.`registration_asset_condition_snapshot` <=> OLD.`registration_asset_condition_snapshot`) = 0\n                OR (NEW.`registration_asset_photo_path_snapshot` <=> OLD.`registration_asset_photo_path_snapshot`) = 0\n                OR (NEW.`custom_item_name` <=> OLD.`custom_item_name`) = 0\n                OR NEW.`book_quantity` <> OLD.`book_quantity`\n                OR NEW.`physical_quantity` <> OLD.`physical_quantity`\n                OR NEW.`qty_excellent` <> OLD.`qty_excellent`\n                OR NEW.`qty_good` <> OLD.`qty_good`\n                OR NEW.`qty_fair` <> OLD.`qty_fair`\n                OR NEW.`qty_poor` <> OLD.`qty_poor`\n                OR NEW.`storage_location` <> OLD.`storage_location`\n                OR (NEW.`custodian_name` <=> OLD.`custodian_name`) = 0\n                OR (NEW.`treasurer_notes` <=> OLD.`treasurer_notes`) = 0\n                OR NEW.`proposed_absorbed_quantity` <> OLD.`proposed_absorbed_quantity`\n                OR (NEW.`reconciled_with_item_id` <=> OLD.`reconciled_with_item_id`) = 0) THEN\n                SIGNAL SQLSTATE '45000'\n                    SET MESSAGE_TEXT = 'Immutability violation: Original inspection item observations cannot be modified after submission.';\n            END IF;\n        END IF;\n    END"
+    },
+    "trg_aii_verify_reconciliation_target_update": {
+      "mode": "NO_AUTO_VALUE_ON_ZERO",
+      "timing": "BEFORE",
+      "event": "UPDATE",
+      "table": "assetinspectionitem",
+      "body": "BEGIN\n        DECLARE v_target_insp INT;\n        DECLARE v_target_source VARCHAR(30);\n        DECLARE v_target_book INT;\n        DECLARE v_target_phys INT;\n        DECLARE v_total_absorbed INT;\n\n        IF NEW.`reconciled_with_item_id` IS NOT NULL THEN\n            IF NEW.`reconciled_with_item_id` = NEW.`inspection_item_id` THEN\n                SIGNAL SQLSTATE '45000'\n                    SET MESSAGE_TEXT = 'Integrity violation: Item cannot reconcile with itself.';\n            END IF;\n\n            SELECT `inspection_id`, `source_type`, `book_quantity`, `physical_quantity`\n              INTO v_target_insp, v_target_source, v_target_book, v_target_phys\n            FROM `assetinspectionitem`\n            WHERE `inspection_item_id` = NEW.`reconciled_with_item_id`;\n\n            IF v_target_insp IS NULL OR v_target_insp <> NEW.`inspection_id` THEN\n                SIGNAL SQLSTATE '45000'\n                    SET MESSAGE_TEXT = 'Integrity violation: Reconciliation target must belong to the same inspection.';\n            END IF;\n\n            IF v_target_source <> 'CatalogStock' THEN\n                SIGNAL SQLSTATE '45000'\n                    SET MESSAGE_TEXT = 'Integrity violation: Reconciliation target must be a CatalogStock item.';\n            END IF;\n\n            IF NEW.`reconciliation_status` = 'ApprovedByCoordinator' THEN\n                SELECT COALESCE(SUM(`approved_absorbed_quantity`), 0) INTO v_total_absorbed\n                FROM `assetinspectionitem`\n                WHERE `reconciled_with_item_id` = NEW.`reconciled_with_item_id`\n                  AND `inspection_item_id` <> NEW.`inspection_item_id`\n                  AND `reconciliation_status` = 'ApprovedByCoordinator';\n\n                IF (v_total_absorbed + NEW.`approved_absorbed_quantity`) > GREATEST(0, v_target_book - v_target_phys) THEN\n                    SIGNAL SQLSTATE '45000'\n                        SET MESSAGE_TEXT = 'Integrity violation: Total approved absorbed quantity cannot exceed catalog item shortage.';\n                END IF;\n            END IF;\n        END IF;\n    END"
+    },
+    "trg_aii_stage32_protect": {
+      "mode": "NO_AUTO_VALUE_ON_ZERO",
+      "timing": "BEFORE",
+      "event": "UPDATE",
+      "table": "assetinspectionitem",
+      "body": "BEGIN\n        DECLARE v_status VARCHAR(50);\n        SELECT status INTO v_status FROM assetinspection WHERE inspection_id = OLD.inspection_id;\n        IF v_status <> 'Draft' AND (NEW.verification_status <> OLD.verification_status OR NEW.verification_issues <> OLD.verification_issues OR NOT (NEW.location_breakdown <=> OLD.location_breakdown) OR NOT (NEW.observed_asset_tags <=> OLD.observed_asset_tags)) THEN\n            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Submitted verification cannot be changed';\n        END IF;\n        IF NOT (NEW.snapshot_stock_id <=> OLD.snapshot_stock_id) OR NOT (NEW.snapshot_stock_revision <=> OLD.snapshot_stock_revision) THEN\n            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Stock snapshot identity cannot be changed';\n        END IF;\n    END"
+    },
+    "trg_aii_stage43b_snapshot_update": {
+      "mode": "NO_ZERO_IN_DATE,NO_ZERO_DATE,NO_ENGINE_SUBSTITUTION",
+      "timing": "BEFORE",
+      "event": "UPDATE",
+      "table": "assetinspectionitem",
+      "body": "BEGIN\n    DECLARE v_sealed DATETIME;\n    SELECT sources_snapshotted_at INTO v_sealed\n      FROM assetinspection WHERE inspection_id = OLD.inspection_id;\n    IF v_sealed IS NOT NULL AND (\n        NEW.source_type <> OLD.source_type\n        OR NOT (NEW.catalog_item_id <=> OLD.catalog_item_id)\n        OR NOT (NEW.registration_asset_id <=> OLD.registration_asset_id)\n        OR NOT (BINARY NEW.registration_asset_name_snapshot <=> BINARY OLD.registration_asset_name_snapshot)\n        OR NOT (NEW.registration_asset_condition_snapshot <=> OLD.registration_asset_condition_snapshot)\n        OR NOT (BINARY NEW.registration_asset_photo_path_snapshot <=> BINARY OLD.registration_asset_photo_path_snapshot)\n        OR NOT (BINARY NEW.custom_item_name <=> BINARY OLD.custom_item_name)\n        OR NEW.book_quantity <> OLD.book_quantity\n    ) THEN\n        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Sealed inspection source details cannot be changed';\n    END IF;\nEND"
+    },
+    "trg_aii_stage56_acquisition_update": {
+      "mode": "NO_ZERO_IN_DATE,NO_ZERO_DATE,NO_ENGINE_SUBSTITUTION",
+      "timing": "BEFORE",
+      "event": "UPDATE",
+      "table": "assetinspectionitem",
+      "body": "BEGIN\n    IF NOT (NEW.acquisition_id <=> OLD.acquisition_id) OR ((NEW.source_type='AcquiredAsset' OR OLD.source_type='AcquiredAsset') AND (NEW.source_type<>OLD.source_type OR NEW.inspection_id<>OLD.inspection_id OR NOT (BINARY NEW.custom_item_name <=> BINARY OLD.custom_item_name) OR NEW.book_quantity<>OLD.book_quantity OR NOT (NEW.catalog_item_id <=> OLD.catalog_item_id) OR NOT (NEW.registration_asset_id <=> OLD.registration_asset_id))) THEN\n        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Acquired asset snapshot identity cannot be changed';\n    END IF;\nEND"
+    },
+    "trg_aii_prevent_delete_after_submit": {
+      "mode": "NO_AUTO_VALUE_ON_ZERO",
+      "timing": "BEFORE",
+      "event": "DELETE",
+      "table": "assetinspectionitem",
+      "body": "BEGIN\n        DECLARE v_status VARCHAR(50);\n        SELECT `status` INTO v_status FROM `assetinspection` WHERE `inspection_id` = OLD.`inspection_id`;\n        IF v_status <> 'Draft' THEN\n            SIGNAL SQLSTATE '45000'\n                SET MESSAGE_TEXT = 'Immutability violation: Cannot delete inspection items from an inspection that has already been submitted.';\n        END IF;\n    END"
+    },
+    "trg_aii_stage43b_snapshot_delete": {
+      "mode": "NO_ZERO_IN_DATE,NO_ZERO_DATE,NO_ENGINE_SUBSTITUTION",
+      "timing": "BEFORE",
+      "event": "DELETE",
+      "table": "assetinspectionitem",
+      "body": "BEGIN\n    DECLARE v_sealed DATETIME;\n    SELECT sources_snapshotted_at INTO v_sealed\n      FROM assetinspection WHERE inspection_id = OLD.inspection_id;\n    IF v_sealed IS NOT NULL THEN\n        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Sealed inspection items cannot be deleted';\n    END IF;\nEND"
+    },
+    "trg_ais_stage59_update": {
+      "mode": "NO_ZERO_IN_DATE,NO_ZERO_DATE,NO_ENGINE_SUBSTITUTION",
+      "timing": "BEFORE",
+      "event": "UPDATE",
+      "table": "assetinspectionschedule",
+      "body": "BEGIN\n    IF OLD.status <> 'Planned' OR NEW.club_id<>OLD.club_id OR NEW.division_id<>OLD.division_id\n       OR NEW.treasurer_id<>OLD.treasurer_id OR NEW.president_id<>OLD.president_id\n       OR NEW.coordinator_id<>OLD.coordinator_id OR NEW.revision<>OLD.revision+1\n       OR NEW.schedule_id<>OLD.schedule_id THEN\n        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Invalid schedule transition or identity change';\n    END IF;\nEND"
+    },
+    "trg_ais_stage59_delete": {
+      "mode": "NO_ZERO_IN_DATE,NO_ZERO_DATE,NO_ENGINE_SUBSTITUTION",
+      "timing": "BEFORE",
+      "event": "DELETE",
+      "table": "assetinspectionschedule",
+      "body": "BEGIN\n    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Schedule history cannot be deleted';\nEND"
+    },
+    "trg_aise_stage59_update": {
+      "mode": "NO_ZERO_IN_DATE,NO_ZERO_DATE,NO_ENGINE_SUBSTITUTION",
+      "timing": "BEFORE",
+      "event": "UPDATE",
+      "table": "assetinspectionscheduleevent",
+      "body": "BEGIN\n    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Schedule event history is immutable';\nEND"
+    },
+    "trg_aise_stage59_delete": {
+      "mode": "NO_ZERO_IN_DATE,NO_ZERO_DATE,NO_ENGINE_SUBSTITUTION",
+      "timing": "BEFORE",
+      "event": "DELETE",
+      "table": "assetinspectionscheduleevent",
+      "body": "BEGIN\n    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Schedule event history is immutable';\nEND"
+    },
+    "trg_assetstock_inspection_revision": {
+      "mode": "NO_AUTO_VALUE_ON_ZERO",
+      "timing": "BEFORE",
+      "event": "UPDATE",
+      "table": "assetstock",
+      "body": "SET NEW.inspection_revision = OLD.inspection_revision + 1"
+    },
+    "trg_caa_stage56_insert": {
+      "mode": "NO_ZERO_IN_DATE,NO_ZERO_DATE,NO_ENGINE_SUBSTITUTION",
+      "timing": "BEFORE",
+      "event": "INSERT",
+      "table": "clubassetacquisition",
+      "body": "BEGIN\n    DECLARE v_valid INT DEFAULT 0;\n    SELECT COUNT(*) INTO v_valid FROM assetinspectioncorrectiveaction a\n        JOIN assetinspectionfinding f ON f.finding_id=a.finding_id AND f.inspection_id=a.inspection_id\n        JOIN assetinspectionitem i ON i.inspection_item_id=f.inspection_item_id AND i.inspection_id=a.inspection_id\n        JOIN assetinspection ai ON ai.inspection_id=a.inspection_id\n        JOIN assetinspectionevidence e ON e.evidence_id=NEW.evidence_id AND e.inspection_id=ai.inspection_id AND e.finding_id=f.finding_id\n        WHERE a.corrective_action_id=NEW.corrective_action_id AND a.action_type='RegisterAsset' AND a.status='Completed'\n          AND ai.status='Approved' AND ai.club_id=NEW.club_id AND ai.coordinator_id=NEW.verified_by AND a.verified_by=NEW.verified_by\n          AND f.coordinator_decision='AcceptExplanation' AND f.discrepancy_type='DiscoveredUnregistered'\n          AND i.inspection_item_id=NEW.inspection_item_id AND i.source_type='Discovered' AND i.verification_status='Verified'\n          AND i.book_quantity=0 AND i.physical_quantity=NEW.quantity AND i.reconciliation_status='None'\n          AND i.approved_absorbed_quantity=0 AND i.proposed_absorbed_quantity=0 AND i.reconciled_with_item_id IS NULL\n          AND i.verification_issues IN ('','UnrecordedDonation')\n          AND e.uploader_role='ClubPresident' AND e.uploader_id=ai.president_id AND e.response_id IS NULL AND e.inspection_item_id IS NULL;\n    IF v_valid <> 1 THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Acquisition requires verified discovered asset and completed authorized action'; END IF;\n    IF NEW.catalog_item_id IS NOT NULL THEN\n        SELECT COUNT(*) INTO v_valid FROM assetstock s WHERE s.stock_id=NEW.stock_id AND s.owner_level='Club' AND s.owner_id=NEW.club_id AND s.catalog_item_id=NEW.catalog_item_id AND s.quantity=NEW.quantity AND s.allocated_quantity=0;\n        IF v_valid <> 1 THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Acquisition stock identity or quantity mismatch'; END IF;\n    END IF;\nEND"
+    },
+    "trg_caa_stage56_update": {
+      "mode": "NO_ZERO_IN_DATE,NO_ZERO_DATE,NO_ENGINE_SUBSTITUTION",
+      "timing": "BEFORE",
+      "event": "UPDATE",
+      "table": "clubassetacquisition",
+      "body": "BEGIN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Acquisition registration history is immutable'; END"
+    },
+    "trg_caa_stage56_delete": {
+      "mode": "NO_ZERO_IN_DATE,NO_ZERO_DATE,NO_ENGINE_SUBSTITUTION",
+      "timing": "BEFORE",
+      "event": "DELETE",
+      "table": "clubassetacquisition",
+      "body": "BEGIN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Acquisition registration history cannot be deleted'; END"
+    }
+  }
+}

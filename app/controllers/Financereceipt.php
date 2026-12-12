@@ -77,8 +77,11 @@ class Financereceipt extends Controller {
         }
 
         $pdo = Database::getInstance()->getConnection();
+        $actor = $pdo->prepare("SELECT 1 FROM User WHERE user_id=? AND role='NYSCAdministrator' AND status='Active'");
+        $actor->execute([(int) $_SESSION['user_id']]);
+        if (!$actor->fetchColumn()) { http_response_code(403); exit('Your administrator assignment is no longer valid.'); }
         $statement = $pdo->prepare(
-            'SELECT receipt_url FROM FundAllocation WHERE allocation_id = ? LIMIT 1'
+            "SELECT receipt_url FROM FundAllocation WHERE allocation_id = ? AND from_level = 'National' LIMIT 1"
         );
         $statement->execute([$allocationId]);
         $url = $statement->fetchColumn();

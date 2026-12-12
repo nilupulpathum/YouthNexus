@@ -1,0 +1,16 @@
+/* Scoped to the fund evidence page; shared dashboard design remains unchanged. */
+.cfr-page .cfr-summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+.cfr-page .cfr-summary > div { display:grid; gap:6px; padding:14px; border:1px solid var(--yn-border); border-radius:var(--yn-radius); background:var(--yn-bg-page); }
+.cfr-page .cfr-summary span { font-size:12px; color:var(--yn-text-secondary); }
+.cfr-page .cfr-summary strong { font-size:17px; overflow-wrap:anywhere; color:var(--yn-text-primary); }
+.cfr-page .cfr-actions { display:grid; gap:12px; padding-top:12px; }
+.cfr-page .cfr-details { border:1px solid var(--yn-border); border-radius:var(--yn-radius); padding:12px; }
+.cfr-page .cfr-details summary { cursor:pointer; font-weight:650; color:var(--yn-primary); }
+.cfr-page .cfr-details[open] summary { margin-bottom:16px; }
+.cfr-page .cfr-check { display:flex; align-items:flex-start; gap:10px; font-size:13px; line-height:1.5; }
+.cfr-page .cfr-check input { flex:none; margin-top:4px; }
+.cfr-page .dw-field small { font-size:12px; color:var(--yn-text-secondary); }
+.cfr-page .dw-field input[type=file] { max-width:100%; padding:10px; }
+.cfr-page .cf-hint { margin-top:10px; }
+@media(max-width:850px) { .cfr-page .cfr-summary { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:560px) { .cfr-page .cfr-summary { grid-template-columns:minmax(0,1fr); } }

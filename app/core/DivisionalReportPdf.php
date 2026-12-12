@@ -14,6 +14,9 @@ final class DivisionalReportPdf {
         $commands = $current['commands'];
         $columnCount = max(1, count($columns));
         $tableWidth = self::PAGE_WIDTH - (self::MARGIN * 2);
+        $assetReport = ($reportData['asset_reporting_version'] ?? null) === 1;
+        $compact = !empty($reportData['compact_asset_presentation']);
+        $widths = self::columnWidths($reportData);
         $columnWidth = $tableWidth / $columnCount;
 
         if (!$rows) {
@@ -22,10 +25,39 @@ final class DivisionalReportPdf {
             foreach ($rows as $index => $row) {
                 $cellLines = [];
                 $maximumLines = 1;
-                foreach (array_keys($columns) as $key) {
-                    $lines = self::wrap((string) ($row[$key] ?? '-'), $columnWidth - 10, 7.2);
+                foreach (array_keys($columns) as $i => $key) {
+                    $lines = self::wrap((string) ($row[$key] ?? '-'), ($widths[$i] ?? $columnWidth) - 10, $compact ? 8.0 : ($assetReport && !in_array($key, ['date','quantity','received','outstanding','restored','net','disputed','held'], true) ? 8.5 : 7.2));
                     $cellLines[] = $lines;
                     $maximumLines = max($maximumLines, count($lines));
+                }
+                // New asset reports may contain long legacy notes. Split oversized rows across pages.
+                if ($assetReport) {
+                    $offset = 0;
+                    while ($offset < $maximumLines) {
+                        $available = (int) floor(($y - 43 - 10) / 8.2);
+                        if ($available < 2) {
+                            $pages[] = $commands;
+                            $current = self::startPage($report, $division, $reportData, true);
+                            $y = $current['y']; $commands = $current['commands'];
+                            $available = (int) floor(($y - 43 - 10) / 8.2);
+                        }
+                        $take = min($available, $maximumLines - $offset);
+                        $rowHeight = max(22.0, 10.0 + $take * 8.2);
+                        if ($index % 2 === 1) $commands .= self::fillRect(self::MARGIN, $y - $rowHeight, $tableWidth, $rowHeight, [0.97, 0.98, 1.0]);
+                        $x = self::MARGIN;
+                        foreach ($cellLines as $i => $lines) {
+                            $w = $widths[$i];
+                            $commands .= self::strokeRect($x, $y - $rowHeight, $w, $rowHeight, [0.85, 0.87, 0.91]);
+                            $lineY = $y - 12;
+                            foreach (array_slice($lines, $offset, $take) as $line) {
+                                $commands .= self::text($x + 5, $lineY, $line, $compact ? 8.0 : 7.2, false, [0.15, 0.18, 0.25]);
+                                $lineY -= 8.2;
+                            }
+                            $x += $w;
+                        }
+                        $y -= $rowHeight; $offset += $take;
+                    }
+                    continue;
                 }
                 $rowHeight = max(22.0, 10.0 + ($maximumLines * 8.2));
                 if ($y - $rowHeight < 43) {
@@ -99,6 +131,13 @@ final class DivisionalReportPdf {
                 $commands .= self::text($x + 10, 438, (string) ($kpi['value'] ?? ''), 11, true, [0.08, 0.10, 0.16]);
             }
             $y = 404;
+            if (!empty($data['basis'])) {
+                foreach (self::wrap((string) $data['basis'], self::PAGE_WIDTH - 2 * self::MARGIN, 8) as $line) {
+                    $commands .= self::text(self::MARGIN, $y, $line, 8, false, [0.31, 0.35, 0.43]);
+                    $y -= 10;
+                }
+                $y -= 10;
+            }
         }
 
         $columns = (array) ($data['columns'] ?? []);
@@ -107,18 +146,33 @@ final class DivisionalReportPdf {
             $columnWidth = $tableWidth / count($columns);
             $headerLines = [];
             $maxHeaderLines = 1;
-            foreach ($columns as $label) {
-                $lines = self::wrap((string) $label, $columnWidth - 10, 7.2);
+            $widths = self::columnWidths($data);
+            $assetReport = ($data['asset_reporting_version'] ?? null) === 1;
+            $shortLabels = ['reference'=>'Ref / type','club'=>'Club','item'=>'Asset / category','unit'=>'Unit','date'=>'Dispatch date',
+                'quantity'=>'Gross / raw','received'=>'Recv qty','outstanding'=>'Open qty','restored'=>'Stock back',
+                'net'=>'Net qty','disputed'=>'Dispute qty','held'=>'Hold qty','status'=>'Lifecycle state','notes'=>'Notes'];
+            if (!empty($data['compact_asset_presentation'])) {
+                $shortLabels = ['reference'=>'Reference','date'=>'Transfer date','club'=>'Club','item'=>'Asset / category','unit'=>'Unit','quantity'=>'Dispatched / recorded','received'=>'Verified receipt','outstanding'=>'Outstanding','restored'=>'Restored','status'=>'Status'];
+            }
+            foreach (array_keys($columns) as $i => $key) {
+                $label = $columns[$key];
+                $columnWidth = $widths[$i];
+                $lines = $assetReport
+                    ? self::wrap(strtoupper($shortLabels[$key] ?? (string)$label), $columnWidth - 10, 7.2)
+                    : (!empty($data['basis'])
+                    ? self::wrap(strtoupper((string) $label), $columnWidth - 14, 8.8)
+                    : self::wrap((string) $label, $columnWidth - 10, 7.2));
                 $headerLines[] = $lines;
                 $maxHeaderLines = max($maxHeaderLines, count($lines));
             }
             $headerHeight = max(24.0, 11.0 + ($maxHeaderLines * 8.2));
             $commands .= self::fillRect(self::MARGIN, $y - $headerHeight, $tableWidth, $headerHeight, [0.12, 0.27, 0.70]);
             $x = self::MARGIN;
-            foreach ($headerLines as $lines) {
+            foreach ($headerLines as $i => $lines) {
+                $columnWidth = $widths[$i];
                 $lineY = $y - 13;
                 foreach ($lines as $line) {
-                    $commands .= self::text($x + 5, $lineY, strtoupper($line), 7.2, true, [1, 1, 1]);
+                    $commands .= self::text($x + 5, $lineY, strtoupper($line), $assetReport ? 6.6 : 7.2, true, [1, 1, 1]);
                     $lineY -= 8.2;
                 }
                 $x += $columnWidth;
@@ -127,6 +181,15 @@ final class DivisionalReportPdf {
         }
 
         return ['commands' => $commands, 'y' => $y];
+    }
+
+    private static function columnWidths(array $data): array {
+        $columns = array_keys((array) ($data['columns'] ?? []));
+        $weights = ['reference'=>62,'club'=>77,'item'=>102,'unit'=>39,'date'=>55,'quantity'=>43,
+            'received'=>38,'outstanding'=>42,'restored'=>38,'net'=>38,'disputed'=>38,'held'=>38,'status'=>83,'notes'=>87];
+        $values = array_map(static fn($key) => ($data['asset_reporting_version'] ?? null) === 1 ? ($weights[$key] ?? 50) : 1, $columns);
+        $sum = max(1, array_sum($values));
+        return array_map(static fn($weight) => (self::PAGE_WIDTH - 2 * self::MARGIN) * $weight / $sum, $values);
     }
 
     private static function document(array $pages): string {
