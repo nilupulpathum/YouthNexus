@@ -164,8 +164,7 @@ class Zonaltreasurer extends Controller {
         $out = fopen('php://output', 'w');
         fputcsv($out, ['Reference', 'Division', 'Date', 'Amount (LKR)', 'Status', 'Purpose']);
         foreach ($this->model('ZoneFundModel')->getTransfers($zonalId, $this->fundFilters()) as $t) {
-            $purpose = preg_match('/^[=+@\-\t\r\n]/', $t->purpose_description) ? "'" . $t->purpose_description : $t->purpose_description;
-            fputcsv($out, [$t->reference_no, $t->target_zone_name, $t->transfer_date, number_format($t->amount, 2, '.', ''), $t->status, $purpose]);
+            fputcsv($out, [CsvSecurity::cell($t->reference_no), CsvSecurity::cell($t->target_zone_name), $t->transfer_date, number_format($t->amount, 2, '.', ''), CsvSecurity::cell($t->status), CsvSecurity::cell($t->purpose_description)]);
         }
         fclose($out);
     }
@@ -330,7 +329,7 @@ class Zonaltreasurer extends Controller {
         $out = fopen('php://output', 'w'); fputcsv($out, ['Flag', 'Division', 'Type', 'Reference', 'Amount (LKR)', 'Status', 'Reason / latest note']);
         foreach ($model->getZoneFlags($zonalId) as $f) {
             $m = $this->mapFlag($f);
-            fputcsv($out, [$m['id'], $m['division'], $m['type'], $m['reference'], number_format($m['amount'], 2, '.', ''), $m['status'], $m['note'] ?: $m['reason']]);
+            fputcsv($out, [CsvSecurity::cell($m['id']), CsvSecurity::cell($m['division']), CsvSecurity::cell($m['type']), CsvSecurity::cell($m['reference']), number_format($m['amount'], 2, '.', ''), CsvSecurity::cell($m['status']), CsvSecurity::cell($m['note'] ?: $m['reason'])]);
         }
         fclose($out);
     }
@@ -484,7 +483,7 @@ class Zonaltreasurer extends Controller {
         header('Content-Type: text/csv; charset=utf-8'); header('Content-Disposition: attachment; filename="' . $zoneName . '_Assets.csv"');
         $out = fopen('php://output', 'w'); fputcsv($out, ['Asset', 'Category', 'SKU', 'Quantity', 'Unit', 'Status']);
         foreach ($this->model('ZoneTreasuryModel')->getInventory($zonalId) as $s) {
-            fputcsv($out, [$s->item_name, $s->category, $s->sku, $s->quantity, $s->unit, 'Available']);
+            fputcsv($out, [CsvSecurity::cell($s->item_name), CsvSecurity::cell($s->category), CsvSecurity::cell($s->sku), $s->quantity, CsvSecurity::cell($s->unit), 'Available']);
         }
         fclose($out);
     }
@@ -577,7 +576,7 @@ class Zonaltreasurer extends Controller {
         header('Content-Type: text/csv; charset=utf-8'); header('Content-Disposition: attachment; filename="' . $zoneName . '_Ledger.csv"');
         $out = fopen('php://output', 'w'); fputcsv($out, ['Entry', 'Date', 'Description', 'Type', 'Amount (LKR)', 'Status']);
         foreach ($model->getLedgerEntries((int) $ledger->ledger_id) as $entry) {
-            fputcsv($out, [$entry->entry_id, $entry->date, $entry->description, $entry->type, number_format($entry->amount, 2, '.', ''), $entry->status]);
+            fputcsv($out, [$entry->entry_id, $entry->date, CsvSecurity::cell($entry->description), CsvSecurity::cell($entry->type), number_format($entry->amount, 2, '.', ''), CsvSecurity::cell($entry->status)]);
         }
         fclose($out);
     }
@@ -654,7 +653,7 @@ class Zonaltreasurer extends Controller {
         $out = fopen('php://output', 'w'); fputcsv($out, ['Request', 'Division', 'Transaction reference', 'Description', 'Amount (LKR)', 'Requested on', 'Reason', 'Status', 'Decision remark']);
         foreach ($model->getVoidRequests($zonalId) as $r) {
             $ts = strtotime((string) $r->requested_at);
-            fputcsv($out, [$r->void_request_id, $r->division, $r->reference, $r->description, number_format($r->amount, 2, '.', ''), $ts ? date('M d, Y', $ts) : '', $r->reason, $r->status, $r->remarks ?? '']);
+            fputcsv($out, [$r->void_request_id, CsvSecurity::cell($r->division), CsvSecurity::cell($r->reference), CsvSecurity::cell($r->description), number_format($r->amount, 2, '.', ''), $ts ? date('M d, Y', $ts) : '', CsvSecurity::cell($r->reason), CsvSecurity::cell($r->status), CsvSecurity::cell($r->remarks ?? '')]);
         }
         fclose($out);
     }
