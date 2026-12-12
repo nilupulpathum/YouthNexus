@@ -6,8 +6,10 @@
  * Covers: fund allocate -> receipt data + paired balances (+ overdraft and
  * foreign-division blockers), asset add stock -> custody transfer, ledger
  * log transaction -> running balance (+ receipt blocker), division void
- * approve (balance reversal + duplicate-decide blocker) / reject, and audit
- * flag -> clarify -> resolve / escalate (+ foreign-zone blocker).
+ * approve (balance reversal + duplicate-decide blocker) / reject, audit
+ * flag -> clarify -> resolve / escalate (+ foreign-zone blocker), and asset
+ * stock edit/delete (Day 3: quantity blocker, custody-history blocker,
+ * foreign-zone and missing-note blockers).
  *
  * Usage: c:\xampp\php\php.exe database\test_zonal_finance_audit.php
  *
@@ -58,10 +60,11 @@ $created = [
     'transfers' => [], 'zoneLedgerId' => 0, 'divLedgerId' => 0,
     'divLedgerCreated' => false, 'zoneBalanceBefore' => null,
     'divBalanceBefore' => null, 'stockBefore' => null, 'catalogItemId' => 0,
+    'catalogItemId2' => 0, 'stockBefore2' => null,
 ];
 
 try {
-    echo "=== Zonal Finance + Audit Roundtrip Test (Day 2) ===\n";
+    echo "=== Zonal Finance + Audit Roundtrip Test (Day 2 + Day 3) ===\n";
 
     $zonalId = (int) $pdo->query(
         "SELECT z.zonal_id FROM Zone z
@@ -281,6 +284,76 @@ try {
     expectZ2($flag2 && !empty($flag2->escalated_at), 'Escalate must stamp escalated_at.');
     echo "6. Audit flag -> clarify -> resolve / escalate (+ foreign blocker): PASS\n";
 
+    // --- 7. Assets edit/delete stock (Day 3) ------------------------------
+    // Any catalog item works; pick one with no zonal custody history so the
+    // final delete can succeed, and restore its pre-test quantity afterwards.
+    $item2 = (int) $pdo->query(
+        "SELECT catalog_item_id FROM AssetCatalogItem c
+          WHERE NOT EXISTS (SELECT 1 FROM AssetTransfer t
+             WHERE t.catalog_item_id = c.catalog_item_id AND t.from_owner_level = 'Zonal' AND t.from_owner_id = {$zonalId})
+          ORDER BY catalog_item_id LIMIT 1"
+    )->fetchColumn();
+    expectZ2($item2 > 0, 'Need a catalog item with no zonal custody history for the edit/delete checks.');
+    $created['catalogItemId2'] = $item2;
+    $stockBefore2 = (int) $pdo->query(
+        "SELECT COALESCE(SUM(quantity),0) FROM AssetStock WHERE catalog_item_id = {$item2} AND owner_level = 'Zonal' AND owner_id = {$zonalId}"
+    )->fetchColumn();
+    $created['stockBefore2'] = $stockBefore2;
+
+    $treasuryModel->addStock($zonalId, $item2, 2, $treasurerId, "[DEMO-Z2D] Day3 stock {$suffix}");
+    $treasuryModel->updateStock($zonalId, $item2, $stockBefore2 + 5, $treasurerId, "[DEMO-Z2D] Day3 correction {$suffix}");
+    $qty = (int) $pdo->query(
+        "SELECT quantity FROM AssetStock WHERE catalog_item_id = {$item2} AND owner_level = 'Zonal' AND owner_id = {$zonalId}"
+    )->fetchColumn();
+    expectZ2($qty === $stockBefore2 + 5, 'Stock edit must set the corrected quantity.');
+    $rowlessZoneId = (int) $pdo->query("SELECT COALESCE(MAX(zonal_id), 0) + 999 FROM Zone")->fetchColumn();
+    expectZ2Throws(function () use ($treasuryModel, $rowlessZoneId, $item2, $treasurerId) {
+        $treasuryModel->updateStock($rowlessZoneId, $item2, 9, $treasurerId, 'rowless-zone probe');
+    }, 'A zone with no stock row for this item must not edit it.');
+    if ($foreignZonalId) {
+        $foreignExists = (int) $pdo->query(
+            "SELECT COUNT(*) FROM AssetStock WHERE catalog_item_id = {$item2} AND owner_level = 'Zonal' AND owner_id = {$foreignZonalId}"
+        )->fetchColumn();
+        if ($foreignExists > 0) {
+            $foreignBefore = (int) $pdo->query(
+                "SELECT quantity FROM AssetStock WHERE catalog_item_id = {$item2} AND owner_level = 'Zonal' AND owner_id = {$foreignZonalId}"
+            )->fetchColumn();
+            $treasuryModel->updateStock($foreignZonalId, $item2, $foreignBefore + 1, $treasurerId, "[DEMO-Z2D] foreign own-row probe {$suffix}");
+            $ownQtyAfterForeign = (int) $pdo->query(
+                "SELECT quantity FROM AssetStock WHERE catalog_item_id = {$item2} AND owner_level = 'Zonal' AND owner_id = {$zonalId}"
+            )->fetchColumn();
+            expectZ2($ownQtyAfterForeign === $stockBefore2 + 5, 'Editing a foreign zone stock row must not touch this zone quantity.');
+            $treasuryModel->updateStock($foreignZonalId, $item2, $foreignBefore, $treasurerId, "[DEMO-Z2D] foreign own-row restore {$suffix}");
+        }
+    }
+    expectZ2Throws(function () use ($treasuryModel, $zonalId, $item2, $treasurerId) {
+        $treasuryModel->updateStock($zonalId, $item2, 9, $treasurerId, '');
+    }, 'Stock edit without a correction note must be refused.');
+
+    $blocked = $treasuryModel->deleteStock($zonalId, $item2, $treasurerId, 'delete probe');
+    expectZ2($blocked['deleted'] === false && !empty($blocked['blockers']), 'Delete must be blocked while units remain on hand.');
+
+    $treasuryModel->transferCustody($zonalId, $item2, 'Zone Store', "[DEMO-Z2D] Day3 custody {$suffix}", $treasurerId);
+    $xferId = (int) $pdo->query(
+        "SELECT transfer_id FROM AssetTransfer WHERE catalog_item_id = {$item2} ORDER BY transfer_id DESC LIMIT 1"
+    )->fetchColumn();
+    if ($xferId > 0) {
+        $created['transfers'][] = $xferId;
+    }
+    $treasuryModel->updateStock($zonalId, $item2, 0, $treasurerId, "[DEMO-Z2D] Day3 correction to zero {$suffix}");
+    $blocked2 = $treasuryModel->deleteStock($zonalId, $item2, $treasurerId, 'delete probe 2');
+    expectZ2($blocked2['deleted'] === false && !empty($blocked2['blockers']), 'Delete must be blocked while custody transfers are recorded.');
+
+    $pdo->prepare('DELETE FROM AssetTransfer WHERE transfer_id = ?')->execute([$xferId]);
+    $created['transfers'] = array_values(array_diff($created['transfers'], [$xferId]));
+    $deletedStock = $treasuryModel->deleteStock($zonalId, $item2, $treasurerId, "[DEMO-Z2D] Day3 delete {$suffix}");
+    expectZ2($deletedStock['deleted'] === true, 'Stock record must delete once quantity is 0 and no transfers remain.');
+    expectZ2(
+        (int) $pdo->query("SELECT COUNT(*) FROM AssetStock WHERE catalog_item_id = {$item2} AND owner_level = 'Zonal' AND owner_id = {$zonalId}")->fetchColumn() === 0,
+        'Deleted stock row must be gone.'
+    );
+    echo "7. Assets edit stock + blocked/successful delete: PASS\n";
+
     echo "All zonal finance + audit roundtrips passed.\n";
 } finally {
     // Audit rows written by this run (actor-scoped, time-scoped).
@@ -306,6 +379,27 @@ try {
             $pdo->prepare(
                 "DELETE FROM AssetStock WHERE catalog_item_id = ? AND owner_level = 'Zonal' AND owner_id = ? AND quantity = 0"
             )->execute([$created['catalogItemId'], $zonalId ?? 0]);
+        }
+    }
+    if (!empty($created['catalogItemId2']) && ($created['stockBefore2'] ?? null) !== null) {
+        $item2Id = (int) $created['catalogItemId2'];
+        $before2 = (int) $created['stockBefore2'];
+        $exists2 = (int) $pdo->query(
+            "SELECT COUNT(*) FROM AssetStock WHERE catalog_item_id = {$item2Id} AND owner_level = 'Zonal' AND owner_id = " . (int) ($zonalId ?? 0)
+        )->fetchColumn();
+        if ($exists2 > 0) {
+            $pdo->prepare(
+                "UPDATE AssetStock SET quantity = ? WHERE catalog_item_id = ? AND owner_level = 'Zonal' AND owner_id = ?"
+            )->execute([$before2, $item2Id, $zonalId ?? 0]);
+            if ($before2 === 0) {
+                $pdo->prepare(
+                    "DELETE FROM AssetStock WHERE catalog_item_id = ? AND owner_level = 'Zonal' AND owner_id = ? AND quantity = 0"
+                )->execute([$item2Id, $zonalId ?? 0]);
+            }
+        } elseif ($before2 > 0) {
+            $pdo->prepare(
+                "INSERT INTO AssetStock (catalog_item_id, owner_level, owner_id, quantity, allocated_quantity) VALUES (?, 'Zonal', ?, ?, 0)"
+            )->execute([$item2Id, $zonalId ?? 0, $before2]);
         }
     }
     foreach ($created['allocations'] as $allocationId) {

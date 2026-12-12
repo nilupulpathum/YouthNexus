@@ -448,6 +448,34 @@ class Zonaltreasurer extends Controller {
         $this->redirect('zonaltreasurer/assets');
     }
 
+    public function editasset() {
+        $this->requireZonalTreasurer(); $this->validZonalPost('zonaltreasurer/assets');
+        $itemId = (int) ($_POST['catalog_item_id'] ?? 0);
+        $quantity = (int) ($_POST['quantity'] ?? 0);
+        $note = substr(trim((string)($_POST['note'] ?? '')), 0, 500);
+        try {
+            $this->model('ZoneTreasuryModel')->updateStock((int) ($_SESSION['zonal_id'] ?? 0), $itemId, $quantity, (int) $_SESSION['user_id'], $note);
+        } catch (InvalidArgumentException $e) {
+            $this->treasurerFlash('error', $e->getMessage());
+            $this->redirect('zonaltreasurer/assets');
+        }
+        $this->treasurerFlash('success', 'Stock corrected in the zonal inventory.');
+        $this->redirect('zonaltreasurer/assets');
+    }
+
+    public function deleteasset() {
+        $this->requireZonalTreasurer(); $this->validZonalPost('zonaltreasurer/assets');
+        $itemId = (int) ($_POST['catalog_item_id'] ?? 0);
+        $note = substr(trim((string)($_POST['note'] ?? '')), 0, 500);
+        $result = $this->model('ZoneTreasuryModel')->deleteStock((int) ($_SESSION['zonal_id'] ?? 0), $itemId, (int) $_SESSION['user_id'], $note);
+        if (!$result['deleted']) {
+            $this->treasurerFlash('error', 'This stock record cannot be deleted yet: ' . implode(' ', $result['blockers']));
+            $this->redirect('zonaltreasurer/assets');
+        }
+        $this->treasurerFlash('success', 'Stock record removed from the zonal inventory.');
+        $this->redirect('zonaltreasurer/assets');
+    }
+
     public function exportassets() {
         $this->requireZonalTreasurer();
         $zonalId = (int) ($_SESSION['zonal_id'] ?? 0);
