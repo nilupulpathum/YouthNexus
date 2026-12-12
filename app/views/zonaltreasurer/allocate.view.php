@@ -383,7 +383,7 @@ unset($_SESSION['form_old'], $_SESSION['form_errors']);
                 <h2>Recipient &amp; Account</h2>
                 <div class="ft-detail-row">
                     <span class="ft-dk"><?= $isZonalMode ? 'Target Division' : 'Target Zonal Office' ?></span>
-                    <span class="ft-dv" id="dtModalZone">Colombo Zone</span>
+                    <span class="ft-dv" id="dtModalZone">—</span>
                 </div>
                 <div class="ft-detail-row">
                     <span class="ft-dk">Bank</span>
