@@ -8,14 +8,13 @@ $title                   = $title ?? 'Event Attendance — YouthNexus';
 $pageTitle               = htmlspecialchars($event->title ?? 'Event Attendance');
 $pageDescription         = 'View and verify member attendance for this event';
 $currentRoute            = 'attendance';
-$unreadNotificationCount = 0;
 $isNYSCAdmin             = !empty($isNYSCAdmin);
 $isZonalSecretary        = !empty($isZonalSecretary);
 $canEditRoster           = !$isNYSCAdmin; // Administrators review attendance; secretaries edit/record
 $userRole                = $userRole ?? ($_SESSION['user_role'] ?? 'UnassignedUser');
 $isDivisional            = str_starts_with((string)$userRole, 'Divisional');
 $pageStyles              = [
-    ROOT . '/assets/css/attendance.css?v=20261024',
+    ROOT . '/assets/css/attendance.css?v=20261201',
     ROOT . '/assets/css/divisional-summary-standard.css?v=20260924',
 ];
 if ($isDivisional) {
@@ -135,13 +134,12 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
     <!-- ============================================================
          Search Bar & Filter Button in the Same Row
          ============================================================ -->
-    <div class="dw-toolbar am-toolbar" aria-label="Attendance search and filter tools" style="display: flex; align-items: center; gap: 12px; margin-bottom: 16px;">
-        <div class="dw-toolbar__search dw-search dw-search--plain am-search-group" style="flex: 1; margin: 0;">
+    <div class="dw-toolbar am-toolbar" aria-label="Attendance search and filter tools">
+        <div class="dw-toolbar__search dw-search dw-search--plain am-search-group">
             <label class="visually-hidden" for="amTableSearch">Search members</label>
-            <input type="text" id="amTableSearch" placeholder="Search members by name, email or club…" autocomplete="off">
+            <input type="text" class="am-search-input" id="amTableSearch" placeholder="Search members by name, email or club…" autocomplete="off">
         </div>
-        <button class="dw-button dw-button--secondary" type="button" id="amFilterToggleBtn" data-filter-toggle aria-controls="amDetailFilterCard" aria-expanded="false">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+        <button class="am-filter-btn" type="button" id="amFilterToggleBtn" data-filter-toggle aria-controls="amDetailFilterCard" aria-expanded="false">
             Filters
         </button>
     </div>

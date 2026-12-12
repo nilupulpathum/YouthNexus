@@ -18,7 +18,7 @@ $currentRoute    = 'clubhealth';
 $pageStyles = [
     ROOT . '/assets/css/divisional-workflows.css',
     ROOT . '/assets/css/divisional-club-health.css',
-    ROOT . '/assets/css/nysc-club-health.css?v=20261001'
+    ROOT . '/assets/css/nysc-club-health.css?v=20261130'
 ];
 $pageScripts = [
     ROOT . '/assets/js/divisional-workflows.js',
@@ -59,7 +59,10 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
       <!-- Search Input -->
       <div class="nysc-filter-group">
         <label for="health-search">Search Clubs</label>
-        <input id="health-search" type="search" placeholder="Search club, division, or province..." data-health-search>
+        <div class="nysc-search-group">
+          <input id="health-search" type="text" placeholder="Search club, division, or province..." data-health-search autocomplete="off">
+          <span class="nysc-search-icon" aria-hidden="true"><?= yn_icon('search') ?></span>
+        </div>
       </div>
 
       <!-- Province Dropdown -->

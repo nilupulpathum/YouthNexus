@@ -188,13 +188,15 @@
   color: var(--db-text-grey);
 }
 
-/* Standard dashboard toolbar: search on the left and Filters on the right. */
+/* Standard dashboard toolbar: search on the left and Filters on the right.
+   Geometry, spacing and states mirror View Attendance (attendance.css). */
 .ann-toolbar {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 12px;
+  width: 100%;
+  display: flex;
   align-items: center;
-  margin-bottom: 20px;
+  flex-wrap: nowrap;
+  gap: 12px;
+  margin-bottom: 16px;
 }
 
 .ann-filter-actions {
@@ -204,31 +206,118 @@
   min-width: 0;
 }
 
-#annFilterBtn {
-  flex: 0 0 auto;
-  white-space: nowrap;
-}
-
 .ann-search-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 40px;
+  box-sizing: border-box;
+  overflow: hidden;
   display: flex;
   align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-width: 0;
-  background: #fff;
-  border: 1px solid var(--db-border);
-  border-radius: var(--db-radius);
-  padding: 10px 12px;
-  color: var(--db-text-grey);
+  background: #ffffff;
+  border: 1px solid var(--db-border, #e2e8f0);
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(18, 20, 26, 0.04);
+  /* View Attendance template: 14px before the placeholder text. */
+  padding: 0 0 0 14px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.dashboard .ann-search-wrap input {
+.ann-search-wrap:hover { border-color: #cbd5e1; }
+
+.ann-search-wrap:focus-within {
+  border-color: #5b82df;
+  box-shadow: 0 0 0 3px rgba(30, 64, 175, 0.10);
+}
+
+.dashboard .ann-search-wrap input,
+.dashboard .ann-search-wrap input:hover,
+.dashboard .ann-search-wrap input:focus,
+.dashboard .ann-search-wrap input:focus-visible,
+.dashboard .ann-search-wrap input:active {
+  position: static !important;
+  flex: 1 1 auto;
   width: 100%;
   min-width: 0;
-  border: 0;
-  background: transparent;
-  font-size: 13.5px;
-  color: var(--db-text-dark);
+  height: 100%;
+  box-sizing: border-box;
+  margin: 0 !important;
+  padding: 0 !important;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent !important;
+  color: var(--db-text-dark, #111827);
+  border: 0 !important;
+  border-radius: 0 !important;
+  outline: none !important;
+  outline-offset: 0 !important;
+  box-shadow: none !important;
+  font-family: var(--db-font-family) !important;
+  font-size: 14px !important;
+  font-style: normal !important;
+  font-weight: 400 !important;
+  line-height: normal !important;
+  letter-spacing: normal !important;
+  text-indent: 0 !important;
+  text-transform: none !important;
+  transform: none !important;
+  transition: none !important;
+}
+
+.dashboard .ann-search-wrap input::placeholder,
+.dashboard .ann-search-wrap input:hover::placeholder,
+.dashboard .ann-search-wrap input:focus::placeholder,
+.dashboard .ann-search-wrap input:focus-visible::placeholder {
+  color: #94a3b8;
+  opacity: 1;
+  font-family: var(--db-font-family) !important;
+  font-size: 14px !important;
+  font-style: normal !important;
+  font-weight: 400 !important;
+  letter-spacing: normal !important;
+  text-transform: none !important;
+}
+
+.dashboard .ann-search-wrap svg {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  margin: 0 14px 0 10px;
+  color: #94a3b8;
+  pointer-events: none;
+}
+
+/* Filters button — same geometry and states as the View Attendance button. */
+#annFilterBtn {
+  flex: 0 0 auto;
+  height: 40px;
+  min-height: 40px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0 16px;
+  background: #ffffff;
+  color: var(--db-text-dark, #111827);
+  border: 1px solid var(--db-border, #e2e8f0);
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(18, 20, 26, 0.04);
+  /* dashboard.css applies font:inherit to every dashboard button — keep the
+     same inherited typography as the View Attendance filter button. */
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+#annFilterBtn:hover,
+#annFilterBtn[aria-expanded="true"] {
+  color: var(--db-sidebar-bg, #1e40af);
+  background: #f8fafc;
+  border-color: #b9c8ee;
 }
 
 .ann-tab-select,
@@ -923,12 +1012,14 @@
 
 @media (max-width:600px) {
   .ann-toolbar {
-    grid-template-columns: minmax(0, 1fr);
+    flex-wrap: wrap;
   }
 
+  .ann-search-wrap,
   .ann-filter-actions,
   #annFilterBtn {
     width: 100%;
+    flex-basis: 100%;
   }
 
   .dashboard .ann-stat-card {

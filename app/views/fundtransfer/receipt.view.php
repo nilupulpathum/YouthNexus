@@ -122,7 +122,6 @@ $hubDetail = trim(($transfer->target_province ?? '') . ($transfer->target_hub_na
                 <h3>Payment Clearance &amp; Central Authorization</h3>
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px;">
                     <div class="data-row"><span class="k">Reference No:</span><span class="v"><strong><?= htmlspecialchars($transfer->reference_no) ?></strong></span></div>
-                    <div class="data-row"><span class="k">Disbursement Method:</span><span class="v"><?= ($transfer->disbursement_method === 'RTGS') ? 'BOC Direct / RTGS' : 'Gov Cheque / SLIPS' ?></span></div>
                     <div class="data-row"><span class="k">Value Date:</span><span class="v"><?= date('F j, Y', strtotime($transfer->transfer_date)) ?></span></div>
                     <div class="data-row"><span class="k">Authorized By:</span><span class="v"><?= htmlspecialchars($transfer->authorized_by_name ?? 'NYSC Administrator') ?></span></div>
                     <div class="data-row"><span class="k">Clearance Status:</span><span class="v"><?= htmlspecialchars($transfer->status) ?></span></div>

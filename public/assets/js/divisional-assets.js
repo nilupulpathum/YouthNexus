@@ -12,6 +12,7 @@
     'club-request': 'pending',
     inventory: 'inventory',
     'transfer-history': 'transfers',
+    deletion: 'deletions',
     'zonal-request': 'zonal'
   };
 
@@ -19,6 +20,7 @@
     'club-request': ['[data-club-request-count]', '[data-club-request-empty]', 'club-request-tbody'],
     inventory: ['[data-inventory-count]', '[data-inventory-empty]', 'inventory-tbody'],
     'transfer-history': ['[data-transfer-count]', '[data-transfer-empty]', 'transfer-tbody'],
+    deletion: ['[data-deletion-count]', '[data-deletion-empty]', 'deletion-tbody'],
     'zonal-request': ['[data-zonal-count]', '[data-zonal-empty]', 'zonal-tbody']
   };
 
@@ -38,13 +40,13 @@
 
     sortRows();
 
-    ['club-request', 'inventory', 'transfer-history', 'zonal-request'].forEach(updateSection);
+    ['club-request', 'inventory', 'transfer-history', 'deletion', 'zonal-request'].forEach(updateSection);
 
     if (window.ynPager && typeof window.ynPager.update === 'function') {
       window.ynPager.update();
     }
 
-    ['club-request', 'inventory', 'transfer-history', 'zonal-request'].forEach(function (section) {
+    ['club-request', 'inventory', 'transfer-history', 'deletion', 'zonal-request'].forEach(function (section) {
       var sectionRows = rows.filter(function (row) { return row.dataset.section === section; });
       var matches = sectionRows.filter(function (row) { return row.dataset.filterMatch !== 'false'; });
       var pagerNav = document.querySelector('[data-yn-pagination][data-yn-page-target="' + SECTION_MAP[section][2] + '"]');
@@ -81,7 +83,7 @@
 
   function sortRows() {
     var mode = sort ? sort.value : 'name';
-    ['club-request', 'inventory', 'transfer-history', 'zonal-request'].forEach(function (section) {
+    ['club-request', 'inventory', 'transfer-history', 'deletion', 'zonal-request'].forEach(function (section) {
       var sectionRows = rows.filter(function (row) { return row.dataset.section === section; });
       if (!sectionRows.length) return;
       var body = sectionRows[0].parentElement;
@@ -106,14 +108,6 @@
     applyFilters();
   });
 
-  document.querySelectorAll('[data-adjust-asset]').forEach(function (button) {
-    button.addEventListener('click', function () {
-      document.querySelector('[data-adjust-id]').value = button.dataset.id;
-      document.querySelector('[data-adjust-item]').textContent = button.dataset.item;
-      document.querySelector('[data-adjust-quantity]').value = button.dataset.quantity;
-    });
-  });
-
   document.querySelectorAll('[data-transfer-asset]').forEach(function (button) {
     button.addEventListener('click', function () {
       document.querySelector('[data-transfer-id]').value = button.dataset.id;
@@ -122,12 +116,19 @@
       var input = document.querySelector('[data-transfer-quantity]');
       input.value = '';
       input.max = button.dataset.available;
+      var form = document.querySelector('[data-transfer-form]');
+      form.querySelector('[name=dispatch_evidence]').value = '';
+      form.querySelector('[name=dispatch_attested]').checked = false;
+      form.querySelector('[name=notes]').value = '';
+      form.querySelector('[name=club_id]').value = '';
     });
   });
 
   var reviewForm = document.querySelector('[data-review-form]');
   document.querySelectorAll('[data-review-request]').forEach(function (button) {
     button.addEventListener('click', function () {
+      reviewForm.reset();
+      updateDecision();
       reviewForm.action = reviewForm.dataset.decisionBase + button.dataset.requestId;
       document.querySelector('[data-review-ref]').textContent = button.dataset.requestRef;
       document.querySelector('[data-review-club]').textContent = button.dataset.club;
@@ -147,6 +148,11 @@
     var rejecting = decision && decision.value === 'reject';
     if (remarks) remarks.required = rejecting;
     if (required) required.hidden = !rejecting;
+    var dispatchFields = document.querySelector('[data-dispatch-fields]');
+    if (dispatchFields) {
+      dispatchFields.hidden = rejecting;
+      dispatchFields.querySelectorAll('input').forEach(function (input) { input.disabled = rejecting; input.required = !rejecting; });
+    }
   }
   if (decision) decision.addEventListener('change', updateDecision);
   updateDecision();

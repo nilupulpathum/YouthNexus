@@ -109,6 +109,26 @@
     });
   }
 
+  // The existing filters only operate on pending requests and outgoing history.
+  var allocationTabs = document.querySelector('[data-tab-container]');
+  var allocationToolbar = document.querySelector('[data-allocation-toolbar]');
+  var allocationFilters = document.getElementById('allocation-filters');
+  function syncAllocationTools() {
+    if (!allocationTabs || !allocationToolbar) return;
+    var selected = allocationTabs.querySelector('[role="tab"][aria-selected="true"]');
+    var supported = !selected || selected.dataset.tab === 'pending' || selected.dataset.tab === 'history';
+    allocationToolbar.hidden = !supported;
+    if (!supported && allocationFilters) {
+      allocationFilters.hidden = true;
+      var toggle = allocationToolbar.querySelector('[data-filter-toggle]');
+      if (toggle) toggle.setAttribute('aria-expanded', 'false');
+    }
+  }
+  if (allocationTabs && window.MutationObserver) {
+    new MutationObserver(syncAllocationTools).observe(allocationTabs, {subtree: true, attributes: true, attributeFilter: ['aria-selected']});
+  }
+  syncAllocationTools();
+
   // ── Number to English Words Helper ────────────────────────
   function numberToWords(num) {
     if (isNaN(num) || num <= 0) return '';
@@ -127,7 +147,10 @@
       return convert(Math.floor(n / 10000000)) + 'Crore ' + convert(n % 10000000);
     }
 
-    return convert(Math.floor(num)).trim() + ' Sri Lankan Rupees';
+    var centsTotal = Math.round(num * 100);
+    var rupees = Math.floor(centsTotal / 100);
+    var cents = centsTotal % 100;
+    return (rupees ? convert(rupees).trim() : 'Zero') + ' Sri Lankan Rupees' + (cents ? ' and ' + convert(cents).trim() + ' cents' : '');
   }
 
   // Amount input listener
@@ -152,8 +175,8 @@
 
   function setMethod(method) {
     if (methodInput) methodInput.value = method;
-    if (btnRTGS) btnRTGS.classList.toggle('ft-method-selected', method === 'RTGS');
-    if (btnCheque) btnCheque.classList.toggle('ft-method-selected', method === 'ChequeSLIPS');
+    if (btnRTGS) { btnRTGS.classList.toggle('ft-method-selected', method === 'RTGS'); btnRTGS.setAttribute('aria-pressed', String(method === 'RTGS')); }
+    if (btnCheque) { btnCheque.classList.toggle('ft-method-selected', method === 'ChequeSLIPS'); btnCheque.setAttribute('aria-pressed', String(method === 'ChequeSLIPS')); }
   }
 
   if (btnRTGS) btnRTGS.addEventListener('click', function () { setMethod('RTGS'); });
@@ -187,6 +210,13 @@
       return;
     }
 
+    if (recipientIdInput) recipientIdInput.value = '';
+    if (btnSubmitAlloc) { btnSubmitAlloc.disabled = true; btnSubmitAlloc.title = 'Checking recipient account…'; }
+    if (recipientLoadedState) recipientLoadedState.style.display = 'none';
+    if (recipientWarningState) recipientWarningState.style.display = 'none';
+    if (recipientEmptyState) recipientEmptyState.style.display = 'flex';
+    recipientAccountBox.className = 'ft-bank-box ft-bank-box-recipient ft-state-empty';
+
     function applyVerifiedAccount(acc) {
       if (recipientEmptyState) recipientEmptyState.style.display = 'none';
       if (recipientWarningState) recipientWarningState.style.display = 'none';
@@ -194,7 +224,7 @@
       recipientAccountBox.className = 'ft-bank-box ft-bank-box-recipient ft-state-verified';
 
       if (recipientBankName) {
-        recipientBankName.innerHTML = (acc.bank_name || 'Bank') + ' <span class="ft-bank-sub" id="recipientBranchName">(' + (acc.branch_name || 'Branch') + ')</span>';
+        recipientBankName.textContent = (acc.bank_name || 'Bank') + ' (' + (acc.branch_name || 'Branch') + ')';
       }
       if (recipientAccountMasked) {
         recipientAccountMasked.textContent = acc.masked_account || (acc.account_number ? ('****-' + String(acc.account_number).slice(-4)) : '—');
@@ -206,7 +236,7 @@
         recipientIdInput.value = acc.bank_account_id || '';
       }
       if (btnSubmitAlloc) {
-        btnSubmitAlloc.disabled = false;
+        btnSubmitAlloc.disabled = !Number(document.querySelector('#fundAllocationForm [name="bank_account_id"]').value) || !Number(acc.bank_account_id);
         btnSubmitAlloc.removeAttribute('title');
       }
     }
@@ -241,6 +271,7 @@
     })
     .then(function (res) { return res.json(); })
     .then(function (data) {
+      if (allocClubSelect && allocClubSelect.value !== String(clubId)) return;
       if (data && data.success && data.account) {
         applyVerifiedAccount(data.account);
       } else {
@@ -248,12 +279,17 @@
       }
     })
     .catch(function () {
-      applyWarningNoAccount();
+      if (!allocClubSelect || allocClubSelect.value === String(clubId)) applyWarningNoAccount();
     });
   }
 
   if (allocClubSelect) {
     allocClubSelect.addEventListener('change', function () {
+      var form = document.getElementById('fundAllocationForm');
+      if (form) {
+        ['paid_amount','bank_reference','payment_evidence'].forEach(function(name) { var field=form.elements[name]; if(field) field.value=''; });
+        if(form.elements.payment_attested) form.elements.payment_attested.checked=false;
+      }
       updateRecipientCard(this.value);
     });
   }
@@ -264,7 +300,16 @@
       var modal = document.getElementById('review-allocation');
       var form = document.querySelector('[data-review-allocation-form]');
       if (form) {
+        // Never carry payment evidence or an attestation to another club request.
+        form.reset();
         form.action = button.dataset.action;
+        var paid = form.querySelector('[name="paid_amount"]');
+        if (paid) paid.max = button.dataset.paidLimit || '9999999999999.99';
+        if (form.elements.payment_method) form.elements.payment_method.value = button.dataset.paymentMethod || 'RTGS';
+        var recipient = form.querySelector('#reviewRecipientId');
+        if (recipient) recipient.value = button.dataset.recipientId || '';
+        var submit = document.querySelector('[form="reviewAllocationForm"][type="submit"]');
+        if (submit) submit.disabled = !Number(button.dataset.recipientId) || !Number(document.querySelector('#fundAllocationForm [name="bank_account_id"]').value);
       }
       if (modal) {
         var setField = function (selector, text) {
@@ -278,6 +323,7 @@
         setField('[data-review-category]', button.dataset.categoryLabel);
         setField('[data-review-requested]', button.dataset.requestedLabel);
         setField('[data-review-purpose]', button.dataset.purpose);
+        setField('[data-review-recipient]', button.dataset.recipient);
 
         modal.hidden = false;
         modal.setAttribute('aria-hidden', 'false');
@@ -286,17 +332,54 @@
     });
   });
 
-  // Reject confirmation
-  document.querySelectorAll('[data-reject-allocation-form]').forEach(function (form) {
-    form.addEventListener('submit', function (event) {
-      if (!window.confirm('Reject this fund request?')) event.preventDefault();
+  // A single native dialog keeps the list compact and handles keyboard focus.
+  var rejectDialog = document.getElementById('rejectAllocationDialog');
+  var rejectForm = document.getElementById('rejectAllocationForm');
+  if (rejectDialog && rejectForm) {
+    var rejectReason = document.getElementById('allocationRejectReason');
+    var rejectSubmit = rejectDialog.querySelector('[type="submit"]');
+    var rejectTrigger = null;
+    document.querySelectorAll('[data-reject-allocation]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        rejectTrigger = button;
+        rejectForm.reset();
+        rejectForm.action = button.dataset.action;
+        rejectReason.setCustomValidity('');
+        rejectDialog.querySelector('[data-reject-club]').textContent = button.dataset.club;
+        rejectDialog.querySelector('[data-reject-reference]').textContent = button.dataset.reference;
+        rejectDialog.querySelector('[data-reject-amount]').textContent = button.dataset.amount;
+        rejectSubmit.disabled = false;
+        rejectDialog.showModal();
+        rejectReason.focus();
+      });
     });
-  });
+    rejectDialog.querySelectorAll('[data-reject-cancel]').forEach(function (button) {
+      button.addEventListener('click', function () { rejectDialog.close(); });
+    });
+    rejectReason.addEventListener('input', function () { rejectReason.setCustomValidity(''); });
+    rejectForm.addEventListener('submit', function (event) {
+      if (!rejectReason.value.trim()) {
+        event.preventDefault();
+        rejectReason.setCustomValidity('Enter a rejection reason.');
+        rejectReason.reportValidity();
+        return;
+      }
+      if (!rejectTrigger || !rejectForm.getAttribute('action')) { event.preventDefault(); return; }
+      rejectSubmit.disabled = true;
+    });
+    rejectDialog.addEventListener('close', function () {
+      rejectForm.reset();
+      rejectForm.removeAttribute('action');
+      rejectSubmit.disabled = true;
+      if (rejectTrigger) rejectTrigger.focus();
+      rejectTrigger = null;
+    });
+  }
 
   // Submit button lock
   document.querySelectorAll('[data-allocation-form], [data-review-allocation-form]').forEach(function (form) {
     form.addEventListener('submit', function () {
-      var submit = form.querySelector('[type="submit"]');
+      var submit = form.querySelector('[type="submit"]') || document.querySelector('[type="submit"][form="' + form.id + '"]');
       if (submit) submit.disabled = true;
     });
   });
@@ -314,7 +397,7 @@
     var date = button.dataset.date || '—';
     var club = button.dataset.club || '—';
     var category = button.dataset.category || 'General';
-    var bank = button.dataset.bank || 'Bank of Ceylon';
+    var bank = button.dataset.bank || 'Not recorded';
     var branch = button.dataset.branch || '';
     var account = button.dataset.account || '—';
     var method = button.dataset.method || '—';
@@ -336,6 +419,7 @@
     setText('dtModalMethod', method);
     setText('dtModalBank', bank + (branch ? ' (' + branch + ')' : ''));
     setText('dtModalAccount', account);
+    setText('dtModalRecipient', 'Loading…');
     setText('dtModalAuthorized', authorized);
     setText('dtModalPurpose', purpose);
     setText('dtModalSubtitle', 'Club fund disbursement for ' + club);
@@ -350,6 +434,7 @@
     if (dlBtn && id) {
       var rootUrl = (window.YouthNexusDivisionalAllocations && window.YouthNexusDivisionalAllocations.rootUrl) || '';
       dlBtn.href = rootUrl + '/divisionalallocations/receipt/' + id;
+      dlBtn.hidden = status !== 'Completed' && status !== 'Processing';
     }
 
     modal.hidden = false;
@@ -368,8 +453,9 @@
         if (data.authorized_by_name) setText('dtModalAuthorized', data.authorized_by_name + ' (Divisional Treasurer)');
         if (data.bank_name) setText('dtModalBank', data.bank_name + (data.branch_name ? ' (' + data.branch_name + ')' : ''));
         if (data.account_number) setText('dtModalAccount', data.account_number);
+        setText('dtModalRecipient', data.recipient_bank_name ? data.recipient_bank_name + ' / ' + (data.recipient_account_number || '—') : 'Not recorded (legacy)');
       })
-      .catch(function () {});
+      .catch(function () { setText('dtModalRecipient', 'Unable to load'); });
     }
   }
 
@@ -388,6 +474,11 @@
         allocModal.hidden = false;
         allocModal.setAttribute('aria-hidden', 'false');
         document.body.style.overflow = 'hidden';
+        var form = document.getElementById('fundAllocationForm');
+        if (form) {
+          ['paid_amount','bank_reference','payment_evidence'].forEach(function(name) { var field=form.elements[name]; if(field) field.value=''; });
+          if(form.elements.payment_attested) form.elements.payment_attested.checked=false;
+        }
         if (allocClubSelect) updateRecipientCard(allocClubSelect.value);
       }
       return;

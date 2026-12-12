@@ -7,14 +7,13 @@ require_once __DIR__ . '/../partials/icons.view.php';
  */
 $title                   = $title ?? 'Manage Club Bank Accounts — YouthNexus';
 $pageTitle               = $pageTitle ?? 'Club Receiving Accounts';
-$pageDescription         = $pageDescription ?? 'Configure verified receiving commercial bank accounts for registered youth clubs.';
+$pageDescription         = $pageDescription ?? 'Manage and verify receiving bank accounts for registered youth clubs.';
 $currentRoute            = 'divisionalallocations';
 $transferRoute           = 'divisionalallocations';
-$unreadNotificationCount = 0;
 $pageStyles              = [
-    ROOT . '/assets/css/fundtransfer.css?v=20261102',
+    ROOT . '/assets/css/fundtransfer.css?v=20261130',
     ROOT . '/assets/css/divisional-workflows.css',
-    ROOT . '/assets/css/divisional-allocations.css?v=20261102g'
+    ROOT . '/assets/css/divisional-allocations.css?v=stage63'
 ];
 $pageScripts             = [];
 
@@ -38,7 +37,7 @@ $maskAccount = function ($acc) {
         <div class="ft-back-nav">
             <a href="<?= ROOT ?>/divisionalallocations" class="dw-button dw-button--secondary" id="btnBackToLedger">
                 <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
-                Back to Fund Allocation Ledger
+                Back to Allocate Funds
             </a>
         </div>
         <div class="ft-header-actions">
@@ -71,13 +70,13 @@ $maskAccount = function ($acc) {
         </div>
         <div class="ft-accounts-banner-text">
             <h3>Registered Receiving Accounts for Club Fund Disbursement</h3>
-            <p>Every registered youth club must have an active, verified commercial bank account to receive automated allocations and disbursements. Masked account numbers are displayed in this register for data security. Deactivating an account preserves all past audit history.</p>
+            <p>Every registered youth club must have an active, verified commercial bank account to receive fund allocations. Masked account numbers are displayed in this register for data security. Deactivating an account preserves all past audit history.</p>
         </div>
     </div>
 
     <!-- Accounts Table Card -->
-    <div class="ft-table-card">
-        <table class="ft-table" id="accountsTable">
+    <div class="ft-table-card allocation-account-card">
+        <div class="ft-table-wrap"><table class="ft-table yn-table" id="accountsTable">
             <thead>
                 <tr>
                     <th>Target Club</th>
@@ -123,6 +122,7 @@ $maskAccount = function ($acc) {
                                 <?php else: ?>
                                     <span class="ft-badge ft-badge-red">Inactive</span>
                                 <?php endif; ?>
+                                <div class="allocation-verification"><span class="ft-badge <?= $acc->verification_status === 'Verified' ? 'ft-badge-green' : 'ft-badge-yellow' ?>"><?= htmlspecialchars($acc->verification_status) ?></span></div>
                             </td>
                             <td class="ft-actions-cell" style="text-align: right;">
                                 <button type="button" class="ft-action-icon-btn btnEditAccount"
@@ -149,7 +149,7 @@ $maskAccount = function ($acc) {
                     <?php endforeach; ?>
                 <?php endif; ?>
             </tbody>
-        </table>
+        </table></div>
 
         <div class="ft-table-footer">
             <div class="ft-footer-count">

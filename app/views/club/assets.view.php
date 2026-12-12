@@ -75,6 +75,8 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
         <?php endif; ?>
     </div>
 
+    <section class="dw-panel"><header class="dw-panel__header"><div><h2>Incoming assets and receipt history</h2><p>Verify deliveries before adding them to club inventory. Do not register a divisional delivery as an independent acquisition.</p></div><a class="dw-button dw-button--secondary" href="<?= ROOT ?>/clubassetreceipt">View deliveries</a></header></section>
+
     <div class="dw-summary-grid dw-summary-grid--three" aria-label="Asset summary">
         <?php foreach ($summaryCards as $card): ?>
             <?php require __DIR__ . '/../partials/divisional/summary-card.view.php'; ?>

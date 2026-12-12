@@ -18,7 +18,7 @@ $pageTitle       = 'Announcement Details';
 $pageDescription = 'View announcement information, recipients and attachments';
 $currentRoute    = 'announcements';
 $pageStyles      = [
-    ROOT . '/assets/css/announcements.css?v=20261126',
+    ROOT . '/assets/css/announcements.css?v=20261130',
     ROOT . '/assets/css/divisional-summary-standard.css?v=20260924',
 ];
 $pageScripts     = [ROOT . '/assets/js/announcements.js?v=20260929'];
@@ -89,14 +89,14 @@ $audienceTargets =
     $audienceTargets ?? [];
 
 
-$targetLevels = ['National', 'Zonal', 'Divisional', 'Club'];
+$targetLevels = ['Zonal', 'Divisional', 'Club'];
 $targetsByLevel = array_fill_keys($targetLevels, []);
 
 foreach ($audienceTargets as $target) {
     $role = (string) ($target['target_role'] ?? '');
     $level = $roleLevel($role);
 
-    if ($level !== '') {
+    if ($level !== '' && isset($targetsByLevel[$level])) {
         $targetsByLevel[$level][] = $target;
     }
 }
@@ -671,12 +671,13 @@ switch ($announcement->level ?? '') {
 
         </div>
 
+    </div>
 
-        <!-- ================================================== -->
-        <!-- Target recipients                                  -->
-        <!-- ================================================== -->
+    <!-- ================================================== -->
+    <!-- Target recipients                                  -->
+    <!-- ================================================== -->
 
-        <div class="ann-side-card">
+    <div class="ann-side-card">
 
             <h3 class="ann-side-heading">
                 Target Recipients
@@ -739,25 +740,8 @@ switch ($announcement->level ?? '') {
                                                             </span>
                                                         </div>
 
-                                                        <?php if ($selectionMode === 'All'): ?>
-                                                            <div class="ann-field-help">
-                                                                All eligible
-                                                                <?= htmlspecialchars(
-                                                                    $roleLabel($targetRole),
-                                                                    ENT_QUOTES,
-                                                                    'UTF-8'
-                                                                ) ?>
-                                                                users in this announcement's scope.
-                                                            </div>
-                                                        <?php else: ?>
-                                                            <div class="ann-field-help">
-                                                                <?= count($selectedUsers) ?>
-                                                                selected
-                                                                recipient<?= count($selectedUsers) === 1 ? '' : 's' ?>
-                                                            </div>
-
-                                                            <?php if (!empty($canManage) && !empty($selectedUsers)): ?>
-                                                                <div class="ann-selected-recipient-list">
+                                                        <?php if ($selectionMode !== 'All' && !empty($canManage) && !empty($selectedUsers)): ?>
+                                                            <div class="ann-selected-recipient-list">
                                                                     <?php foreach ($selectedUsers as $recipient): ?>
                                                                         <?php
                                                                         $recipientName =
@@ -792,12 +776,6 @@ switch ($announcement->level ?? '') {
                                                                 </div>
                                                             <?php endif; ?>
 
-                                                            <?php if (empty($canManage) && !empty($isRecipient)): ?>
-                                                                <div class="ann-field-help">
-                                                                    You are one of the selected recipients.
-                                                                </div>
-                                                            <?php endif; ?>
-                                                        <?php endif; ?>
                                                     </li>
                                                 <?php endforeach; ?>
                                             </ul>
@@ -813,8 +791,6 @@ switch ($announcement->level ?? '') {
             <?php endif; ?>
 
         </div>
-
-    </div>
 
 </div>
 

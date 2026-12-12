@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Disbursement Receipt — <?= htmlspecialchars($transfer->reference_no) ?></title>
+    <title>Allocation Voucher — <?= htmlspecialchars($transfer->reference_no) ?></title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
         body { background: #f8fafc; color: #1e293b; padding: 40px 20px; }
@@ -55,6 +55,8 @@
             background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;
             padding: 16px; margin-top: 10px; font-size: 13px; line-height: 1.6;
         }
+        .reconciliation-summary { margin-bottom: 24px; }
+        .reconciliation-link { margin-top: 12px; }
         .receipt-footer {
             padding: 24px 30px; background: #f8fafc; border-top: 1px solid #e2e8f0;
             display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #64748b;
@@ -79,7 +81,7 @@
         <div class="receipt-header">
             <div class="header-brand">
                 <h1>National Youth Services Council (NYSC)</h1>
-                <p><?= htmlspecialchars($receiptSubtitle ?? 'Divisional Secretariat — Official Club Fund Disbursement Voucher') ?></p>
+                <p><?= htmlspecialchars($receiptSubtitle ?? 'Divisional Secretariat — Club Fund Allocation Voucher') ?></p>
             </div>
             <div style="text-align: right;">
                 <div class="badge-ref"><?= htmlspecialchars($transfer->reference_no) ?></div>
@@ -89,7 +91,7 @@
 
         <div class="receipt-amount-band">
             <div>
-                <div class="amount-title">DISBURSEMENT AMOUNT</div>
+                <div class="amount-title">APPROVED ALLOCATION AMOUNT</div>
                 <div class="amount-num">LKR <?= number_format((float)$transfer->amount, 2) ?></div>
             </div>
             <div class="amount-date"><?= date('Y-m-d - h:i A', strtotime($transfer->created_at)) ?></div>
@@ -102,19 +104,28 @@
                     <div class="data-row"><span class="k">Recipient Club:</span><span class="v"><?= htmlspecialchars($transfer->club_name) ?></span></div>
                     <div class="data-row"><span class="k">Division:</span><span class="v"><?= htmlspecialchars($division->division_name ?? 'Divisional Secretariat') ?></span></div>
                     <div class="data-row"><span class="k">Fund Category:</span><span class="v"><?= htmlspecialchars($transfer->fund_category ?: 'General Allocation') ?></span></div>
-                    <div class="data-row"><span class="k">Transfer Date:</span><span class="v"><?= date('F j, Y', strtotime($transfer->transfer_date)) ?></span></div>
+                    <div class="data-row"><span class="k">Recorded payment / allocation date:</span><span class="v"><?= date('F j, Y', strtotime($transfer->transfer_date)) ?></span></div>
                 </div>
 
                 <div class="info-card">
                     <h3>Payment &amp; Source Account</h3>
                     <div class="data-row"><span class="k">Reference No:</span><span class="v"><?= htmlspecialchars($transfer->reference_no) ?></span></div>
-                    <div class="data-row"><span class="k">Disbursement Method:</span><span class="v"><?= ($transfer->disbursement_method === 'RTGS') ? 'Bank Transfer (Direct / RTGS)' : 'Cheque / SLIPS' ?></span></div>
+                    <div class="data-row"><span class="k">Disbursement Method:</span><span class="v"><?= match ($transfer->disbursement_method ?? null) { 'RTGS' => 'Bank Transfer (Direct / RTGS)', 'ChequeSLIPS' => 'Cheque / SLIPS', default => 'Not recorded' } ?></span></div>
                     <div class="data-row"><span class="k">Source Bank:</span><span class="v"><?= htmlspecialchars($transfer->bank_name ?? 'Divisional Account') ?></span></div>
-                    <div class="data-row"><span class="k">Source Account:</span><span class="v"><?= htmlspecialchars($transfer->account_number ?? '—') ?></span></div>
+                    <div class="data-row"><span class="k">Source Account:</span><span class="v"><?= !empty($transfer->account_number) ? '•••• '.htmlspecialchars(substr($transfer->account_number,-4)) : '—' ?></span></div>
+                    <div class="data-row"><span class="k">Recipient Bank:</span><span class="v"><?= htmlspecialchars($transfer->recipient_bank_name ?? 'Not recorded (legacy)') ?></span></div>
+                    <div class="data-row"><span class="k">Recipient Account:</span><span class="v"><?= !empty($transfer->recipient_account_number) ? '•••• '.htmlspecialchars(substr($transfer->recipient_account_number,-4)) : 'Not recorded (legacy)' ?></span></div>
                     <div class="data-row"><span class="k">Authorized By:</span><span class="v"><?= htmlspecialchars($transfer->authorized_by_name ?? 'Divisional Treasurer') ?></span></div>
                 </div>
             </div>
 
+            <div class="info-card reconciliation-summary">
+                <h3>Reconciliation summary</h3>
+                <div class="data-row"><span class="k">Recorded external payments:</span><span class="v"><?= !empty($reconciliation['payments'])?'LKR '.number_format($reconciliation['paid']/100,2):'Not recorded (legacy / pending)' ?></span></div>
+                <div class="data-row"><span class="k">Recipient-reported total:</span><span class="v"><?= !empty($reconciliation['observed'])?'LKR '.number_format((float)$reconciliation['observed']->amount,2):'Not recorded' ?></span></div>
+                <p class="purpose-box">This is an internal allocation voucher, not a bank transfer receipt. Payment evidence and reconciliation decisions are maintained separately.</p>
+                <p class="no-print reconciliation-link"><a href="<?= ROOT ?>/clubfundreconcile/index/<?= (int)$transfer->allocation_id ?>">View supporting evidence and decisions</a></p>
+            </div>
             <div class="info-card">
                 <h3>Purpose &amp; Allocation Description</h3>
                 <div class="purpose-box">
@@ -125,7 +136,7 @@
 
         <div class="receipt-footer">
             <div>
-                Generated by YouthNexus Pulse &bull; Divisional Financial Settlement System
+                Generated by YouthNexus Pulse &bull; Divisional Fund Allocation Records
             </div>
             <div class="no-print">
                 <button class="print-btn" onclick="window.print()">Print Voucher / Save PDF</button>

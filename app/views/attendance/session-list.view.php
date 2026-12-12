@@ -8,7 +8,6 @@ $title                   = $title ?? 'Manage Attendance — YouthNexus';
 $pageTitle               = $pageTitle ?? 'Manage Attendance';
 $pageDescription         = $pageDescription ?? 'Log and review attendance for approved events';
 $currentRoute            = 'attendance';
-$unreadNotificationCount = 0;
 $isNYSCAdmin             = !empty($isNYSCAdmin);
 $userRole                = $userRole ?? ($_SESSION['user_role'] ?? 'UnassignedUser');
 $isDivisional            = str_starts_with((string)$userRole, 'Divisional');

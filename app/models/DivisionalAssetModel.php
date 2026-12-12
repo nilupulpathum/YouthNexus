@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . "/ClubAssetReceiptModel.php";
 
 class DivisionalAssetModel extends Model {
     public function getDivision(int $divisionId) {
@@ -116,57 +117,27 @@ class DivisionalAssetModel extends Model {
         ];
     }
 
+    // No direct additions or quantity overwrites are permitted for divisional stock.
+    // Incoming stock is credited by DivisionalReceiptModel::receiveAsset().
     public function addStock(int $divisionId, int $catalogItemId, int $quantity, int $userId, string $notes): void {
-        if ($quantity < 1 || !$this->single("SELECT catalog_item_id FROM AssetCatalogItem WHERE catalog_item_id = ?", [$catalogItemId])) {
-            throw new InvalidArgumentException('Select a valid asset and enter a positive quantity.');
-        }
-        $pdo = Database::getInstance()->getConnection();
-        $pdo->beginTransaction();
-        try {
-            $stmt = $pdo->prepare(
-                "INSERT INTO AssetStock (catalog_item_id, owner_level, owner_id, quantity, allocated_quantity)
-                 VALUES (?, 'Divisional', ?, ?, 0)
-                 ON DUPLICATE KEY UPDATE quantity = quantity + VALUES(quantity), updated_at = CURRENT_TIMESTAMP"
-            );
-            $stmt->execute([$catalogItemId, $divisionId, $quantity]);
-            $this->writeAudit($pdo, $userId, 'DivisionalStockAdded', 'AssetStock', $catalogItemId,
-                "Recorded {$quantity} unit(s) in divisional inventory. " . $notes);
-            $pdo->commit();
-        } catch (Throwable $exception) {
-            if ($pdo->inTransaction()) $pdo->rollBack();
-            throw $exception;
-        }
+        throw new LogicException('Manual additions to divisional inventory are disabled.');
     }
 
     public function adjustStock(int $divisionId, int $catalogItemId, int $newQuantity, int $userId, string $reason): void {
-        if ($newQuantity < 0 || trim($reason) === '') {
-            throw new InvalidArgumentException('Enter a valid quantity and an adjustment reason.');
-        }
-        $pdo = Database::getInstance()->getConnection();
-        $pdo->beginTransaction();
-        try {
-            $select = $pdo->prepare("SELECT stock_id, quantity FROM AssetStock WHERE catalog_item_id = ? AND owner_level = 'Divisional' AND owner_id = ? FOR UPDATE");
-            $select->execute([$catalogItemId, $divisionId]);
-            $stock = $select->fetch();
-            if (!$stock) throw new RuntimeException('The selected inventory record was not found.');
-            $pdo->prepare("UPDATE AssetStock SET quantity = ?, updated_at = CURRENT_TIMESTAMP WHERE stock_id = ?")
-                ->execute([$newQuantity, $stock->stock_id]);
-            $this->writeAudit($pdo, $userId, 'DivisionalStockAdjusted', 'AssetStock', (int) $stock->stock_id,
-                "Quantity changed from {$stock->quantity} to {$newQuantity}. Reason: {$reason}");
-            $pdo->commit();
-        } catch (Throwable $exception) {
-            if ($pdo->inTransaction()) $pdo->rollBack();
-            throw $exception;
-        }
+        throw new LogicException('Manual adjustments to divisional inventory are disabled.');
     }
 
-    public function transferToClub(int $divisionId, int $catalogItemId, int $clubId, int $quantity, int $userId, string $notes): void {
+    public function transferToClub(int $divisionId, int $catalogItemId, int $clubId, int $quantity, int $userId, string $notes, string $token, array $proof): void {
+        $notes = ClubFundEvidence::text($notes, 500, true);
+        ClubAssetReceiptRules::token($token);
+        ClubAssetReceiptRules::proof($proof);
         $pdo = Database::getInstance()->getConnection();
         $pdo->beginTransaction();
         try {
+            ClubAssetReceiptModel::actor($pdo, $userId, 'DivisionalTreasurer', $divisionId, true);
             $club = $this->lockClub($pdo, $divisionId, $clubId);
-            $transferId = $this->completeClubTransfer($pdo, $divisionId, $catalogItemId, $clubId, $quantity, $userId, $notes);
-            $this->notifyClub($pdo, $clubId, 'AssetTransfer', "{$quantity} unit(s) were transferred to {$club->club_name}.", $transferId);
+            $transferId = $this->dispatchClubTransfer($pdo, $divisionId, $catalogItemId, $clubId, $quantity, $userId, $notes, $token, $proof, null);
+            $this->notifyClub($pdo, $clubId, 'AssetTransfer', "{$quantity} unit(s) were dispatched to {$club->club_name}; physical receipt is required.", $transferId);
             $pdo->commit();
         } catch (Throwable $exception) {
             if ($pdo->inTransaction()) $pdo->rollBack();
@@ -174,26 +145,31 @@ class DivisionalAssetModel extends Model {
         }
     }
 
-    public function decideClubRequest(int $divisionId, int $requestId, int $userId, string $decision, string $remarks): void {
+    public function decideClubRequest(int $divisionId, int $requestId, int $userId, string $decision, string $remarks, ?array $proof = null): void {
+        if (!in_array($decision, ['approve', 'reject'], true)) throw new InvalidArgumentException('Invalid decision.');
+        $remarks = ClubFundEvidence::text($remarks, 1000, $decision === 'approve');
+        if ($decision === 'reject' && strlen($remarks) < 5) throw new InvalidArgumentException('Provide a rejection reason.');
+        if ($decision === 'approve') ClubAssetReceiptRules::proof($proof ?? []);
         $pdo = Database::getInstance()->getConnection();
         $pdo->beginTransaction();
         try {
+            ClubAssetReceiptModel::actor($pdo, $userId, 'DivisionalTreasurer', $divisionId, true);
             $stmt = $pdo->prepare(
                 "SELECT ar.*, c.club_name FROM AssetRequest ar
                  INNER JOIN Club c ON c.club_id = ar.requester_id AND c.division_id = ?
                  INNER JOIN User requester ON requester.user_id = ar.requested_by
                     AND requester.club_id = c.club_id AND requester.role IN ('ClubTreasurer','ClubPresident')
                  WHERE ar.asset_request_id = ? AND ar.scope_direction = 'ClubToDivision'
-                   AND ar.requested_to_level = 'Divisional' AND ar.requested_to_id = ? FOR UPDATE"
+                   AND ar.requester_level = 'Club' AND ar.requested_to_level = 'Divisional' AND ar.requested_to_id = ? FOR UPDATE"
             );
             $stmt->execute([$divisionId, $requestId, $divisionId]);
             $request = $stmt->fetch();
             if (!$request || $request->status !== 'Pending') throw new RuntimeException('This asset request is no longer pending.');
             if ($decision === 'approve') {
-                $transferId = $this->completeClubTransfer($pdo, $divisionId, (int) $request->catalog_item_id, (int) $request->requester_id,
-                    (int) $request->quantity, $userId, 'Approved request AR-' . str_pad((string) $requestId, 4, '0', STR_PAD_LEFT));
+                $transferId = $this->dispatchClubTransfer($pdo, $divisionId, (int) $request->catalog_item_id, (int) $request->requester_id,
+                    (int) $request->quantity, $userId, 'Approved request AR-' . str_pad((string) $requestId, 4, '0', STR_PAD_LEFT), hash('sha256', 'request:' . $requestId), $proof, $requestId);
                 $this->notifyClub($pdo, (int) $request->requester_id, 'AssetTransfer',
-                    "{$request->quantity} unit(s) were allocated to {$request->club_name}.", $transferId);
+                    "{$request->quantity} unit(s) were dispatched to {$request->club_name}; physical receipt is required.", $transferId);
             }
             $status = $decision === 'approve' ? 'Approved' : 'Rejected';
             $update = $pdo->prepare("UPDATE AssetRequest SET status = ?, remarks = ?, decided_by = ?, decided_at = NOW() WHERE asset_request_id = ? AND status = 'Pending'");
@@ -244,26 +220,25 @@ class DivisionalAssetModel extends Model {
         return $club;
     }
 
-    private function completeClubTransfer(PDO $pdo, int $divisionId, int $catalogItemId, int $clubId, int $quantity, int $userId, string $notes): int {
+    private function dispatchClubTransfer(PDO $pdo, int $divisionId, int $catalogItemId, int $clubId, int $quantity, int $userId, string $notes, string $token, array $proof, ?int $requestId): int {
         if ($quantity < 1) throw new InvalidArgumentException('Transfer quantity must be positive.');
         $this->lockClub($pdo, $divisionId, $clubId);
+        $duplicate = $pdo->prepare("SELECT event_id FROM clubassetreceiptevent WHERE dispatch_token = ?");
+        $duplicate->execute([$token]);
+        if ($duplicate->fetch()) throw new RuntimeException('This dispatch form has already been submitted. Refresh before making a new dispatch.');
         $source = $pdo->prepare("SELECT stock_id, quantity FROM AssetStock WHERE catalog_item_id = ? AND owner_level = 'Divisional' AND owner_id = ? FOR UPDATE");
         $source->execute([$catalogItemId, $divisionId]);
         $stock = $source->fetch();
         if (!$stock || (int) $stock->quantity < $quantity) throw new RuntimeException('There is not enough divisional stock for this transfer.');
         $pdo->prepare("UPDATE AssetStock SET quantity = quantity - ? WHERE stock_id = ?")->execute([$quantity, $stock->stock_id]);
         $pdo->prepare(
-            "INSERT INTO AssetStock (catalog_item_id, owner_level, owner_id, quantity, allocated_quantity)
-             VALUES (?, 'Club', ?, ?, ?)
-             ON DUPLICATE KEY UPDATE quantity = quantity + VALUES(quantity), allocated_quantity = allocated_quantity + VALUES(allocated_quantity), updated_at = CURRENT_TIMESTAMP"
-        )->execute([$catalogItemId, $clubId, $quantity, $quantity]);
-        $pdo->prepare(
             "INSERT INTO AssetTransfer (catalog_item_id, from_owner_level, from_owner_id, to_owner_level, to_owner_id, quantity, transfer_date, transferred_by, status, notes)
-             VALUES (?, 'Divisional', ?, 'Club', ?, ?, CURDATE(), ?, 'Completed', ?)"
-        )->execute([$catalogItemId, $divisionId, $clubId, $quantity, $userId, $notes]);
+             VALUES (?, 'Divisional', ?, 'Club', ?, ?, ?, ?, 'In-Transit', ?)"
+        )->execute([$catalogItemId, $divisionId, $clubId, $quantity, date('Y-m-d'), $userId, $notes]);
         $transferId = (int) $pdo->lastInsertId();
-        $this->writeAudit($pdo, $userId, 'AssetTransferredToClub', 'AssetTransfer', $transferId,
-            "Transferred {$quantity} unit(s) from division {$divisionId} to club {$clubId}.");
+        ClubAssetReceiptModel::recordDispatch($pdo, $transferId, $userId, $quantity, $requestId, $token, $notes, $proof);
+        $this->writeAudit($pdo, $userId, 'ClubAssetDispatched', 'AssetTransfer', $transferId,
+            "Dispatched {$quantity} unit(s) from division {$divisionId} to club {$clubId}; awaiting receipt.");
         return $transferId;
     }
 

@@ -857,8 +857,8 @@ class Club extends Controller {
                 'quantity'   => (int) $r->quantity,
                 'reason'     => $r->reason ?? '',
                 'date'       => $ts ? date('M d, Y', $ts) : '—',
-                'status'     => $r->status ?? '',
-                'status_key' => strtolower($r->status ?? ''),
+                'status'     => ($r->dispatch_status??null)==='Cancelled' ? 'Dispatch cancelled — new request required' : ($r->status ?? ''),
+                'status_key' => ($r->dispatch_status??null)==='Cancelled' ? 'cancelled' : strtolower($r->status ?? ''),
             ];
         }
 
@@ -1109,7 +1109,7 @@ class Club extends Controller {
                 'has_receipt' => !empty($entry->attachment_url),
                 'status'      => $pendingVoid ? 'Void Requested' : ($entry->status ?? ''),
                 'status_key'  => $pendingVoid ? 'void-requested' : strtolower($entry->status ?? ''),
-                'voidable'    => $entry->status === 'Approved' && !$pendingVoid,
+                'voidable'    => $entry->status === 'Approved' && !$pendingVoid && $entry->allocation_id === null,
             ];
         }
         $transactions = array_reverse($transactions);

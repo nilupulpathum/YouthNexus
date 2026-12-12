@@ -138,7 +138,7 @@ class ClubLedgerModel extends Model {
                 "SELECT le.entry_id FROM LedgerEntry le
                  INNER JOIN Ledger l ON l.ledger_id = le.ledger_id
                  WHERE le.entry_id = ? AND l.owner_type = 'Club' AND l.owner_id = ?
-                   AND le.status = 'Approved' LIMIT 1"
+                   AND le.status = 'Approved' AND le.allocation_id IS NULL LIMIT 1"
             );
             $entry->execute([$entryId, $clubId]);
             if (!$entry->fetch()) {

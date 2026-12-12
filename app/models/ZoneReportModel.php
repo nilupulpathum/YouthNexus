@@ -490,7 +490,7 @@ class ZoneReportModel extends Model {
     private function allocations(int $zonalId, string $start, string $end): array {
         $rows = $this->resultSet(
             "SELECT fa.reference_no, d.division_name, fa.fund_category, fa.amount, fa.transfer_date, fa.status,
-                    fa.disbursement_method, fa.purpose_description
+                    fa.purpose_description
              FROM FundAllocation fa INNER JOIN Division d ON d.division_id = fa.to_id AND fa.to_level = 'Divisional'
              WHERE fa.from_level = 'Zonal' AND fa.from_id = ?
                AND fa.transfer_date BETWEEN ? AND ? ORDER BY fa.transfer_date DESC, fa.allocation_id DESC",
@@ -499,14 +499,14 @@ class ZoneReportModel extends Model {
         $data = []; $total = 0.0; $completed = 0; $pending = 0;
         foreach ($rows as $row) {
             $total += (float) $row->amount; if ($row->status === 'Completed') $completed++; if ($row->status === 'PendingApproval') $pending++;
-            $data[] = ['reference' => $row->reference_no, 'division' => $row->division_name, 'category' => $row->fund_category, 'amount' => $this->money($row->amount), 'date' => $row->transfer_date, 'method' => $row->disbursement_method, 'status' => $row->status];
+            $data[] = ['reference' => $row->reference_no, 'division' => $row->division_name, 'category' => $row->fund_category, 'amount' => $this->money($row->amount), 'date' => $row->transfer_date, 'status' => $row->status];
         }
         return $this->pack([
             ['label' => 'Allocated amount', 'value' => $this->money($total)],
             ['label' => 'Allocation records', 'value' => count($rows)],
             ['label' => 'Completed', 'value' => $completed],
             ['label' => 'Pending approval', 'value' => $pending],
-        ], ['reference' => 'Reference', 'division' => 'Division', 'category' => 'Fund category', 'amount' => 'Amount', 'date' => 'Date', 'method' => 'Method', 'status' => 'Status'], $data);
+        ], ['reference' => 'Reference', 'division' => 'Division', 'category' => 'Fund category', 'amount' => 'Amount', 'date' => 'Date', 'status' => 'Status'], $data);
     }
 
     private function voids(int $zonalId, string $start, string $end): array {

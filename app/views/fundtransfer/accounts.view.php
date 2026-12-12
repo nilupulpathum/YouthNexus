@@ -8,8 +8,7 @@ $pageTitle               = $pageTitle ?? 'Zonal Treasury Receiving Accounts';
 $pageDescription         = $pageDescription ?? 'Configure verified receiving commercial bank accounts for provincial zonal offices.';
 $currentRoute            = 'fundtransfer';
 $transferRoute           = 'fundtransfer';
-$unreadNotificationCount = 0;
-$pageStyles              = [ROOT . '/assets/css/fundtransfer.css?v=20261102'];
+$pageStyles              = [ROOT . '/assets/css/fundtransfer.css?v=20261130'];
 $pageScripts             = [];
 
 require __DIR__ . '/../layouts/dashboard-start.view.php';

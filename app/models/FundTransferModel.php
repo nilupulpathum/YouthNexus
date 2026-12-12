@@ -29,9 +29,9 @@ class FundTransferModel extends Model {
                     fa.transfer_date,
                     fa.reference_no,
                     fa.reference_no AS reference_number,
-                    fa.disbursement_method,
                     fa.purpose_description,
                     fa.purpose_description AS purpose,
+                    fa.receipt_url,
                     fa.status,
                     fa.authorized_by,
                     fa.created_at,
@@ -138,9 +138,9 @@ class FundTransferModel extends Model {
                     fa.transfer_date,
                     fa.reference_no,
                     fa.reference_no AS reference_number,
-                    fa.disbursement_method,
                     fa.purpose_description,
                     fa.purpose_description AS purpose,
+                    fa.receipt_url,
                     fa.status,
                     fa.authorized_by,
                     fa.created_at,
@@ -220,14 +220,9 @@ class FundTransferModel extends Model {
         );
 
         // 4. Budget cap from FundBudget table
-        $budgetRow = $this->single(
-            "SELECT total_cap FROM FundBudget
-             WHERE fiscal_year = ? AND quarter = ?
-             LIMIT 1",
-            [$currentYear, $quarterCode]
-        );
-
-        $budgetCap = $budgetRow ? (float)$budgetRow->total_cap : 45000000.00;
+        //    Prefer the year-level ('ANNUAL') row set from the dashboard,
+        //    falling back to the legacy per-quarter row for existing installs.
+        $budgetCap = $this->getBudgetCap($currentYear, $quarterCode);
         $yearTotalAmt = (float)($yearTotal->total ?? 0);
         $remaining = max(0, $budgetCap - $yearTotalAmt);
         $utilizedPct = $budgetCap > 0 ? min(100, round(($yearTotalAmt / $budgetCap) * 100)) : 0;
@@ -242,6 +237,7 @@ class FundTransferModel extends Model {
 
         return [
             'fiscal_year'        => $currentYear,
+            'budget_year'        => $currentYear,
             'quarter_label'      => $quarterCode . ' ' . $currentYear,
             'quarter_total'      => (float)($qTotal->total ?? 0),
             'in_flight_count'    => (int)($inFlight->cnt ?? 0),
@@ -253,6 +249,67 @@ class FundTransferModel extends Model {
             'annual_budget'      => $budgetCap,
             'core_account'       => $coreAccount,
         ];
+    }
+
+    /**
+     * Resolve the budget cap displayed on the dashboard for a fiscal year.
+     *
+     * Order of preference:
+     *   1. Year-level row (`quarter = 'ANNUAL'`) — set from the dashboard.
+     *   2. Legacy per-quarter row for the current quarter.
+     *   3. Zero — no budget configured yet (e.g. a fresh fiscal year).
+     *
+     * @param  int         $year
+     * @param  string|null $quarterCode  e.g. 'Q3'
+     * @return float
+     */
+    public function getBudgetCap(int $year, ?string $quarterCode = null): float {
+        $annual = $this->single(
+            "SELECT total_cap FROM FundBudget
+             WHERE fiscal_year = ? AND quarter = 'ANNUAL'
+             LIMIT 1",
+            [$year]
+        );
+        if ($annual) {
+            return (float)$annual->total_cap;
+        }
+
+        if ($quarterCode !== null) {
+            $quarterly = $this->single(
+                "SELECT total_cap FROM FundBudget
+                 WHERE fiscal_year = ? AND quarter = ?
+                 LIMIT 1",
+                [$year, $quarterCode]
+            );
+            if ($quarterly) {
+                return (float)$quarterly->total_cap;
+            }
+        }
+
+        return 0.0;
+    }
+
+    /**
+     * Create or update the annual budget cap for a fiscal year.
+     *
+     * The cap may be increased (top-up), lowered, or reset to 0 to close
+     * the year. Setting a future fiscal year pre-loads next year's budget.
+     *
+     * @param  int   $year
+     * @param  float $amount
+     * @param  int   $userId  NYSC administrator performing the change
+     * @return void
+     */
+    public function setAnnualBudget(int $year, float $amount, int $userId): void {
+        $pdo = Database::getInstance()->getConnection();
+        $stmt = $pdo->prepare(
+            "INSERT INTO FundBudget (fiscal_year, quarter, total_cap, set_by, created_at)
+             VALUES (?, 'ANNUAL', ?, ?, NOW())
+             ON DUPLICATE KEY UPDATE
+                total_cap = VALUES(total_cap),
+                set_by    = VALUES(set_by)"
+        );
+        $stmt->execute([$year, $amount, $userId]);
     }
 
     /**
@@ -270,6 +327,16 @@ class FundTransferModel extends Model {
         $pdo->beginTransaction();
 
         try {
+            $actor = $pdo->prepare("SELECT 1 FROM User WHERE user_id=? AND role='NYSCAdministrator' AND status='Active' FOR UPDATE");
+            $actor->execute([(int)$data['authorized_by']]);
+            if (!$actor->fetchColumn()) { throw new RuntimeException('Your administrator assignment is no longer valid.'); }
+            $source = $pdo->prepare("SELECT 1 FROM BankAccount WHERE bank_account_id=? AND owner_level='National' AND status='Active' FOR UPDATE");
+            $source->execute([(int)$data['source_account_id']]);
+            if (!$source->fetchColumn()) { throw new RuntimeException('National source bank account is no longer active.'); }
+            $recipient = $pdo->prepare("SELECT 1 FROM BankAccount WHERE bank_account_id=? AND owner_level='Zonal' AND owner_id=? AND status='Active' AND verification_status='Verified' FOR UPDATE");
+            $recipient->execute([(int)($data['recipient_account_id']??0),(int)$data['target_zonal_id']]);
+            if (!$recipient->fetchColumn()) { throw new RuntimeException('Zonal recipient bank account is no longer verified and active.'); }
+            if (!is_numeric($data['amount']) || !is_finite((float)$data['amount']) || (float)$data['amount']<=0) { throw new InvalidArgumentException('Invalid allocation amount.'); }
             // 1. Insert FundAllocation record
             $sqlAlloc = "INSERT INTO FundAllocation (
                             from_level,
@@ -281,8 +348,8 @@ class FundTransferModel extends Model {
                             amount,
                             transfer_date,
                             reference_no,
-                            disbursement_method,
                             purpose_description,
+                            receipt_url,
                             status,
                             authorized_by,
                             created_at
@@ -311,8 +378,8 @@ class FundTransferModel extends Model {
                 (float)$data['amount'],
                 $data['transfer_date'],
                 $data['reference_no'],
-                $data['disbursement_method'],
                 $data['purpose_description'],
+                !empty($data['receipt_url']) ? $data['receipt_url'] : null,
                 $data['status'] ?? 'Processing',
                 (int)$data['authorized_by'],
             ]);
@@ -324,18 +391,14 @@ class FundTransferModel extends Model {
             $stmtZone->execute([(int)$data['target_zonal_id']]);
             $zoneName = $stmtZone->fetchColumn() ?: ('Zone #' . $data['target_zonal_id']);
 
-            // 3. Locate or create National Ledger
-            $stmtNat = $pdo->query("SELECT ledger_id FROM Ledger WHERE owner_level = 'National' LIMIT 1");
-            $natLedgerId = $stmtNat->fetchColumn();
-
-            if (!$natLedgerId) {
-                $pdo->exec("INSERT INTO Ledger (owner_type, owner_level, owner_id, current_balance, status, created_at)
-                            VALUES ('Zone', 'National', 0, 100000000.00, 'Active', NOW())");
-                $natLedgerId = (int)$pdo->lastInsertId();
-            }
+            // Never fabricate a national opening balance when the national ledger is missing.
+            $stmtNat = $pdo->query("SELECT ledger_id FROM Ledger WHERE owner_level = 'National' AND status='Active' FOR UPDATE");
+            $nationalLedgers = $stmtNat->fetchAll(PDO::FETCH_COLUMN);
+            if (count($nationalLedgers) !== 1) { throw new RuntimeException('A single active national ledger must be configured before allocation.'); }
+            $natLedgerId = $nationalLedgers[0];
 
             // 4. Locate or create Destination Zone Ledger
-            $stmtZoneLedger = $pdo->prepare("SELECT ledger_id FROM Ledger WHERE owner_type = 'Zone' AND owner_id = ? LIMIT 1");
+            $stmtZoneLedger = $pdo->prepare("SELECT ledger_id FROM Ledger WHERE owner_type = 'Zone' AND owner_level = 'Zonal' AND owner_id = ? AND status='Active' FOR UPDATE");
             $stmtZoneLedger->execute([(int)$data['target_zonal_id']]);
             $zoneLedgerId = $stmtZoneLedger->fetchColumn();
 
@@ -372,8 +435,9 @@ class FundTransferModel extends Model {
             ]);
 
             // Deduct from National Ledger
-            $stmtUpdNat = $pdo->prepare("UPDATE Ledger SET current_balance = current_balance - ? WHERE ledger_id = ?");
-            $stmtUpdNat->execute([(float)$data['amount'], $natLedgerId]);
+            $stmtUpdNat = $pdo->prepare("UPDATE Ledger SET current_balance = current_balance - CAST(? AS DECIMAL(15,2)) WHERE ledger_id = ? AND status='Active' AND current_balance >= CAST(? AS DECIMAL(15,2))");
+            $stmtUpdNat->execute([$data['amount'], $natLedgerId, $data['amount']]);
+            if ($stmtUpdNat->rowCount() !== 1) { throw new RuntimeException('Insufficient national ledger balance.'); }
 
             // 6. Insert paired LedgerEntry #2: Destination Zone Inflow (Income)
             $stmtEntry->execute([
@@ -403,15 +467,13 @@ class FundTransferModel extends Model {
     }
 
     /**
-     * Generate sequential reference number matching method:
-     * RTGS         → TRF-YYYY-XXXX
-     * ChequeSLIPS  → CHQ-YYYY-XXXX
+     * Generate sequential reference number:
+     * TRF-YYYY-XXXX
      *
-     * @param  string $method  'RTGS' or 'ChequeSLIPS'
      * @return string
      */
-    public function generateReferenceNumber(string $method = 'RTGS') {
-        $prefix = (strtoupper($method) === 'RTGS') ? 'TRF' : 'CHQ';
+    public function generateReferenceNumber() {
+        $prefix = 'TRF';
         $year   = date('Y');
         $like   = "{$prefix}-{$year}-%";
 

@@ -80,13 +80,14 @@
     transition: all .15s ease;
     white-space: nowrap;
     font-family: inherit;
+    
 }
 .rpt-btn--primary {
     background: #1e5eff;
-    color: #fff;
+    color: white;
     box-shadow: 0 2px 6px rgba(30,94,255,.25);
 }
-.rpt-btn--primary:hover { background: #164bd8; transform: translateY(-1px); color: #fff; }
+.rpt-btn--primary:hover { background: #164bd8; transform: translateY(-1px); }
 .rpt-btn--outline {
     background: #eef1fb;
     color: #1e3fa0;
