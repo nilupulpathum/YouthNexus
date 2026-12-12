@@ -725,6 +725,17 @@ class Club extends Controller {
 
         $entries = [];
         if (!empty($_FILES['csv']['tmp_name']) && $_FILES['csv']['error'] === UPLOAD_ERR_OK) {
+            if ((int) ($_FILES['csv']['size'] ?? 0) > 5242880) {
+                $this->setFlash('error', 'The attendance sheet must be no larger than 5 MB.');
+                $this->redirect('club/attendance');
+            }
+            $csvName = strtolower(pathinfo((string) ($_FILES['csv']['name'] ?? ''), PATHINFO_EXTENSION));
+            $csvMime = (new finfo(FILEINFO_MIME_TYPE))->file($_FILES['csv']['tmp_name']);
+            if ($csvName !== 'csv'
+                || !in_array($csvMime, ['text/csv', 'text/plain', 'application/csv', 'application/vnd.ms-excel'], true)) {
+                $this->setFlash('error', 'Upload a CSV file for the attendance sheet.');
+                $this->redirect('club/attendance');
+            }
             $entries = $this->parseAttendanceCsv($_FILES['csv']['tmp_name'], $clubId);
             if ($entries === null) {
                 $this->setFlash('error', 'Could not read the CSV file.');
