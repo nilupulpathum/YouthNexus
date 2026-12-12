@@ -127,6 +127,21 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                     </div>
                     <span class="dw-count" data-roster-count><?= count($roster) ?> <?= count($roster) === 1 ? 'member' : 'members' ?></span>
                 </header>
+        <?php if ($can_manage): ?>
+            <?php $hasPending = false; foreach ($roster as $pm) { if (($pm['status_key'] ?? '') === 'pending') { $hasPending = true; break; } } ?>
+            <?php if ($hasPending): ?>
+                <div class="dw-bulkbar" id="member-bulkbar" hidden>
+                    <span class="dw-count" data-bulk-count>0 selected</span>
+                    <form id="member-bulk-form" action="<?= ROOT ?>/president/bulkReview" method="post" class="dw-bulkbar__form">
+                        <input type="hidden" name="csrf_token" value="<?= $e($csrf_token ?? '') ?>">
+                        <input type="text" name="remarks" id="bulk-remarks" class="dw-input" placeholder="Decision note (required if rejecting)" maxlength="500" autocomplete="off">
+                        <button type="submit" name="result" value="approve" class="dw-button dw-button--primary">Approve selected</button>
+                        <button type="submit" name="result" value="reject" class="dw-button dw-button--secondary">Reject selected</button>
+                    </form>
+                    <div class="dw-alert dw-alert--error" id="bulk-error" role="alert" hidden></div>
+                </div>
+            <?php endif; ?>
+        <?php endif; ?>
         <div class="dw-table-wrap">
             <table class="dw-table">
                 <thead>
@@ -138,6 +153,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                         <th>Joined</th>
                         <th>Status</th>
                         <?php if ($can_manage): ?>
+                            <th><input type="checkbox" id="bulk-select-all" aria-label="Select all pending members"></th>
                             <th>Action</th>
                         <?php endif; ?>
                     </tr>
@@ -176,6 +192,11 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                             <td><?= $e($m['joined'] ?? '') ?></td>
                             <td><?php $status = $m['status'] ?? ''; require __DIR__ . '/../partials/divisional/status-pill.view.php'; ?></td>
                             <?php if ($can_manage): ?>
+                                <td>
+                                    <?php if (($m['status_key'] ?? '') === 'pending'): ?>
+                                        <input type="checkbox" name="member_ids[]" value="<?= (int) ($m['id'] ?? 0) ?>" form="member-bulk-form" data-bulk-check aria-label="Select <?= $e($memberName) ?>">
+                                    <?php endif; ?>
+                                </td>
                                 <td>
                                     <div class="dw-row-actions">
                                         <?php if (($m['status_key'] ?? '') === 'pending'): ?>

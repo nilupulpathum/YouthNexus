@@ -770,6 +770,141 @@ class Club extends Controller {
         $this->redirect('club/attendance');
     }
 
+    /**
+     * Secretary session list: every club event with attendance counts.
+     */
+    public function attendanceSessions() {
+        $this->requireRoles(['secretary']);
+
+        $clubId = (int) ($_SESSION['club_id'] ?? 0);
+        $attModel = $this->model('AttendanceModel');
+        $club = $this->model('ClubModel')->findById($clubId);
+        $clubName = trim((string) ($club->club_name ?? '')) ?: 'Your club';
+
+        $data = $this->shell(
+            'Attendance Sessions - YouthNexus Pulse',
+            'Attendance Sessions',
+            'Per-session attendance of ' . $clubName . '.',
+            'club/attendanceSessions'
+        );
+        $data['flash'] = $this->pullFlash();
+
+        $sessions = [];
+        $present = 0;
+        $recorded = 0;
+        foreach ($attModel->getClubSessionList($clubId) as $s) {
+            $p = (int) ($s->present ?? 0);
+            $r = (int) ($s->recorded ?? 0);
+            $present += $p;
+            $recorded += $r;
+            $start = strtotime((string) ($s->start_datetime ?? ''));
+            $sessions[] = [
+                'id'       => (int) $s->event_id,
+                'title'    => $s->title ?? '',
+                'date'     => $start ? date('M d, Y', $start) : '—',
+                'status'   => $s->status ?? '',
+                'present'  => $p,
+                'absent'   => (int) ($s->absent ?? 0),
+                'recorded' => $r,
+                'rate'     => $r > 0 ? (int) round($p * 100 / $r) . '%' : '—',
+            ];
+        }
+        $data['sessions'] = $sessions;
+        $data['summary'] = [
+            'sessions' => count($sessions),
+            'recorded' => $recorded,
+            'rate'     => $recorded > 0 ? (int) round($present * 100 / $recorded) . '%' : '—',
+        ];
+        $this->view('club/attendance-sessions', $data);
+    }
+
+    /**
+     * Secretary session detail: per-member roster for one club event.
+     */
+    public function attendanceSession($id = null) {
+        $this->requireRoles(['secretary']);
+
+        $clubId = (int) ($_SESSION['club_id'] ?? 0);
+        $attModel = $this->model('AttendanceModel');
+        $event = $attModel->getClubEventInScope($clubId, (int) $id);
+        if (!$event) {
+            $this->redirect('club/attendanceSessions');
+        }
+
+        $data = $this->shell(
+            'Attendance Session - YouthNexus Pulse',
+            $event->title ?? 'Attendance Session',
+            'Per-member record for one club session.',
+            'club/attendanceSession'
+        );
+        $data['flash'] = $this->pullFlash();
+
+        $roster = [];
+        $present = 0;
+        $recorded = 0;
+        foreach ($attModel->getClubEventRoster($clubId, (int) $event->event_id) as $r) {
+            $st = $r->att_status ?? 'Unmarked';
+            $isPresent = $st === 'Present';
+            if ($st !== 'Unmarked') {
+                $recorded++;
+                if ($isPresent) {
+                    $present++;
+                }
+            }
+            $roster[] = [
+                'name'      => trim(($r->first_name ?? '') . ' ' . ($r->last_name ?? '')),
+                'status'    => $st,
+                'check_in'  => $st === 'Unmarked' ? '—' : (string) ($r->check_in_time ?? '—'),
+                'check_out' => $st === 'Unmarked' ? '—' : (string) ($r->check_out_time ?? '—'),
+                'remark'    => (string) ($r->remark ?? '—'),
+            ];
+        }
+        $start = strtotime((string) ($event->start_datetime ?? ''));
+        $data['session'] = [
+            'id'       => (int) $event->event_id,
+            'title'    => $event->title ?? '',
+            'date'     => $start ? date('M d, Y', $start) : '—',
+            'status'   => $event->status ?? '',
+            'present'  => $present,
+            'recorded' => $recorded,
+            'rate'     => $recorded > 0 ? (int) round($present * 100 / $recorded) . '%' : '—',
+        ];
+        $data['roster'] = $roster;
+        $this->view('club/attendance-session', $data);
+    }
+
+    /**
+     * Secretary downloads one session roster as CSV.
+     */
+    public function exportAttendanceSession($id = null) {
+        $this->requireRoles(['secretary']);
+
+        $clubId = (int) ($_SESSION['club_id'] ?? 0);
+        $attModel = $this->model('AttendanceModel');
+        $event = $attModel->getClubEventInScope($clubId, (int) $id);
+        if (!$event) {
+            $this->redirect('club/attendanceSessions');
+        }
+        $roster = $attModel->getClubEventRoster($clubId, (int) $event->event_id);
+
+        header('Content-Type: text/csv; charset=UTF-8');
+        header('Content-Disposition: attachment; filename="club-attendance-' . (int) $event->event_id . '-' . date('Y-m-d') . '.csv"');
+        $output = fopen('php://output', 'w');
+        fputcsv($output, ['Member', 'Status', 'Check-in', 'Check-out', 'Remark']);
+        foreach ($roster as $r) {
+            $st = $r->att_status ?? 'Unmarked';
+            fputcsv($output, [
+                CsvSecurity::cell(trim(($r->first_name ?? '') . ' ' . ($r->last_name ?? ''))),
+                CsvSecurity::cell($st),
+                CsvSecurity::cell($st === 'Unmarked' ? '—' : (string) ($r->check_in_time ?? '—')),
+                CsvSecurity::cell($st === 'Unmarked' ? '—' : (string) ($r->check_out_time ?? '—')),
+                CsvSecurity::cell((string) ($r->remark ?? '—')),
+            ]);
+        }
+        fclose($output);
+        exit;
+    }
+
     private function combineEventTime($eventStart, $hhmm) {
         if ($hhmm === '' || $hhmm === null) {
             return null;

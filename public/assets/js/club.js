@@ -159,6 +159,52 @@ document.addEventListener('DOMContentLoaded', () => {
                 });
             }
         }
+
+        // Roster bulk review (president) — checkboxes post member_ids[]
+        // through the bulk form; the server re-validates everything.
+        const bulkBar = document.getElementById('member-bulkbar');
+        const bulkForm = document.getElementById('member-bulk-form');
+        if (bulkBar && bulkForm && body) {
+            const bulkChecks = Array.from(body.querySelectorAll('[data-bulk-check]'));
+            const bulkCount = bulkBar.querySelector('[data-bulk-count]');
+            const bulkRemarks = document.getElementById('bulk-remarks');
+            const bulkErr = document.getElementById('bulk-error');
+            const bulkSelectAll = document.getElementById('bulk-select-all');
+            const refreshBulk = () => {
+                const n = bulkChecks.filter((c) => c.checked).length;
+                if (bulkCount) bulkCount.textContent = `${n} selected`;
+                bulkBar.hidden = n === 0;
+                if (bulkErr) bulkErr.hidden = true;
+                if (bulkSelectAll) {
+                    bulkSelectAll.checked = n > 0 && n === bulkChecks.length;
+                }
+            };
+            bulkChecks.forEach((c) => c.addEventListener('change', refreshBulk));
+            if (bulkSelectAll) {
+                bulkSelectAll.addEventListener('change', () => {
+                    bulkChecks.forEach((c) => {
+                        if (c.closest('tr')?.style.display !== 'none') c.checked = bulkSelectAll.checked;
+                    });
+                    refreshBulk();
+                });
+            }
+            bulkForm.addEventListener('submit', (e) => {
+                const action = e.submitter?.value || '';
+                if (!bulkChecks.some((c) => c.checked)) {
+                    e.preventDefault();
+                    return;
+                }
+                if (action === 'reject' && bulkRemarks && !bulkRemarks.value.trim()) {
+                    e.preventDefault();
+                    if (bulkErr) {
+                        bulkErr.textContent = 'Please add a note explaining the rejection.';
+                        bulkErr.hidden = false;
+                    }
+                    bulkRemarks.focus();
+                }
+            });
+            refreshBulk();
+        }
     }
 
     // Shared member-field rules. The server is authoritative; this only
