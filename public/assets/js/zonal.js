@@ -161,7 +161,41 @@ document.addEventListener('DOMContentLoaded', () => {
 
 /* ---- zonaltreasurer/assets ---- */
 if (document.getElementById('asset-register')) {
-document.querySelectorAll('[data-modal-open]').forEach(button=>button.addEventListener('click',()=>{document.getElementById(button.getAttribute('data-modal-open')).hidden=false;}));document.querySelectorAll('[data-modal-close]').forEach(button=>button.addEventListener('click',()=>{var modal=button.closest('.dw-modal');if(modal)modal.hidden=true;}));document.querySelectorAll('[data-transfer]').forEach(button=>button.addEventListener('click',()=>{document.getElementById('transfer-asset-id').value=button.dataset.transfer;document.getElementById('transfer-asset-name').textContent=button.dataset.name;document.getElementById('asset-transfer').hidden=false;}));
+  document.querySelectorAll('[data-transfer]').forEach((button) => button.addEventListener('click', () => {
+    document.getElementById('transfer-asset-id').value = button.dataset.transfer;
+    document.getElementById('transfer-asset-name').textContent = button.dataset.name;
+    document.getElementById('asset-transfer').hidden = false;
+  }));
+
+  const incomingForm = document.querySelector('[data-incoming-form]');
+  document.querySelectorAll('[data-incoming-review]').forEach((button) => button.addEventListener('click', () => {
+    if (!incomingForm) return;
+    incomingForm.action = incomingForm.dataset.decisionBase + button.dataset.transferId;
+    const setText = (selector, value) => {
+      const el = incomingForm.querySelector(selector);
+      if (el) el.textContent = value || '';
+    };
+    setText('[data-incoming-ref]', button.dataset.transferRef);
+    setText('[data-incoming-item]', button.dataset.item);
+    setText('[data-incoming-quantity]', button.dataset.quantityLabel);
+    setText('[data-incoming-date]', button.dataset.dateLabel);
+    setText('[data-incoming-notes]', button.dataset.notes || 'No dispatch notes');
+  }));
+
+  const incomingDecision = document.querySelector('[data-incoming-decision]');
+  const incomingRemarks = document.querySelector('[data-incoming-remarks]');
+  const incomingRemarksRequired = document.querySelector('[data-incoming-remarks-required]');
+  const updateIncomingDecision = () => {
+    const rejecting = incomingDecision && incomingDecision.value === 'reject';
+    if (incomingRemarks) incomingRemarks.required = rejecting;
+    if (incomingRemarksRequired) incomingRemarksRequired.hidden = !rejecting;
+  };
+  if (incomingDecision) incomingDecision.addEventListener('change', updateIncomingDecision);
+  updateIncomingDecision();
+
+  if (window.ynPager && typeof window.ynPager.update === 'function') {
+    window.ynPager.update();
+  }
 }
 
 /* ---- zonaltreasurer/audit ---- */

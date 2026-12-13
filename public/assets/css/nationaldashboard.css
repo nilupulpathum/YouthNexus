@@ -1,4 +1,23 @@
 /* National Dashboard feature styles */
+.nd-notice {
+    background: #fff7ed;
+    border: 1px solid #fed7aa;
+    border-radius: var(--db-radius-lg);
+    color: #9a3412;
+    font-size: 13px;
+    margin-bottom: 24px;
+    padding: 14px 18px;
+}
+.nd-notice strong {
+    display: block;
+    margin-bottom: 4px;
+}
+.nd-notice code {
+    background: rgba(154, 52, 18, 0.08);
+    border-radius: 4px;
+    padding: 1px 5px;
+}
+
 .nd-quick-actions {
     display: flex;
     gap: 16px;

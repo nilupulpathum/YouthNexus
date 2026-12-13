@@ -1,0 +1,20 @@
+/* Compact asset transfer report; leave other reports untouched. */
+.dr-asset-report, .dr-asset-report .dr-document, .dr-asset-report .dr-document__body,
+.dr-asset-report .dr-results { min-width: 0; }
+.dr-asset-report .dr-results { margin-top: 8px; }
+.dr-asset-report .dw-table-wrap { min-width: 0; max-width: 100%; overflow-x: auto; }
+.dr-asset-report .dw-table-wrap:focus-visible { outline: 2px solid var(--yn-primary); outline-offset: 2px; }
+.dr-asset-report .dr-asset-details .dw-table { width: 100%; min-width: 940px; }
+.dr-asset-report .dw-table th { white-space: normal; line-height: 1.4; }
+.dr-asset-report .dw-table td { overflow-wrap: anywhere; vertical-align: top; font-variant-numeric: tabular-nums; }
+.dr-asset-report .dr-asset-details .dw-table td:nth-child(1),
+.dr-asset-report .dr-asset-details .dw-table td:nth-child(2) { white-space: nowrap; }
+.dr-asset-report .dr-asset-details .dw-table td:nth-child(3),
+.dr-asset-report .dr-asset-details .dw-table td:nth-child(4),
+.dr-asset-report .dr-asset-details .dw-table td:nth-child(10) { min-width: 105px; }
+.dr-asset-report .dr-asset-details .dw-table th:nth-child(n+6):nth-child(-n+9),
+.dr-asset-report .dr-asset-details .dw-table td:nth-child(n+6):nth-child(-n+9) { text-align: right; }
+.dr-asset-report .dr-asset-details .dw-table th,
+.dr-asset-report .dr-asset-details .dw-table td { padding: 10px 9px; }
+.dr-asset-report .dr-asset-details .dw-table th:nth-child(5),
+.dr-asset-report .dr-asset-details .dw-table td:nth-child(5) { min-width: 55px; white-space: nowrap; overflow-wrap: normal; }

@@ -63,6 +63,90 @@
   box-shadow: 0 0 0 3px rgba(49, 84, 216, 0.14);
 }
 
+/* Search field follows the View Attendance search-bar template. */
+.nysc-search-group {
+  position: relative;
+  height: 40px;
+  box-sizing: border-box;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  background: #ffffff;
+  border: 1px solid var(--db-border, #e2e8f0);
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(18, 20, 26, 0.04);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.nysc-search-group:hover { border-color: #cbd5e1; }
+
+.nysc-search-group:focus-within {
+  border-color: #5b82df;
+  box-shadow: 0 0 0 3px rgba(30, 64, 175, 0.10);
+}
+
+.nysc-filter-group .nysc-search-group input,
+.nysc-filter-group .nysc-search-group input:hover,
+.nysc-filter-group .nysc-search-group input:focus,
+.nysc-filter-group .nysc-search-group input:focus-visible,
+.nysc-filter-group .nysc-search-group input:active {
+  position: static !important;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  box-sizing: border-box;
+  margin: 0 !important;
+  /* View Attendance template: 14px before the placeholder text. */
+  padding: 0 0 0 14px !important;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent !important;
+  color: var(--db-text-dark, #111827);
+  border: 0 !important;
+  border-radius: 0 !important;
+  outline: none !important;
+  outline-offset: 0 !important;
+  box-shadow: none !important;
+  font-family: var(--db-font-family) !important;
+  font-size: 14px !important;
+  font-weight: 400 !important;
+  line-height: normal !important;
+  letter-spacing: normal !important;
+  text-indent: 0 !important;
+  text-transform: none !important;
+  transform: none !important;
+  transition: none !important;
+}
+
+.nysc-filter-group .nysc-search-group input::placeholder,
+.nysc-filter-group .nysc-search-group input:hover::placeholder,
+.nysc-filter-group .nysc-search-group input:focus::placeholder,
+.nysc-filter-group .nysc-search-group input:focus-visible::placeholder {
+  color: #94a3b8;
+  opacity: 1;
+  font-family: var(--db-font-family) !important;
+  font-size: 14px !important;
+  font-weight: 400 !important;
+  letter-spacing: normal !important;
+  text-transform: none !important;
+}
+
+.nysc-search-icon {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  margin-right: 14px;
+  margin-left: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #94a3b8;
+  pointer-events: none;
+}
+
+.nysc-search-icon svg { width: 16px; height: 16px; }
+
 .nysc-filter-buttons {
   display: flex;
   gap: 8px;

@@ -1,6 +1,8 @@
 <?php
+require_once __DIR__ . "/../core/DivisionalRequestGuard.php";
 
 require_once __DIR__ . '/../core/DivisionalReportPdf.php';
+require_once __DIR__ . '/../core/DivisionalAssetReportPresentation.php';
 
 class Divisionalreports extends Controller {
     private function requireDivisionalReportAccess(): void {
@@ -13,11 +15,11 @@ class Divisionalreports extends Controller {
             http_response_code(403);
             exit('Your user account is not assigned to a division.');
         }
+        DivisionalRequestGuard::enforce();
     }
 
     private function verifyCsrf(): bool {
-        $token = (string) ($_POST['csrf_token'] ?? '');
-        return $token !== '' && hash_equals((string) ($_SESSION['csrf_token'] ?? ''), $token);
+        return DivisionalRequestGuard::validCsrf($_POST['csrf_token'] ?? null, $_SESSION['csrf_token'] ?? null);
     }
 
     private function setFlash(string $type, string $message): void {
@@ -148,6 +150,7 @@ class Divisionalreports extends Controller {
             $this->redirect('divisionalreports');
         }
         $data = $model->getReportData((int) $_SESSION['division_id'], $report);
+        $data = DivisionalAssetReportPresentation::compact($data);
         header('Content-Type: text/csv; charset=UTF-8');
         header('Content-Disposition: attachment; filename="division-report-' . (int) $report->report_id . '.csv"');
         header('Cache-Control: private, no-store, max-age=0');
@@ -155,11 +158,12 @@ class Divisionalreports extends Controller {
         header('X-Content-Type-Options: nosniff');
         $out = fopen('php://output', 'w');
         fputcsv($out, array_values($data['columns']));
-        foreach ($data['rows'] as $row) {
+        $exportRows = $data['rows'];
+        foreach ($exportRows as $row) {
             $values = [];
             foreach (array_keys($data['columns']) as $key) {
                 $value = (string) ($row[$key] ?? '');
-                $values[] = preg_match('/^[\x00-\x20]*[=+\-@]/', $value) ? "'" . $value : $value;
+                $values[] = (!empty($data['compact_asset_presentation']) && $value === '-') ? '-' : (preg_match('/^[\x00-\x20]*[=+\-@]/', $value) ? "'" . $value : $value);
             }
             fputcsv($out, $values);
         }
@@ -179,7 +183,7 @@ class Divisionalreports extends Controller {
         $division = $model->getDivision($divisionId);
         $data = $model->getReportData($divisionId, $report);
         $filename = 'division-report-' . (int) $report->report_id . '-' . date('Ymd', strtotime((string) $report->generated_at)) . '.pdf';
-        $pdf = DivisionalReportPdf::render($report, $division, $data);
+        $pdf = DivisionalReportPdf::render($report, $division, DivisionalAssetReportPresentation::compact($data));
         header('Content-Type: application/pdf');
         header('Content-Disposition: attachment; filename="' . $filename . '"');
         header('Content-Length: ' . strlen($pdf));

@@ -23,30 +23,43 @@ class FundTransferModel extends Model {
                     fa.to_level,
                     fa.to_id,
                     fa.to_id AS target_zonal_id,
+                    fa.source_bank_account_id,
+                    fa.recipient_bank_account_id,
                     fa.amount,
                     fa.transfer_date,
                     fa.reference_no,
                     fa.reference_no AS reference_number,
-                    fa.disbursement_method,
                     fa.purpose_description,
                     fa.purpose_description AS purpose,
+                    fa.receipt_url,
                     fa.status,
                     fa.authorized_by,
                     fa.created_at,
                     z.zonal_name           AS target_zone_name,
                     z.province             AS target_province,
                     z.hub_name             AS target_hub_name,
+                    ba.bank_name           AS source_bank_name,
+                    ba.branch_name         AS source_branch_name,
+                    ba.account_number      AS source_account_number,
+                    ba.account_label       AS source_account_name,
                     ba.bank_name,
                     ba.branch_name,
                     ba.account_number,
                     ba.account_label       AS bank_account_name,
-                    ba.gateway_type,
-                    ba.verification_status,
+                    rba.bank_name          AS recipient_bank_name,
+                    rba.branch_name        AS recipient_branch_name,
+                    rba.account_number     AS recipient_account_number,
+                    rba.account_label      AS recipient_account_name,
                     CONCAT(u.first_name, ' ', u.last_name) AS authorized_by_name,
                     u.role                 AS authorizer_role
                 FROM FundAllocation fa
                 LEFT JOIN Zone z        ON (fa.to_level = 'Zonal' AND fa.to_id = z.zonal_id)
                 LEFT JOIN BankAccount ba ON fa.source_bank_account_id = ba.bank_account_id
+                LEFT JOIN BankAccount rba ON (
+                    (fa.recipient_bank_account_id IS NOT NULL AND fa.recipient_bank_account_id = rba.bank_account_id)
+                    OR
+                    (fa.recipient_bank_account_id IS NULL AND rba.owner_level = 'Zonal' AND rba.owner_id = fa.to_id AND rba.status = 'Active')
+                )
                 LEFT JOIN User u         ON fa.authorized_by = u.user_id
                 WHERE 1=1";
 
@@ -119,30 +132,43 @@ class FundTransferModel extends Model {
                     fa.to_level,
                     fa.to_id,
                     fa.to_id AS target_zonal_id,
+                    fa.source_bank_account_id,
+                    fa.recipient_bank_account_id,
                     fa.amount,
                     fa.transfer_date,
                     fa.reference_no,
                     fa.reference_no AS reference_number,
-                    fa.disbursement_method,
                     fa.purpose_description,
                     fa.purpose_description AS purpose,
+                    fa.receipt_url,
                     fa.status,
                     fa.authorized_by,
                     fa.created_at,
                     z.zonal_name           AS target_zone_name,
                     z.province             AS target_province,
                     z.hub_name             AS target_hub_name,
+                    ba.bank_name           AS source_bank_name,
+                    ba.branch_name         AS source_branch_name,
+                    ba.account_number      AS source_account_number,
+                    ba.account_label       AS source_account_name,
                     ba.bank_name,
                     ba.branch_name,
                     ba.account_number,
                     ba.account_label       AS bank_account_name,
-                    ba.gateway_type,
-                    ba.verification_status,
+                    rba.bank_name          AS recipient_bank_name,
+                    rba.branch_name        AS recipient_branch_name,
+                    rba.account_number     AS recipient_account_number,
+                    rba.account_label      AS recipient_account_name,
                     CONCAT(u.first_name, ' ', u.last_name) AS authorized_by_name,
                     u.role                 AS authorizer_role
                 FROM FundAllocation fa
                 LEFT JOIN Zone z        ON (fa.to_level = 'Zonal' AND fa.to_id = z.zonal_id)
                 LEFT JOIN BankAccount ba ON fa.source_bank_account_id = ba.bank_account_id
+                LEFT JOIN BankAccount rba ON (
+                    (fa.recipient_bank_account_id IS NOT NULL AND fa.recipient_bank_account_id = rba.bank_account_id)
+                    OR
+                    (fa.recipient_bank_account_id IS NULL AND rba.owner_level = 'Zonal' AND rba.owner_id = fa.to_id AND rba.status = 'Active')
+                )
                 LEFT JOIN User u         ON fa.authorized_by = u.user_id
                 WHERE fa.allocation_id = ?
                 LIMIT 1";
@@ -194,14 +220,9 @@ class FundTransferModel extends Model {
         );
 
         // 4. Budget cap from FundBudget table
-        $budgetRow = $this->single(
-            "SELECT total_cap FROM FundBudget
-             WHERE fiscal_year = ? AND quarter = ?
-             LIMIT 1",
-            [$currentYear, $quarterCode]
-        );
-
-        $budgetCap = $budgetRow ? (float)$budgetRow->total_cap : 45000000.00;
+        //    Prefer the year-level ('ANNUAL') row set from the dashboard,
+        //    falling back to the legacy per-quarter row for existing installs.
+        $budgetCap = $this->getBudgetCap($currentYear, $quarterCode);
         $yearTotalAmt = (float)($yearTotal->total ?? 0);
         $remaining = max(0, $budgetCap - $yearTotalAmt);
         $utilizedPct = $budgetCap > 0 ? min(100, round(($yearTotalAmt / $budgetCap) * 100)) : 0;
@@ -210,12 +231,13 @@ class FundTransferModel extends Model {
         $coreAccount = $this->single(
             "SELECT * FROM BankAccount
              WHERE owner_level = 'National' AND status = 'Active'
-             ORDER BY verification_status = 'Verified' DESC, bank_account_id ASC
+             ORDER BY bank_account_id ASC
              LIMIT 1"
         );
 
         return [
             'fiscal_year'        => $currentYear,
+            'budget_year'        => $currentYear,
             'quarter_label'      => $quarterCode . ' ' . $currentYear,
             'quarter_total'      => (float)($qTotal->total ?? 0),
             'in_flight_count'    => (int)($inFlight->cnt ?? 0),
@@ -227,6 +249,67 @@ class FundTransferModel extends Model {
             'annual_budget'      => $budgetCap,
             'core_account'       => $coreAccount,
         ];
+    }
+
+    /**
+     * Resolve the budget cap displayed on the dashboard for a fiscal year.
+     *
+     * Order of preference:
+     *   1. Year-level row (`quarter = 'ANNUAL'`) — set from the dashboard.
+     *   2. Legacy per-quarter row for the current quarter.
+     *   3. Zero — no budget configured yet (e.g. a fresh fiscal year).
+     *
+     * @param  int         $year
+     * @param  string|null $quarterCode  e.g. 'Q3'
+     * @return float
+     */
+    public function getBudgetCap(int $year, ?string $quarterCode = null): float {
+        $annual = $this->single(
+            "SELECT total_cap FROM FundBudget
+             WHERE fiscal_year = ? AND quarter = 'ANNUAL'
+             LIMIT 1",
+            [$year]
+        );
+        if ($annual) {
+            return (float)$annual->total_cap;
+        }
+
+        if ($quarterCode !== null) {
+            $quarterly = $this->single(
+                "SELECT total_cap FROM FundBudget
+                 WHERE fiscal_year = ? AND quarter = ?
+                 LIMIT 1",
+                [$year, $quarterCode]
+            );
+            if ($quarterly) {
+                return (float)$quarterly->total_cap;
+            }
+        }
+
+        return 0.0;
+    }
+
+    /**
+     * Create or update the annual budget cap for a fiscal year.
+     *
+     * The cap may be increased (top-up), lowered, or reset to 0 to close
+     * the year. Setting a future fiscal year pre-loads next year's budget.
+     *
+     * @param  int   $year
+     * @param  float $amount
+     * @param  int   $userId  NYSC administrator performing the change
+     * @return void
+     */
+    public function setAnnualBudget(int $year, float $amount, int $userId): void {
+        $pdo = Database::getInstance()->getConnection();
+        $stmt = $pdo->prepare(
+            "INSERT INTO FundBudget (fiscal_year, quarter, total_cap, set_by, created_at)
+             VALUES (?, 'ANNUAL', ?, ?, NOW())
+             ON DUPLICATE KEY UPDATE
+                total_cap = VALUES(total_cap),
+                set_by    = VALUES(set_by)"
+        );
+        $stmt->execute([$year, $amount, $userId]);
     }
 
     /**
@@ -244,6 +327,16 @@ class FundTransferModel extends Model {
         $pdo->beginTransaction();
 
         try {
+            $actor = $pdo->prepare("SELECT 1 FROM User WHERE user_id=? AND role='NYSCAdministrator' AND status='Active' FOR UPDATE");
+            $actor->execute([(int)$data['authorized_by']]);
+            if (!$actor->fetchColumn()) { throw new RuntimeException('Your administrator assignment is no longer valid.'); }
+            $source = $pdo->prepare("SELECT 1 FROM BankAccount WHERE bank_account_id=? AND owner_level='National' AND status='Active' FOR UPDATE");
+            $source->execute([(int)$data['source_account_id']]);
+            if (!$source->fetchColumn()) { throw new RuntimeException('National source bank account is no longer active.'); }
+            $recipient = $pdo->prepare("SELECT 1 FROM BankAccount WHERE bank_account_id=? AND owner_level='Zonal' AND owner_id=? AND status='Active' AND verification_status='Verified' FOR UPDATE");
+            $recipient->execute([(int)($data['recipient_account_id']??0),(int)$data['target_zonal_id']]);
+            if (!$recipient->fetchColumn()) { throw new RuntimeException('Zonal recipient bank account is no longer verified and active.'); }
+            if (!is_numeric($data['amount']) || !is_finite((float)$data['amount']) || (float)$data['amount']<=0) { throw new InvalidArgumentException('Invalid allocation amount.'); }
             // 1. Insert FundAllocation record
             $sqlAlloc = "INSERT INTO FundAllocation (
                             from_level,
@@ -251,11 +344,12 @@ class FundTransferModel extends Model {
                             to_level,
                             to_id,
                             source_bank_account_id,
+                            recipient_bank_account_id,
                             amount,
                             transfer_date,
                             reference_no,
-                            disbursement_method,
                             purpose_description,
+                            receipt_url,
                             status,
                             authorized_by,
                             created_at
@@ -272,6 +366,7 @@ class FundTransferModel extends Model {
                             ?,
                             ?,
                             ?,
+                            ?,
                             NOW()
                         )";
 
@@ -279,11 +374,12 @@ class FundTransferModel extends Model {
             $stmtAlloc->execute([
                 (int)$data['target_zonal_id'],
                 (int)$data['source_account_id'],
+                !empty($data['recipient_account_id']) ? (int)$data['recipient_account_id'] : null,
                 (float)$data['amount'],
                 $data['transfer_date'],
                 $data['reference_no'],
-                $data['disbursement_method'],
                 $data['purpose_description'],
+                !empty($data['receipt_url']) ? $data['receipt_url'] : null,
                 $data['status'] ?? 'Processing',
                 (int)$data['authorized_by'],
             ]);
@@ -295,18 +391,14 @@ class FundTransferModel extends Model {
             $stmtZone->execute([(int)$data['target_zonal_id']]);
             $zoneName = $stmtZone->fetchColumn() ?: ('Zone #' . $data['target_zonal_id']);
 
-            // 3. Locate or create National Ledger
-            $stmtNat = $pdo->query("SELECT ledger_id FROM Ledger WHERE owner_level = 'National' LIMIT 1");
-            $natLedgerId = $stmtNat->fetchColumn();
-
-            if (!$natLedgerId) {
-                $pdo->exec("INSERT INTO Ledger (owner_type, owner_level, owner_id, current_balance, status, created_at)
-                            VALUES ('Zone', 'National', 0, 100000000.00, 'Active', NOW())");
-                $natLedgerId = (int)$pdo->lastInsertId();
-            }
+            // Never fabricate a national opening balance when the national ledger is missing.
+            $stmtNat = $pdo->query("SELECT ledger_id FROM Ledger WHERE owner_level = 'National' AND status='Active' FOR UPDATE");
+            $nationalLedgers = $stmtNat->fetchAll(PDO::FETCH_COLUMN);
+            if (count($nationalLedgers) !== 1) { throw new RuntimeException('A single active national ledger must be configured before allocation.'); }
+            $natLedgerId = $nationalLedgers[0];
 
             // 4. Locate or create Destination Zone Ledger
-            $stmtZoneLedger = $pdo->prepare("SELECT ledger_id FROM Ledger WHERE owner_type = 'Zone' AND owner_id = ? LIMIT 1");
+            $stmtZoneLedger = $pdo->prepare("SELECT ledger_id FROM Ledger WHERE owner_type = 'Zone' AND owner_level = 'Zonal' AND owner_id = ? AND status='Active' FOR UPDATE");
             $stmtZoneLedger->execute([(int)$data['target_zonal_id']]);
             $zoneLedgerId = $stmtZoneLedger->fetchColumn();
 
@@ -343,8 +435,9 @@ class FundTransferModel extends Model {
             ]);
 
             // Deduct from National Ledger
-            $stmtUpdNat = $pdo->prepare("UPDATE Ledger SET current_balance = current_balance - ? WHERE ledger_id = ?");
-            $stmtUpdNat->execute([(float)$data['amount'], $natLedgerId]);
+            $stmtUpdNat = $pdo->prepare("UPDATE Ledger SET current_balance = current_balance - CAST(? AS DECIMAL(15,2)) WHERE ledger_id = ? AND status='Active' AND current_balance >= CAST(? AS DECIMAL(15,2))");
+            $stmtUpdNat->execute([$data['amount'], $natLedgerId, $data['amount']]);
+            if ($stmtUpdNat->rowCount() !== 1) { throw new RuntimeException('Insufficient national ledger balance.'); }
 
             // 6. Insert paired LedgerEntry #2: Destination Zone Inflow (Income)
             $stmtEntry->execute([
@@ -374,15 +467,13 @@ class FundTransferModel extends Model {
     }
 
     /**
-     * Generate sequential reference number matching method:
-     * RTGS         → TRF-YYYY-XXXX
-     * ChequeSLIPS  → CHQ-YYYY-XXXX
+     * Generate sequential reference number:
+     * TRF-YYYY-XXXX
      *
-     * @param  string $method  'RTGS' or 'ChequeSLIPS'
      * @return string
      */
-    public function generateReferenceNumber(string $method = 'RTGS') {
-        $prefix = (strtoupper($method) === 'RTGS') ? 'TRF' : 'CHQ';
+    public function generateReferenceNumber() {
+        $prefix = 'TRF';
         $year   = date('Y');
         $like   = "{$prefix}-{$year}-%";
 
@@ -419,16 +510,61 @@ class FundTransferModel extends Model {
     }
 
     /**
+     * Zones that do NOT own any zonal bank account (any status).
+     * Powers the "Target Zonal Office" dropdown of the Register form:
+     * a zone that already has an account must not be selectable again.
+     *
+     * @return array
+     */
+    public function getZonesWithoutBankAccount() {
+        return $this->resultSet(
+            "SELECT z.zonal_id, z.zonal_name, z.province, z.hub_name
+             FROM Zone z
+             WHERE NOT EXISTS (
+                 SELECT 1
+                 FROM BankAccount ba
+                 WHERE ba.owner_level = 'Zonal'
+                   AND ba.owner_id = z.zonal_id
+             )
+             ORDER BY z.zonal_name ASC"
+        );
+    }
+
+    /**
+     * True when the zone already owns a bank account row (Active or Inactive).
+     *
+     * @param  int      $zoneId
+     * @param  int|null $excludeAccountId  Account to ignore — the record being
+     *                                     edited must not count as its own duplicate.
+     * @return bool
+     */
+    public function zoneHasBankAccount($zoneId, $excludeAccountId = null) {
+        $sql = "SELECT bank_account_id
+                FROM BankAccount
+                WHERE owner_level = 'Zonal'
+                  AND owner_id = ?";
+        $params = [(int)$zoneId];
+
+        if (!empty($excludeAccountId)) {
+            $sql .= " AND bank_account_id <> ?";
+            $params[] = (int)$excludeAccountId;
+        }
+
+        $sql .= " LIMIT 1";
+        return (bool)$this->single($sql, $params);
+    }
+
+    /**
      * Fetch active national disbursement bank accounts.
      *
      * @return array
      */
     public function getActiveBankAccounts() {
         return $this->resultSet(
-            "SELECT bank_account_id, bank_name, branch_name, account_number, account_label, gateway_type, verification_status, status
+            "SELECT bank_account_id, bank_name, branch_name, account_number, account_label, status
              FROM BankAccount
              WHERE status = 'Active'
-             ORDER BY (owner_level = 'National') DESC, (verification_status = 'Verified') DESC, bank_account_id ASC"
+             ORDER BY (owner_level = 'National') DESC, bank_account_id ASC"
         );
     }
 
@@ -447,5 +583,140 @@ class FundTransferModel extends Model {
              LIMIT 1",
             [(int)$zoneId]
         );
+    }
+
+    /**
+     * Fetch all registered zonal bank accounts.
+     *
+     * @return array
+     */
+    public function getAllZonalBankAccounts() {
+        return $this->resultSet(
+            "SELECT ba.*, z.zonal_name, z.province, z.hub_name
+             FROM BankAccount ba
+             JOIN Zone z ON ba.owner_id = z.zonal_id
+             WHERE ba.owner_level = 'Zonal'
+             ORDER BY z.zonal_name ASC, ba.status ASC, ba.bank_account_id DESC"
+        );
+    }
+
+    /**
+     * Fetch active verified recipient account for a specific zone.
+     *
+     * @param  int $zoneId
+     * @return object|null
+     */
+    public function getVerifiedAccountForZone($zoneId) {
+        return $this->single(
+            "SELECT ba.*, z.zonal_name, z.province, z.hub_name
+             FROM BankAccount ba
+             JOIN Zone z ON ba.owner_id = z.zonal_id
+             WHERE ba.owner_level = 'Zonal'
+               AND ba.owner_id = ?
+               AND ba.status = 'Active'
+             LIMIT 1",
+            [(int)$zoneId]
+        );
+    }
+
+    /**
+     * Fetch a bank account by primary key ID.
+     *
+     * @param  int $id
+     * @return object|null
+     */
+    public function getBankAccountById($id) {
+        return $this->single(
+            "SELECT ba.*, z.zonal_name, z.province
+             FROM BankAccount ba
+             LEFT JOIN Zone z ON ba.owner_id = z.zonal_id
+             WHERE ba.bank_account_id = ?
+             LIMIT 1",
+            [(int)$id]
+        );
+    }
+
+    /**
+     * Register a new zonal bank account.
+     *
+     * @param  array $data
+     * @return int Created bank_account_id
+     */
+    public function createZonalBankAccount(array $data) {
+        $sql = "INSERT INTO BankAccount (
+                    owner_level,
+                    owner_id,
+                    bank_name,
+                    branch_name,
+                    account_number,
+                    account_label,
+                    status,
+                    created_at
+                ) VALUES (
+                    'Zonal',
+                    ?,
+                    ?,
+                    ?,
+                    ?,
+                    ?,
+                    'Active',
+                    NOW()
+                )";
+
+        $this->query($sql, [
+            (int)$data['zone_id'],
+            trim($data['bank_name']),
+            trim($data['branch_name']),
+            trim($data['account_number']),
+            trim($data['account_label']),
+        ]);
+
+        return (int)Database::getInstance()->getConnection()->lastInsertId();
+    }
+
+    /**
+     * Update an existing zonal bank account.
+     *
+     * @param  int   $id
+     * @param  array $data
+     * @return bool
+     */
+    public function updateZonalBankAccount($id, array $data) {
+        $sql = "UPDATE BankAccount SET
+                    owner_id = ?,
+                    bank_name = ?,
+                    branch_name = ?,
+                    account_number = ?,
+                    account_label = ?
+                WHERE bank_account_id = ? AND owner_level = 'Zonal'";
+
+        $stmt = $this->query($sql, [
+            (int)$data['zone_id'],
+            trim($data['bank_name']),
+            trim($data['branch_name']),
+            trim($data['account_number']),
+            trim($data['account_label']),
+            (int)$id,
+        ]);
+
+        return $stmt->rowCount() >= 0;
+    }
+
+    /**
+     * Soft toggle bank account status (Active <-> Inactive). Preserves transfer history references.
+     *
+     * @param  int $id
+     * @return bool
+     */
+    public function toggleAccountStatus($id) {
+        $acc = $this->getBankAccountById($id);
+        if (!$acc) return false;
+
+        $newStatus = ($acc->status === 'Active') ? 'Inactive' : 'Active';
+        $stmt = $this->query(
+            "UPDATE BankAccount SET status = ? WHERE bank_account_id = ?",
+            [$newStatus, (int)$id]
+        );
+        return $stmt->rowCount() > 0;
     }
 }

@@ -446,33 +446,6 @@ body.dashboard {
   flex-shrink: 0;
 }
 
-.db-search-top {
-  width: 200px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 13px;
-  border: 1px solid var(--db-border);
-  border-radius: var(--db-radius);
-  background: var(--db-bg-page);
-  color: var(--db-text-grey);
-}
-
-.db-search-top input {
-  width: 100%;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--db-text-dark);
-  font-size: 13px;
-}
-
-.db-search-top input::placeholder {
-  color: #9ca3af;
-}
-
 .db-icon-btn,
 .dashboard-icon-button {
   width: 36px;
@@ -1146,12 +1119,6 @@ body.dashboard {
   }
 }
 
-@media (max-width: 860px) {
-  .db-search-top {
-    display: none;
-  }
-}
-
 @media (max-width: 640px) {
   .db-topbar h1 {
     font-size: 18px;
@@ -1236,3 +1203,8 @@ body.dashboard {
   margin-left: auto;
 }
 
+
+/* Shared templates embed a divisional-theme icon (yn_icon plus) inside
+   action buttons alongside each module's own SVG. Hide it everywhere by
+   default; divisional pages re-expose it via their own theme CSS. */
+.divisional-create-icon { display: none; }

@@ -5,3 +5,13 @@ app/core/config.local.php
 # Runtime-generated ledger receipts
 public/uploads/ledger-receipts/*
 !public/uploads/ledger-receipts/.htaccess
+
+# Local mail outbox (contains OTPs — never commit)
+app/storage/mail-outbox.log
+
+# Private inspection evidence
+storage/asset-inspection-evidence/*
+!storage/asset-inspection-evidence/.htaccess
+
+# Local recovered database includes user data; never commit
+/database/restore_youthnexus.sql

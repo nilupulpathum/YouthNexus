@@ -72,6 +72,26 @@
     margin-left: auto;
 }
 
+.asset-actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+}
+
+.asset-filter-form {
+    margin: 0;
+}
+
+.dw-table td.asset-empty-state,
+.asset-empty-state {
+    text-align: center;
+    padding: 36px;
+    color: #9ca3af;
+}
+
 /* ── Action Buttons ─────────────────────────────────────────── */
 .am-btn {
     display: inline-flex;
@@ -131,7 +151,7 @@
 }
 
 .am-btn-distribute {
-    background: #1e5eff;
+    background: #1e40af;
     color: #ffffff !important;
 }
 .am-btn-distribute:hover:not(.disabled) {
@@ -256,6 +276,7 @@
 
 /* ── Filter Bar (Manage User parity: toolbar + collapsible panel) ── */
 .am-filter-bar {
+    width: 100%;
     display: flex;
     align-items: center;
     flex-wrap: nowrap;
@@ -264,6 +285,7 @@
 }
 
 .am-search-wrap {
+    position: relative;
     flex: 1 1 auto;
     min-width: 0;
     height: 40px;
@@ -272,7 +294,7 @@
     display: flex;
     align-items: center;
     background: #ffffff;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--db-border, #e2e8f0);
     border-radius: 10px;
     box-shadow: 0 1px 2px rgba(18, 20, 26, 0.04);
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
@@ -292,14 +314,17 @@
     height: 100%;
     box-sizing: border-box;
     margin: 0;
+    /* View Attendance template: 14px before the placeholder text. */
     padding: 0 0 0 14px;
     background: transparent;
-    color: #0f172a;
+    color: var(--db-text-dark, #111827);
     border: 0;
     border-radius: 0;
     outline: none;
     box-shadow: none;
+    font-family: var(--db-font-family);
     font-size: 14px;
+    font-weight: 400;
 }
 
 /* Neutralizer: dashboard.css/common.css style bare inputs globally. */
@@ -308,30 +333,61 @@
 .dashboard .am-search-input:focus,
 .dashboard .am-search-input:focus-visible,
 .dashboard .am-search-input:active {
+    position: static !important;
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+    box-sizing: border-box;
     margin: 0 !important;
     padding: 0 0 0 14px !important;
+    appearance: none;
+    -webkit-appearance: none;
     background: transparent !important;
-    color: #111827;
+    color: var(--db-text-dark, #111827);
     border: 0 !important;
     border-radius: 0 !important;
     outline: none !important;
+    outline-offset: 0 !important;
     box-shadow: none !important;
+    font-family: var(--db-font-family) !important;
     font-size: 14px !important;
+    font-style: normal !important;
+    font-weight: 400 !important;
+    line-height: normal !important;
+    letter-spacing: normal !important;
+    text-indent: 0 !important;
+    text-transform: none !important;
+    transform: none !important;
+    transition: none !important;
 }
 
-.dashboard .am-search-input::placeholder { color: #94a3b8; opacity: 1; }
+.dashboard .am-search-input::placeholder,
+.dashboard .am-search-input:hover::placeholder,
+.dashboard .am-search-input:focus::placeholder,
+.dashboard .am-search-input:focus-visible::placeholder {
+    color: #94a3b8;
+    opacity: 1;
+    font-family: var(--db-font-family) !important;
+    font-size: 14px !important;
+    font-style: normal !important;
+    font-weight: 400 !important;
+    letter-spacing: normal !important;
+    text-transform: none !important;
+}
 
 .am-search-icon {
-    flex: 0 0 15px;
-    width: 15px;
-    height: 15px;
-    margin: 0 14px 0 12px;
+    flex: 0 0 18px;
+    width: 18px;
+    height: 18px;
+    margin: 0 14px 0 10px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     color: #94a3b8;
     pointer-events: none;
 }
+.am-search-icon svg { width: 16px; height: 16px; }
 
 .am-filter-btn {
     flex: 0 0 auto;
@@ -345,10 +401,11 @@
     margin: 0;
     padding: 0 16px;
     background: #ffffff;
-    color: #111827;
-    border: 1px solid #e2e8f0;
+    color: var(--db-text-dark, #111827);
+    border: 1px solid var(--db-border, #e2e8f0);
     border-radius: 10px;
     box-shadow: 0 1px 2px rgba(18, 20, 26, 0.04);
+    font-family: var(--db-font-family);
     font-size: 13px;
     font-weight: 600;
     line-height: 1;
@@ -359,7 +416,7 @@
 
 .am-filter-btn:hover,
 .am-filter-btn[aria-expanded="true"] {
-    color: #1e40af;
+    color: var(--db-sidebar-bg, #1e40af);
     background: #f8fafc;
     border-color: #b9c8ee;
 }
@@ -372,9 +429,10 @@
     align-items: center;
     justify-content: center;
     padding: 0 5px;
-    background: #1e40af;
+    background: var(--db-sidebar-bg, #1e40af);
     color: #ffffff;
     border-radius: 999px;
+    font-family: var(--db-font-family);
     font-size: 11px;
     font-weight: 600;
     line-height: 1;

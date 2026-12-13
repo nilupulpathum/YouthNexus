@@ -3,6 +3,7 @@
 class Announcements extends Controller
 {
     private const MANAGER_LEVELS = [
+        'ClubPresident'         => 'Club',
         'ClubSecretary'       => 'Club',
         'DivisionalSecretary' => 'Divisional',
         'ZonalSecretary'      => 'Zonal',
@@ -10,6 +11,13 @@ class Announcements extends Controller
     ];
 
     private const ALLOWED_TARGET_ROLES = [
+        'ClubPresident' => [
+            'ClubPresident',
+            'ClubSecretary',
+            'ClubTreasurer',
+            'ClubMember',
+        ],
+
         'ClubSecretary' => [
             'ClubPresident',
             'ClubSecretary',
@@ -41,7 +49,6 @@ class Announcements extends Controller
         ],
 
         'NYSCAdministrator' => [
-            'NYSCAdministrator',
             'ZonalCoordinator',
             'ZonalSecretary',
             'ZonalTreasurer',

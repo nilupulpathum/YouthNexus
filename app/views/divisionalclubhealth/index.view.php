@@ -13,14 +13,63 @@ $title = 'Monitor Club Health - YouthNexus';
 $pageTitle = 'Monitor Club Health';
 $pageDescription = 'Review calculated club performance and concerns within your division';
 $currentRoute = 'divisionalclubhealth';
-$pageStyles = [ROOT . '/assets/css/divisional-workflows.css', ROOT . '/assets/css/divisional-club-health.css'];
-$pageScripts = [ROOT . '/assets/js/divisional-workflows.js', ROOT . '/assets/js/divisional-club-health.js'];
-$summaryCards = [
-    ['value' => $summary['green'], 'label' => 'Healthy Clubs', 'note' => 'Score above 70', 'icon' => 'check', 'tone' => 'green'],
-    ['value' => $summary['yellow'], 'label' => 'At Risk Clubs', 'note' => 'Score from 30 to 70', 'icon' => 'clock', 'tone' => 'amber'],
-    ['value' => $summary['red'], 'label' => 'Dormant Clubs', 'note' => 'Score below 30', 'icon' => 'info', 'tone' => 'red'],
-    ['value' => $summary['flagged'], 'label' => 'Open Concerns', 'note' => 'Clubs requiring review', 'icon' => 'file', 'tone' => 'red'],
+$pageStyles = [
+    ROOT . '/assets/css/divisional-workflows.css',
+    ROOT . '/assets/css/divisional-club-health.css',
+    ROOT . '/assets/css/divisional-tabs.css',
 ];
+$pageScripts = [
+    ROOT . '/assets/js/divisional-workflows.js',
+    ROOT . '/assets/js/divisional-club-health.js',
+    ROOT . '/assets/js/divisional-tabs.js',
+];
+$summaryCards = [
+    ['value' => (string) $summary['green'], 'label' => 'Healthy Clubs', 'badge' => 'Score > 70', 'subtitle' => 'Clubs meeting active governance standards', 'tone' => 'green', 'target' => 'green'],
+    ['value' => (string) $summary['yellow'], 'label' => 'At Risk Clubs', 'badge' => (int) $summary['yellow'] > 0 ? 'Needs Attention' : 'None', 'subtitle' => 'Clubs with governance scores 30-70', 'tone' => (int) $summary['yellow'] > 0 ? 'amber' : 'green', 'target' => 'yellow'],
+    ['value' => (string) $summary['red'], 'label' => 'Dormant Clubs', 'badge' => (int) $summary['red'] > 0 ? 'Critical' : 'None', 'subtitle' => 'Clubs with health score below 30', 'tone' => (int) $summary['red'] > 0 ? 'red' : 'green', 'target' => 'red'],
+    ['value' => (string) $summary['flagged'], 'label' => 'Open Concerns', 'badge' => (int) $summary['flagged'] > 0 ? 'Active Flags' : 'Zero Flags', 'subtitle' => 'Clubs requiring operational review', 'tone' => (int) $summary['flagged'] > 0 ? 'red' : 'green'],
+];
+$greenClubs = array_values(array_filter($clubs, static fn($c) => strtolower($c->score['health_status']) === 'green'));
+$yellowClubs = array_values(array_filter($clubs, static fn($c) => strtolower($c->score['health_status']) === 'yellow'));
+$redClubs = array_values(array_filter($clubs, static fn($c) => strtolower($c->score['health_status']) === 'red'));
+
+$renderCard = static function ($club) use ($statusTone, $statusLabel, $mediaUrl, $e): void {
+    $score = $club->score;
+    $tone = $statusTone($score['health_status']);
+    $label = $statusLabel($score['health_status']);
+    $initials = '';
+    foreach (preg_split('/\s+/', trim($club->club_name)) as $word) {
+        if ($word !== '') $initials .= strtoupper(substr($word, 0, 1));
+    }
+    $initials = substr($initials, 0, 2) ?: 'CL';
+    $search = strtolower(implode(' ', [$club->club_name, $club->club_code, $club->division_name, $label]));
+    ?>
+    <article class="dch-card dch-card--<?= $e($tone) ?>" data-health-card data-search="<?= $e($search) ?>" data-status="<?= $e(strtolower($score['health_status'])) ?>" data-score="<?= $e($score['overall_score']) ?>" data-flags="<?= (int) $club->open_flags ?>" data-name="<?= $e(strtolower($club->club_name)) ?>">
+      <div class="dch-card__visual">
+        <div class="dch-card__avatar dch-card__avatar--<?= $e($tone) ?>">
+          <?php if (!empty($club->club_logo_path)): ?>
+            <img src="<?= $mediaUrl($club->club_logo_path) ?>" alt="<?= $e($club->club_name) ?> profile image">
+          <?php else: ?>
+            <span><?= $e($initials) ?></span>
+          <?php endif; ?>
+        </div>
+        <?php if ((int) $club->open_flags > 0): ?>
+          <span class="dch-card__concern" title="<?= (int) $club->open_flags ?> open <?= (int) $club->open_flags === 1 ? 'concern' : 'concerns' ?>"><?= (int) $club->open_flags ?></span>
+        <?php endif; ?>
+      </div>
+      <div class="dch-card__score"><strong><?= $e(number_format($score['overall_score'], 0)) ?></strong><span>/100</span></div>
+      <span class="dw-status dw-status--<?= $e(strtolower($score['health_status'])) ?>"><?= $e($label) ?></span>
+      <div class="dch-card__identity"><h3><?= $e($club->club_name) ?></h3><p><?= $e($club->division_name) ?> - <?= (int) $club->active_members ?> active members</p></div>
+      <div class="dch-components" aria-label="Score components">
+        <div><span>Events</span><strong><?= $e(number_format($score['event_score'], 0)) ?></strong></div>
+        <div><span>Finance</span><strong><?= $e(number_format($score['finance_score'], 0)) ?></strong></div>
+        <div><span>Attendance</span><strong><?= $e(number_format($score['attendance_score'], 0)) ?></strong></div>
+      </div>
+      <button class="dw-button dw-button--ghost dch-card__action" type="button" data-club-details="<?= (int) $club->club_id ?>" data-modal-open="club-health-details"><?= yn_icon('eye') ?> View details</button>
+    </article>
+    <?php
+};
+
 $flagLabels = [
     'DivisionalTreasurer' => 'Raise Financial Concern',
     'DivisionalSecretary' => 'Raise Event or Attendance Concern',
@@ -39,20 +88,29 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
     <div class="dw-alert dw-alert--<?= $flash['type'] === 'success' ? 'success' : 'error' ?>" role="status"><?= yn_icon($flash['type'] === 'success' ? 'check' : 'info') ?><span><?= $e($flash['message']) ?></span></div>
   <?php endif; ?>
 
+  <div class="dw-top-actions" style="display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-bottom: 16px;">
+    <a class="dw-button dw-button--secondary" href="<?= ROOT ?>/divisionalclubhealth/export">
+      <?= yn_icon('download') ?> Export Club Health
+    </a>
+  </div>
+
   <div class="dw-summary-grid" aria-label="Club health summary">
-    <?php foreach ($summaryCards as $card): ?><?php require __DIR__ . '/../partials/divisional/summary-card.view.php'; ?><?php endforeach; ?>
+    <?php foreach ($summaryCards as $card): ?>
+      <?php require __DIR__ . '/../partials/divisional/summary-card.view.php'; ?>
+    <?php endforeach; ?>
   </div>
 
   <div class="dw-toolbar" aria-label="Club health tools">
     <div class="dw-toolbar__search dw-search dw-search--plain"><label class="visually-hidden" for="health-search">Search clubs</label><input id="health-search" type="search" placeholder="Search by club name, code, or division" data-health-search></div>
-    <button class="dw-button dw-button--secondary" type="button" data-filter-toggle aria-controls="health-filters" aria-expanded="false">Filters</button>
-    <a class="dw-button dw-button--secondary" href="<?= ROOT ?>/divisionalclubhealth/export"><?= yn_icon('download') ?> Export</a>
+    <button class="dw-button dw-button--secondary" type="button" data-filter-toggle aria-controls="health-filters" aria-expanded="false">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+      Filters
+    </button>
   </div>
 
   <section class="dw-filter-panel" id="health-filters" hidden>
     <h2 class="dw-filter-panel__heading">Advanced Filters for Club Health</h2>
     <div class="dw-filter-grid">
-      <div class="dw-field"><label for="health-status-filter">Health status</label><select id="health-status-filter" data-health-status><option value="">All statuses</option><option value="green">Healthy</option><option value="yellow">At Risk</option><option value="red">Dormant</option></select></div>
       <div class="dw-field"><label for="health-flag-filter">Concern status</label><select id="health-flag-filter" data-health-flag><option value="">All clubs</option><option value="flagged">Has open concern</option><option value="clear">No open concern</option></select></div>
       <div class="dw-field"><label for="health-min-score">Minimum score</label><input id="health-min-score" type="number" min="0" max="100" data-health-min></div>
       <div class="dw-field"><label for="health-max-score">Maximum score</label><input id="health-max-score" type="number" min="0" max="100" data-health-max></div>
@@ -66,38 +124,85 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
     <button class="dw-button dw-button--ghost" type="button" data-modal-open="health-formula-modal">View formula</button>
   </section>
 
-  <section aria-labelledby="club-health-list-title">
-    <div class="dw-section-header"><div><h2 id="club-health-list-title">Clubs in <?= $e($division->division_name) ?></h2><p>Open a club to review the records behind its score</p></div><span class="dw-count" data-health-count><?= count($clubs) ?> clubs</span></div>
-    <div class="dch-grid" data-health-grid>
-      <?php foreach ($clubs as $club): ?>
-        <?php
-        $score = $club->score;
-        $tone = $statusTone($score['health_status']);
-        $label = $statusLabel($score['health_status']);
-        $initials = '';
-        foreach (preg_split('/\s+/', trim($club->club_name)) as $word) if ($word !== '') $initials .= strtoupper(substr($word, 0, 1));
-        $initials = substr($initials, 0, 2) ?: 'CL';
-        $search = strtolower(implode(' ', [$club->club_name, $club->club_code, $club->division_name, $label]));
-        ?>
-        <article class="dch-card dch-card--<?= $e($tone) ?>" data-health-card data-search="<?= $e($search) ?>" data-status="<?= $e(strtolower($score['health_status'])) ?>" data-score="<?= $e($score['overall_score']) ?>" data-flags="<?= (int) $club->open_flags ?>" data-name="<?= $e(strtolower($club->club_name)) ?>">
-          <div class="dch-card__visual">
-            <div class="dch-card__avatar dch-card__avatar--<?= $e($tone) ?>"><?php if (!empty($club->club_logo_path)): ?><img src="<?= $mediaUrl($club->club_logo_path) ?>" alt="<?= $e($club->club_name) ?> profile image"><?php else: ?><span><?= $e($initials) ?></span><?php endif; ?></div>
-            <?php if ((int) $club->open_flags > 0): ?><span class="dch-card__concern" title="<?= (int) $club->open_flags ?> open <?= (int) $club->open_flags === 1 ? 'concern' : 'concerns' ?>"><?= (int) $club->open_flags ?></span><?php endif; ?>
-          </div>
-          <div class="dch-card__score"><strong><?= $e(number_format($score['overall_score'], 0)) ?></strong><span>/100</span></div>
-          <span class="dw-status dw-status--<?= $e(strtolower($score['health_status'])) ?>"><?= $e($label) ?></span>
-          <div class="dch-card__identity"><h3><?= $e($club->club_name) ?></h3><p><?= $e($club->division_name) ?> - <?= (int) $club->active_members ?> active members</p></div>
-          <div class="dch-components" aria-label="Score components">
-            <div><span>Events</span><strong><?= $e(number_format($score['event_score'], 0)) ?></strong></div>
-            <div><span>Finance</span><strong><?= $e(number_format($score['finance_score'], 0)) ?></strong></div>
-            <div><span>Attendance</span><strong><?= $e(number_format($score['attendance_score'], 0)) ?></strong></div>
-          </div>
-          <button class="dw-button dw-button--ghost dch-card__action" type="button" data-club-details="<?= (int) $club->club_id ?>" data-modal-open="club-health-details"><?= yn_icon('eye') ?> View details</button>
-        </article>
-      <?php endforeach; ?>
+  <div class="dv-tabs-container" data-tab-container data-default-tab="yellow">
+    <div class="dv-tablist" role="tablist" aria-label="Club health status">
+      <button class="dv-tab" type="button" role="tab" id="tab-green" data-tab="green" aria-controls="panel-green" aria-selected="false" tabindex="-1">
+        <span>Healthy</span>
+        <span class="dv-tab__badge" data-tab-count="green"><?= count($greenClubs) ?></span>
+      </button>
+      <button class="dv-tab" type="button" role="tab" id="tab-yellow" data-tab="yellow" aria-controls="panel-yellow" aria-selected="true" tabindex="0">
+        <span>At Risk</span>
+        <span class="dv-tab__badge" data-tab-count="yellow" data-tab-attention><?= count($yellowClubs) ?></span>
+      </button>
+      <button class="dv-tab" type="button" role="tab" id="tab-red" data-tab="red" aria-controls="panel-red" aria-selected="false" tabindex="-1">
+        <span>Dormant</span>
+        <span class="dv-tab__badge" data-tab-count="red"><?= count($redClubs) ?></span>
+      </button>
     </div>
-    <div class="dw-empty-state<?= !$clubs ? ' is-visible' : '' ?>" data-health-empty><span class="dw-empty-state__icon"><?= yn_icon('file') ?></span><strong>No clubs found</strong><p>No clubs match the current division and filters.</p></div>
-  </section>
+
+    <div class="dv-tabpanel" role="tabpanel" id="panel-green" aria-labelledby="tab-green" data-tab="green" hidden>
+      <div class="dv-tab-search-hint" data-tab-hint hidden></div>
+      <section aria-labelledby="healthy-clubs-title">
+        <div class="dw-section-header">
+          <div>
+            <h2 id="healthy-clubs-title">Healthy Clubs in <?= $e($division->division_name) ?></h2>
+            <p>Clubs with health score above 70</p>
+          </div>
+          <span class="dw-count" data-health-count="green"><?= count($greenClubs) ?> <?= count($greenClubs) === 1 ? 'club' : 'clubs' ?></span>
+        </div>
+        <div class="dch-grid" data-health-grid="green">
+          <?php foreach ($greenClubs as $club) $renderCard($club); ?>
+        </div>
+        <div class="dw-empty-state<?= !$greenClubs ? ' is-visible' : '' ?>" data-health-empty="green">
+          <span class="dw-empty-state__icon" aria-hidden="true"><?= yn_icon('check') ?></span>
+          <strong>No healthy clubs found</strong>
+          <p>Clubs scoring above 70 appear here.</p>
+        </div>
+      </section>
+    </div>
+
+    <div class="dv-tabpanel" role="tabpanel" id="panel-yellow" aria-labelledby="tab-yellow" data-tab="yellow">
+      <div class="dv-tab-search-hint" data-tab-hint hidden></div>
+      <section aria-labelledby="at-risk-clubs-title">
+        <div class="dw-section-header">
+          <div>
+            <h2 id="at-risk-clubs-title">At Risk Clubs in <?= $e($division->division_name) ?></h2>
+            <p>Clubs with health score from 30 to 70</p>
+          </div>
+          <span class="dw-count" data-health-count="yellow"><?= count($yellowClubs) ?> <?= count($yellowClubs) === 1 ? 'club' : 'clubs' ?></span>
+        </div>
+        <div class="dch-grid" data-health-grid="yellow">
+          <?php foreach ($yellowClubs as $club) $renderCard($club); ?>
+        </div>
+        <div class="dw-empty-state<?= !$yellowClubs ? ' is-visible' : '' ?>" data-health-empty="yellow">
+          <span class="dw-empty-state__icon" aria-hidden="true"><?= yn_icon('clock') ?></span>
+          <strong>No at-risk clubs found</strong>
+          <p>Clubs scoring from 30 to 70 appear here.</p>
+        </div>
+      </section>
+    </div>
+
+    <div class="dv-tabpanel" role="tabpanel" id="panel-red" aria-labelledby="tab-red" data-tab="red" hidden>
+      <div class="dv-tab-search-hint" data-tab-hint hidden></div>
+      <section aria-labelledby="dormant-clubs-title">
+        <div class="dw-section-header">
+          <div>
+            <h2 id="dormant-clubs-title">Dormant Clubs in <?= $e($division->division_name) ?></h2>
+            <p>Clubs with health score below 30</p>
+          </div>
+          <span class="dw-count" data-health-count="red"><?= count($redClubs) ?> <?= count($redClubs) === 1 ? 'club' : 'clubs' ?></span>
+        </div>
+        <div class="dch-grid" data-health-grid="red">
+          <?php foreach ($redClubs as $club) $renderCard($club); ?>
+        </div>
+        <div class="dw-empty-state<?= !$redClubs ? ' is-visible' : '' ?>" data-health-empty="red">
+          <span class="dw-empty-state__icon" aria-hidden="true"><?= yn_icon('info') ?></span>
+          <strong>No dormant clubs found</strong>
+          <p>Clubs scoring below 30 appear here.</p>
+        </div>
+      </section>
+    </div>
+  </div>
 </section>
 
 <script type="application/json" id="club-health-data" data-root="<?= $e(ROOT) ?>"><?= $detailsJson ?></script>

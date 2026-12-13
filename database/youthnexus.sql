@@ -147,6 +147,9 @@ CREATE TABLE Club (
     overall_health_score  DECIMAL(5,2) DEFAULT 0,
     health_status        ENUM('Green', 'Yellow', 'Red') DEFAULT 'Green',
     flagged              BOOLEAN NOT NULL DEFAULT FALSE,
+    disband_reason       TEXT NULL,
+    disbanded_at         DATETIME NULL,
+    disbanded_by         INT NULL,
     source_application_id INT NULL,
 
     FOREIGN KEY (division_id) REFERENCES Division(division_id),
@@ -195,11 +198,17 @@ CREATE TABLE ClubApplicationPhoto (
 CREATE TABLE PasswordReset (
     reset_id    INT AUTO_INCREMENT PRIMARY KEY,
     user_id     INT NOT NULL,
+    -- SHA-256 hash of the 6-digit OTP (never the plain code)
     otp_code    VARCHAR(255) NOT NULL,
-    expires_at  TIMESTAMP NOT NULL,
+    -- SHA-256 hash of the random token placed in the emailed reset link
+    token_hash  VARCHAR(255) NULL,
+    attempts    TINYINT NOT NULL DEFAULT 0,
+    -- No ON UPDATE: a failed OTP attempt must not reset the expiry.
+    expires_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     is_used     BOOLEAN NOT NULL DEFAULT FALSE,
     created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (user_id) REFERENCES User(user_id)
+    FOREIGN KEY (user_id) REFERENCES User(user_id),
+    INDEX idx_password_reset_token (token_hash)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE Certificate (
@@ -279,6 +288,8 @@ CREATE TABLE Attendance (
     check_in_time DATETIME NULL,
     check_out_time DATETIME NULL,
     remark VARCHAR(500) NULL,
+    location VARCHAR(255) NULL,
+    photo_url VARCHAR(255) NULL,
     recorded_by INT NOT NULL,
     recorded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (event_id) REFERENCES Event(event_id),

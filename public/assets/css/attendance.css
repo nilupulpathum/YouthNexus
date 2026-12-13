@@ -982,12 +982,528 @@ table.am-table {
     transition: all 0.25s ease;
     z-index: 10000; pointer-events: none;
 }
-.am-toast.show { opacity: 1; transform: translateY(0); }
-.am-toast.success { background: #15803d; }
-.am-toast.error   { background: #b91c1c; }
+/* ------------------------------------------------------------------
+   SESSION DETAIL: CASCADING FILTER PANEL & BREAKDOWN CARDS
+   ------------------------------------------------------------------ */
+.am-detail-filter-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 18px 20px;
+    margin-bottom: 24px;
+    box-shadow: 0 2px 8px rgba(18, 20, 26, 0.04);
+}
+
+.am-detail-filter-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.am-detail-filter-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #1e293b;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.am-detail-filter-title svg {
+    color: #6366f1;
+}
+
+.am-detail-filter-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 14px;
+    align-items: end;
+}
+
+.am-detail-filter-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.am-detail-filter-field label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: #64748b;
+}
+
+.am-detail-filter-field select {
+    width: 100%;
+    padding: 9px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 13px;
+    background: #ffffff;
+    color: #1e293b;
+    font-weight: 500;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.am-detail-filter-field select:focus {
+    border-color: #6366f1;
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+}
+
+.am-detail-filter-field select:disabled {
+    background-color: #f8fafc;
+    color: #94a3b8;
+    cursor: not-allowed;
+    border-color: #e2e8f0;
+}
+
+.am-detail-filter-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.am-filter-reset-btn {
+    padding: 9px 14px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #f8fafc;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+}
+
+.am-filter-reset-btn:hover {
+    background: #e2e8f0;
+    color: #1e293b;
+}
+
+.am-scope-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    background: #f1f5f9;
+    color: #475569;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+/* ------------------------------------------------------------------
+   CLUB & DIVISION BREAKDOWN CARDS
+   ------------------------------------------------------------------ */
+.am-breakdown-section {
+    margin-bottom: 24px;
+}
+
+.am-breakdown-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.am-breakdown-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #0f172a;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.am-breakdown-subtitle {
+    font-size: 12px;
+    color: #64748b;
+    font-weight: 500;
+}
+
+.am-breakdown-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 14px;
+}
+
+.am-breakdown-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 14px 16px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    position: relative;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.02);
+}
+
+.am-breakdown-card:hover {
+    border-color: #6366f1;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(99, 102, 241, 0.08);
+}
+
+.am-breakdown-card.active {
+    border-color: #6366f1;
+    background: #f5f7ff;
+    box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2);
+}
+
+.am-breakdown-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.am-breakdown-card-name {
+    font-size: 13px;
+    font-weight: 700;
+    color: #1e293b;
+    line-height: 1.3;
+}
+
+.am-breakdown-card-division {
+    font-size: 11px;
+    color: #64748b;
+    font-weight: 500;
+    margin-top: 2px;
+}
+
+.am-breakdown-card-rate {
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.am-breakdown-card-rate.high {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.am-breakdown-card-rate.medium {
+    background: #fef3c7;
+    color: #b45309;
+}
+
+.am-breakdown-card-rate.low {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.am-breakdown-bar-bg {
+    width: 100%;
+    height: 5px;
+    background: #f1f5f9;
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.am-breakdown-bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    background: #6366f1;
+    transition: width 0.3s ease;
+}
+
+.am-breakdown-bar-fill.high { background: #22c55e; }
+.am-breakdown-bar-fill.medium { background: #f59e0b; }
+.am-breakdown-bar-fill.low { background: #ef4444; }
+
+.am-breakdown-card-stats {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    color: #64748b;
+    font-weight: 600;
+}
+
+.am-breakdown-card-pills {
+    display: flex;
+    gap: 8px;
+}
+
+.am-pill-present { color: #15803d; }
+.am-pill-absent  { color: #b91c1c; }
+.am-pill-total   { color: #475569; }
 
 @media print {
     .am-detail-header, .am-table-toolbar, .dashboard-sidebar, .dashboard-header { display: none !important; }
     .am-page-container { width: 100%; max-width: none; margin: 0; }
     .am-table-wrapper { border: none; box-shadow: none; }
+}
+
+/* ── Empty Roster Filter Result ── */
+.am-roster-empty-row {
+    display: none;
+}
+
+.am-roster-empty-cell {
+    text-align: center;
+    padding: 36px 16px;
+    color: #64748b;
+    font-size: 14px;
+}
+
+
+/* ------------------------------------------------------------------
+   SESSION DETAIL: EVENT BRIEF DETAILS DROPDOWN LIST & 3-CARD ROW
+   ------------------------------------------------------------------ */
+.am-event-details-dropdown {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    margin-bottom: 20px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    overflow: hidden;
+    transition: all 0.2s ease;
+}
+.am-event-details-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 18px;
+    cursor: pointer;
+    user-select: none;
+    list-style: none;
+    font-size: 13px;
+    font-weight: 600;
+    color: #1e293b;
+    background: #ffffff;
+    transition: background 0.15s ease;
+}
+.am-event-details-summary::-webkit-details-marker {
+    display: none;
+}
+.am-event-details-summary:hover {
+    background: #f8fafc;
+}
+.am-event-summary-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.am-event-summary-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #1e293b;
+}
+.am-details-toggle-icon {
+    display: inline-flex;
+    align-items: center;
+    color: #64748b;
+    transition: transform 0.2s ease;
+}
+.am-event-details-dropdown[open] .am-details-toggle-icon {
+    transform: rotate(180deg);
+}
+.am-event-details-body {
+    padding: 14px 18px;
+    border-top: 1px solid #f1f5f9;
+    background: #fbfcfe;
+}
+.am-event-details-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.am-event-details-list li {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #334155;
+}
+.am-detail-label {
+    font-weight: 700;
+    color: #475569;
+    min-width: 110px;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+.am-detail-val {
+    color: #1e293b;
+    flex: 1;
+}
+
+/* 3 Stat Cards in a Single Row */
+.am-detail-stats,
+.dashboard .am-detail-stats,
+body.dashboard[data-user-role^="Divisional"] .am-detail-stats,
+body.dashboard[data-user-role^="Divisional"] .am-stats.dw-summary-grid--three {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 16px !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin-bottom: 24px !important;
+}
+
+@media (max-width: 900px) {
+    .am-detail-stats,
+    .dashboard .am-detail-stats,
+    body.dashboard[data-user-role^="Divisional"] .am-detail-stats,
+    body.dashboard[data-user-role^="Divisional"] .am-stats.dw-summary-grid--three {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+}
+
+/* =====================================================================
+   SESSION DETAIL — PRESENT / ABSENT / TURNOUT STAT CARDS
+   The detail markup reuses the shared dw-summary-card / ft-stat-card
+   class names. Their original definitions live in divisional-workflows.css
+   and fundtransfer.css, which are not loaded for NYSC administrators or
+   zonal secretaries. Keeping the card styles here makes every role see the
+   same themed cards.
+   ===================================================================== */
+.am-detail-stats .dw-summary-card,
+.am-detail-stats .ft-stat-card {
+    position: relative;
+    min-width: 0;
+    min-height: 145px;
+    box-sizing: border-box;
+
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: 8px;
+
+    padding: 20px 24px;
+    overflow: hidden;
+
+    background: #ffffff;
+    border: 1px solid var(--db-border, #e7e9f0);
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(18, 20, 26, 0.03);
+
+    transition:
+        border-color 0.15s ease,
+        box-shadow 0.15s ease,
+        transform 0.15s ease;
+}
+
+/* Colour accent strip on the left edge of each card */
+.am-detail-stats .dw-summary-card::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 4px;
+    background: var(--am-detail-accent, #6366f1);
+}
+
+.am-detail-stats .dw-summary-card--green { --am-detail-accent: #16a34a; }
+.am-detail-stats .dw-summary-card--red   { --am-detail-accent: #dc2626; }
+.am-detail-stats .dw-summary-card--blue  { --am-detail-accent: #3154d8; }
+
+.am-detail-stats .dw-summary-card:hover,
+.am-detail-stats .ft-stat-card:hover {
+    border-color: #cbd5e1;
+    box-shadow: 0 6px 16px rgba(18, 20, 26, 0.06);
+    transform: translateY(-1px);
+}
+
+.am-detail-stats .ft-stat-head {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.am-detail-stats .ft-stat-title,
+.am-detail-stats .dw-summary-card__label {
+    color: var(--db-text-grey, #64748b);
+    font-family: var(--db-font-family);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.75px;
+    line-height: 1.3;
+    text-transform: uppercase;
+}
+
+.am-detail-stats .ft-stat-big,
+.am-detail-stats .dw-summary-card__value {
+    color: var(--db-text-dark, #111827);
+    font-family: var(--db-font-family);
+    font-size: 28px;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.02em;
+}
+
+.am-detail-stats .ft-stat-sub,
+.am-detail-stats .dw-summary-card__note {
+    color: var(--db-text-grey, #64748b);
+    font-family: var(--db-font-family);
+    font-size: 12px;
+    line-height: 1.35;
+}
+
+/* Verified / Not Attended / Turnout pills */
+.am-detail-stats .ft-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-family: var(--db-font-family);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+
+.am-detail-stats .ft-badge-green,
+.am-detail-stats .dw-summary-card--green .ft-badge {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.am-detail-stats .ft-badge-red,
+.am-detail-stats .dw-summary-card--red .ft-badge {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.am-detail-stats .ft-badge-blue,
+.am-detail-stats .dw-summary-card--blue .ft-badge {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+/* Detail toolbar search sits directly inside .am-search-group (no wrapper),
+   so give its text the same breathing room as the list-page search. */
+.am-toolbar > .am-search-group > .am-search-input {
+    padding-left: 12px !important;
+}
+
+@media (max-width: 600px) {
+    .am-detail-stats .ft-stat-head {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 6px;
+    }
 }

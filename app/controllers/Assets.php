@@ -42,7 +42,7 @@ class Assets extends Controller {
     }
 
     /**
-     * Main dashboard view (National warehouse or Zone-filtered).
+     * Main dashboard view (National warehouse and approval queues).
      */
     public function index() {
         $this->requireNYSCAdmin();
@@ -55,57 +55,25 @@ class Assets extends Controller {
 
         // Capture query filters
         $selCategory = trim($_GET['category'] ?? 'All Categories');
-        $selZoneVal  = trim($_GET['zone'] ?? 'All Zones');
         $searchQuery = trim($_GET['search'] ?? '');
-
-        // Determine if specific zone is selected
-        $isZoneView = ($selZoneVal !== 'All Zones' && $selZoneVal !== '');
-        $selectedZoneId = null;
-        $selectedZoneName = $selZoneVal;
-
-        $zones = $model->getAllZones();
-        $categories = $model->getCategories();
-
-        // Resolve zone ID if zone view is active
-        if ($isZoneView) {
-            if (is_numeric($selZoneVal)) {
-                $selectedZoneId = (int)$selZoneVal;
-                foreach ($zones as $z) {
-                    if ($z->zonal_id == $selectedZoneId) {
-                        $selectedZoneName = $z->zonal_name;
-                        break;
-                    }
-                }
-            } else {
-                foreach ($zones as $z) {
-                    if (strcasecmp($z->zonal_name, $selZoneVal) === 0 || stripos($z->zonal_name, $selZoneVal) !== false) {
-                        $selectedZoneId = (int)$z->zonal_id;
-                        $selectedZoneName = $z->zonal_name;
-                        break;
-                    }
-                }
-            }
-            if (!$selectedZoneId && !empty($zones)) {
-                $selectedZoneId = (int)$zones[0]->zonal_id;
-                $selectedZoneName = $zones[0]->zonal_name;
-            }
-        }
+        $selZone     = (int) ($_GET['zone_id'] ?? 0);
+        $selStatus   = trim($_GET['status'] ?? 'All');
 
         $filters = [
             'category' => $selCategory,
-            'search'   => $searchQuery
+            'search'   => $searchQuery,
+            'zone_id'  => $selZone,
+            'status'   => $selStatus,
         ];
 
-        // Fetch data based on view mode
-        if ($isZoneView && $selectedZoneId) {
-            $inventory = $model->getZoneInventory($selectedZoneId, $filters);
-        } else {
-            $inventory = $model->getNationalInventory($filters);
-        }
-
-        $stats = $model->getInventoryStats();
-        $allCatalogItems = $model->getCatalogItems();
-        $recentTransfers = $model->getTransferLog(6);
+        $inventory          = $model->getNationalInventory($filters);
+        $stats              = $model->getInventoryStats();
+        $allCatalogItems    = $model->getCatalogItems();
+        $zones              = $model->getAllZones();
+        $categories         = $model->getCategories();
+        $pendingZoneRequests = $model->getPendingZoneRequests($filters);
+        $zoneRequests       = $model->getZoneRequests(100);
+        $transferHistory    = $model->getTransferLog(100, $filters);
 
         // Flash message handling
         $flashSuccess = $_SESSION['flash_success'] ?? null;
@@ -113,28 +81,28 @@ class Assets extends Controller {
         unset($_SESSION['flash_success'], $_SESSION['flash_error']);
 
         $this->view('manageassets/index', [
-            'title'            => 'Manage Assets — YouthNexus',
-            'pageTitle'        => 'National Asset Management & Logistics',
-            'pageDescription'  => 'Central logistics, zonal stock allocation, and inventory deficit surveillance.',
-            'currentRoute'     => 'manageassets',
-            'userRole'         => $_SESSION['user_role'] ?? 'NYSCAdministrator',
-            'userName'         => ($_SESSION['first_name'] ?? 'National') . ' ' . ($_SESSION['last_name'] ?? 'Admin'),
-            'userEmail'        => $_SESSION['user_email'] ?? 'admin@youthnexus.lk',
-            'csrf_token'       => $_SESSION['csrf_token'],
-            'isZoneView'       => $isZoneView,
-            'selectedZoneId'   => $selectedZoneId,
-            'selectedZoneName' => $selectedZoneName,
-            'selCategory'      => $selCategory,
-            'selZoneVal'       => $selZoneVal,
-            'searchQuery'      => $searchQuery,
-            'zones'            => $zones,
-            'categories'       => $categories,
-            'inventory'        => $inventory,
-            'stats'            => $stats,
-            'allCatalogItems'  => $allCatalogItems,
-            'recentTransfers'  => $recentTransfers,
-            'flashSuccess'     => $flashSuccess,
-            'flashError'       => $flashError
+            'title'              => 'Manage Assets — YouthNexus',
+            'pageTitle'          => 'National Asset Management & Logistics',
+            'pageDescription'    => 'Central logistics, zonal dispatch approvals, and inventory deficit surveillance.',
+            'currentRoute'       => 'manageassets',
+            'userRole'           => $_SESSION['user_role'] ?? 'NYSCAdministrator',
+            'userName'           => ($_SESSION['first_name'] ?? 'National') . ' ' . ($_SESSION['last_name'] ?? 'Admin'),
+            'userEmail'          => $_SESSION['user_email'] ?? 'admin@youthnexus.lk',
+            'csrf_token'         => $_SESSION['csrf_token'],
+            'selCategory'        => $selCategory,
+            'searchQuery'        => $searchQuery,
+            'selZone'            => $selZone,
+            'selStatus'          => $selStatus,
+            'zones'              => $zones,
+            'categories'         => $categories,
+            'inventory'          => $inventory,
+            'stats'              => $stats,
+            'allCatalogItems'    => $allCatalogItems,
+            'pendingZoneRequests' => $pendingZoneRequests,
+            'zoneRequests'       => $zoneRequests,
+            'transferHistory'    => $transferHistory,
+            'flashSuccess'       => $flashSuccess,
+            'flashError'         => $flashError
         ]);
     }
 
@@ -247,7 +215,8 @@ class Assets extends Controller {
             $model = $this->model('AssetModel');
             $result = $model->distributeToZone($catalogItemId, $targetZoneId, $quantity, $userId, $notes);
 
-            $successMsg = "Successfully distributed {$quantity} units of '{$result['item_name']}' to {$result['zone_name']}. Notification dispatched to Zonal Coordinator (Ref: #TRF-{$result['transfer_id']}).";
+            $transferRef = str_pad((string) $result['transfer_id'], 4, '0', STR_PAD_LEFT);
+            $successMsg = "Dispatched {$quantity} units of '{$result['item_name']}' to {$result['zone_name']}. The transfer (#TRF-{$transferRef}) is pending until {$result['zone_name']} accepts it.";
 
             if ($this->isJsonRequest()) {
                 header('Content-Type: application/json');
@@ -271,6 +240,53 @@ class Assets extends Controller {
             $_SESSION['flash_error'] = $errorMsg;
             $this->redirect('manageassets');
         }
+    }
+
+    /**
+     * Decide a zone's asset request (POST only).
+     * Route: /manageassets/decidezrequest/{id}
+     */
+    public function decidezrequest($requestId = null) {
+        $this->requireNYSCAdmin();
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->redirect('manageassets');
+        }
+
+        $csrfToken = (string) ($_POST['csrf_token'] ?? '');
+        if ($csrfToken === '' || !hash_equals((string) ($_SESSION['csrf_token'] ?? ''), $csrfToken)) {
+            $_SESSION['flash_error'] = 'Security validation failed. Please try again.';
+            $this->redirect('manageassets');
+        }
+
+        $requestId = (int) $requestId;
+        $decision  = (string) ($_POST['decision'] ?? '');
+        $remarks   = trim((string) ($_POST['remarks'] ?? ''));
+        $userId    = (int) ($_SESSION['user_id'] ?? 0);
+
+        if ($requestId < 1 || !in_array($decision, ['approve', 'reject'], true)
+            || ($decision === 'reject' && strlen($remarks) < 5)) {
+            $_SESSION['flash_error'] = 'Select a decision and provide remarks (at least 5 characters) when rejecting.';
+            $this->redirect('manageassets');
+        }
+
+        try {
+            $this->model('AssetModel')->decideZoneRequest($requestId, $userId, $decision, $remarks);
+            $_SESSION['flash_success'] = $decision === 'approve'
+                ? 'The zone request was approved and the stock was dispatched to the zone.'
+                : 'The zone asset request was rejected.';
+        } catch (Throwable $exception) {
+            $message = $exception->getMessage();
+            $allowed = in_array($message, [
+                'This asset request is no longer pending.',
+                'Invalid decision.',
+            ], true) || str_starts_with($message, 'Insufficient national warehouse stock.');
+            $_SESSION['flash_error'] = $allowed
+                ? $message
+                : 'The asset request decision could not be saved.';
+        }
+
+        $this->redirect('manageassets');
     }
 
     /**
@@ -301,32 +317,17 @@ class Assets extends Controller {
     }
 
     /**
-     * Export Inventory / Distribution Report to CSV.
+     * Export the national inventory report to CSV.
      */
     public function export() {
         $this->requireNYSCAdmin();
 
         $model = $this->model('AssetModel');
         $selCategory = trim($_GET['category'] ?? 'All Categories');
-        $selZoneVal  = trim($_GET['zone'] ?? 'All Zones');
         $searchQuery = trim($_GET['search'] ?? '');
 
-        $isZoneView = ($selZoneVal !== 'All Zones' && $selZoneVal !== '');
-        $selectedZoneId = null;
-
-        if ($isZoneView) {
-            $zones = $model->getAllZones();
-            foreach ($zones as $z) {
-                if ($z->zonal_id == $selZoneVal || strcasecmp($z->zonal_name, $selZoneVal) === 0) {
-                    $selectedZoneId = (int)$z->zonal_id;
-                    $selZoneVal = $z->zonal_name;
-                    break;
-                }
-            }
-        }
-
         $filters = ['category' => $selCategory, 'search' => $searchQuery];
-        $filename = 'YouthNexus_Inventory_' . ($isZoneView ? str_replace(' ', '_', $selZoneVal) : 'National_Warehouse') . '_' . date('Ymd_His') . '.csv';
+        $filename = 'YouthNexus_Inventory_National_Warehouse_' . date('Ymd_His') . '.csv';
 
         header('Content-Type: text/csv; charset=utf-8');
         header('Content-Disposition: attachment; filename="' . $filename . '"');
@@ -334,42 +335,20 @@ class Assets extends Controller {
         header('Expires: 0');
 
         $out = fopen('php://output', 'w');
-
-        if (!$isZoneView) {
-            fputcsv($out, ['SKU', 'Item Name', 'Category', 'Specifications', 'Warehouse Quantity', 'Unit', 'Low Stock Threshold', 'Status', 'Last Updated']);
-            $inventory = $model->getNationalInventory($filters);
-            foreach ($inventory as $row) {
-                fputcsv($out, [
-                    $row->sku,
-                    $row->item_name,
-                    $row->category,
-                    $row->specifications,
-                    $row->quantity,
-                    $row->unit,
-                    $row->national_low_stock_threshold,
-                    $row->status,
-                    $row->updated_at ?? 'N/A'
-                ]);
-            }
-        } else {
-            fputcsv($out, ['Zone', 'SKU', 'Asset Name', 'Category', 'Specifications', 'Allocated Quantity', 'Available Quantity', 'Unit', 'Status', 'Last Updated']);
-            $inventory = $model->getZoneInventory($selectedZoneId, $filters);
-            foreach ($inventory as $row) {
-                fputcsv($out, [
-                    $selZoneVal,
-                    $row->sku,
-                    $row->item_name,
-                    $row->category,
-                    $row->specifications,
-                    $row->allocated_quantity,
-                    $row->available_quantity,
-                    $row->unit,
-                    $row->status,
-                    $row->updated_at ?? 'N/A'
-                ]);
-            }
+        fputcsv($out, ['SKU', 'Item Name', 'Category', 'Specifications', 'Warehouse Quantity', 'Unit', 'Low Stock Threshold', 'Status', 'Last Updated']);
+        foreach ($model->getNationalInventory($filters) as $row) {
+            fputcsv($out, [
+                $row->sku,
+                $row->item_name,
+                $row->category,
+                $row->specifications,
+                $row->quantity,
+                $row->unit,
+                $row->national_low_stock_threshold,
+                $row->status,
+                $row->updated_at ?? 'N/A'
+            ]);
         }
-
         fclose($out);
         exit();
     }

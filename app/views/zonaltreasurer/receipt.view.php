@@ -109,7 +109,6 @@ $hubDetail = trim(($transfer->target_province ?? '') . (!empty($transfer->target
                 <div class="info-card">
                     <h3>Payment &amp; Authorization</h3>
                     <div class="data-row"><span class="k">Reference No:</span><span class="v"><?= htmlspecialchars($transfer->reference_no) ?></span></div>
-                    <div class="data-row"><span class="k">Method:</span><span class="v"><?= ($transfer->disbursement_method === 'RTGS') ? 'BOC Direct / RTGS' : 'Gov Cheque / SLIPS' ?></span></div>
                     <div class="data-row"><span class="k">Value Date:</span><span class="v"><?= date('F j, Y', strtotime($transfer->transfer_date)) ?></span></div>
                     <div class="data-row"><span class="k">Authorized By:</span><span class="v"><?= htmlspecialchars($transfer->authorized_by_name ?? 'NYSC Admin') ?></span></div>
                     <div class="data-row"><span class="k">Settlement Account:</span><span class="v"><?= htmlspecialchars($transfer->bank_account_name ?? 'NYSC Operational Fund') ?></span></div>

@@ -1,0 +1,49 @@
+/* Club Funds only: reuse shared dashboard and workflow tokens. */
+.cf-page { width: 100%; min-width: 0; grid-template-columns: minmax(0,1fr); }
+.cf-page #cf-issues { min-width: 0; }
+.cf-page .dw-panel { min-width: 0; }
+.cf-page .dw-panel__header { padding: 20px; align-items: flex-start; }
+.cf-page .dw-panel__header h2 { font-size: 17px; }
+.cf-page .dw-panel__header p { font-size: 13px; line-height: 1.5; }
+.cf-page .dw-panel__body { padding: 0 20px 20px; }
+.cf-toolbar { display: flex; justify-content: flex-start; }
+.cf-form { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; }
+.cf-wide { grid-column: 1 / -1; }
+.cf-label { font-size: 13px; font-weight: 650; color: var(--yn-text-primary); }
+.cf-label span { color: var(--yn-danger); }
+.cf-page .dw-field { gap: 8px; }
+.cf-page .dw-field input, .cf-page .dw-field select, .cf-page .dw-field textarea { font-size: 14px; box-sizing: border-box; }
+.cf-form-actions { display: flex; justify-content: flex-start; gap: 12px; align-items: center; flex-wrap: wrap; }
+.cf-form-actions > span, .cf-hint { font-size: 13px; color: var(--yn-text-secondary); line-height: 1.5; }
+.cf-page .dw-button { min-height: 36px; font-size: 13px; white-space: nowrap; }
+.cf-records .dw-table-wrap { border-top: 1px solid var(--yn-border); }
+.cf-page .cf-table { min-width: 740px; font-size: 13px; }
+.cf-page .cf-table th { padding: 13px 18px; font-size: 11px; background: var(--yn-bg-page); text-align: left; }
+.cf-page .cf-table td { padding: 15px 18px; vertical-align: top; overflow-wrap: anywhere; }
+.cf-page .cf-table th, .cf-page .cf-table td { border-left: 0; border-right: 0; }
+.cf-page .cf-table td:first-child { min-width: 145px; }
+.cf-page .cf-table td:nth-child(2) { min-width: 175px; }
+.cf-reference { font-size: 13px; font-weight: 700; color: var(--yn-text-primary); }
+.cf-muted { display: block; margin-top: 5px; font-size: 12px; color: var(--yn-text-secondary); line-height: 1.45; overflow-wrap: anywhere; }
+.cf-amount { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 700; }
+.cf-page .dw-status { font-size: 11px; text-transform: none; letter-spacing: 0; padding: 4px 9px; }
+.cf-page .dw-status--failed { background: var(--yn-danger-bg); color: var(--yn-danger); }
+.cf-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.cf-page .cf-empty { padding: 24px 16px; min-height: 0; }
+.cf-page .cf-empty strong { font-size: 14px; }
+.cf-page .cf-empty p { font-size: 13px; }
+.cf-page #cf-issues .dw-table-wrap { overflow-x: auto; }
+.cf-resolution { margin-top: 8px; }
+.cf-resolution summary { cursor: pointer; color: var(--yn-primary); font-weight: 650; }
+.cf-resolution form { display: grid; gap: 10px; margin-top: 10px; }
+.cf-dialog { border: 1px solid var(--yn-border, var(--dw-border)); border-top: 4px solid var(--dw-primary); border-radius: var(--yn-radius-lg, var(--dw-radius-lg)); background: var(--yn-bg-surface, var(--dashboard-surface, #fff)); color: var(--yn-text-primary, var(--dw-text)); box-shadow: var(--yn-shadow-lg, 0 25px 50px rgba(0,0,0,.25)); padding: 0; width: min(520px, calc(100% - 28px)); max-height: calc(100% - 28px); overflow: auto; margin: auto; }
+.cf-dialog::backdrop { background: rgba(15,23,42,.55); }
+.cf-dialog-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 20px; border-bottom: 1px solid var(--yn-border); }
+.cf-dialog-header h2 { margin: 0; font-size: 18px; }
+.cf-dialog-header p { margin: 5px 0 0; color: var(--yn-text-secondary); font-size: 13px; overflow-wrap: anywhere; }
+.cf-dialog-form { display: grid; gap: 16px; padding: 20px; }
+.cf-receipt-summary { display: grid; gap: 6px; padding: 14px; border-radius: var(--yn-radius, var(--dw-radius)); background: var(--yn-primary-soft, var(--dw-info-bg)); font-size: 13px; overflow-wrap: anywhere; }
+.cf-receipt-summary strong { font-size: 18px; }
+.cf-dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; padding-top: 12px; border-top: 1px solid var(--yn-border, var(--dw-border)); }
+@media (max-width: 850px) { .cf-form { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 560px) { .cf-form { grid-template-columns: minmax(0,1fr); } .cf-page .dw-panel__header { padding: 16px; flex-wrap: wrap; } .cf-page .dw-panel__body { padding: 0 16px 16px; } .cf-form-actions { align-items: flex-start; flex-direction: column; } .cf-form-actions .dw-button { justify-content: center; } }

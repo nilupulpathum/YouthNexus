@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . "/../core/DivisionalRequestGuard.php";
 
 class Divisionalledger extends Controller {
     private function requireTreasurer(): void {
@@ -14,11 +15,11 @@ class Divisionalledger extends Controller {
             http_response_code(403);
             exit('Your user account is not assigned to a division.');
         }
+        DivisionalRequestGuard::enforce();
     }
 
     private function verifyCsrf(): bool {
-        $token = (string) ($_POST['csrf_token'] ?? '');
-        return $token !== '' && hash_equals((string) ($_SESSION['csrf_token'] ?? ''), $token);
+        return DivisionalRequestGuard::validCsrf($_POST['csrf_token'] ?? null, $_SESSION['csrf_token'] ?? null);
     }
 
     private function setFlash(string $type, string $message): void {
@@ -26,8 +27,8 @@ class Divisionalledger extends Controller {
     }
 
     private function pullFlash(): ?array {
-        $flash = $_SESSION['divisional_ledger_flash'] ?? null;
-        unset($_SESSION['divisional_ledger_flash']);
+        $flash = $_SESSION['divisional_ledger_flash'] ?? $_SESSION['divisional_transaction_flash'] ?? null;
+        unset($_SESSION['divisional_ledger_flash'], $_SESSION['divisional_transaction_flash']);
         return is_array($flash) ? $flash : null;
     }
 
@@ -54,6 +55,7 @@ class Divisionalledger extends Controller {
             'entries' => $model->getEntries((int) $ledger->ledger_id),
             'reconciliation' => $model->getReconciliation((int) $ledger->ledger_id),
             'pendingActions' => $model->getPendingActions((int) $ledger->ledger_id),
+            'categories' => $model->getCategories((int) $ledger->ledger_id),
             'csrfToken' => $_SESSION['csrf_token'],
             'flash' => $this->pullFlash(),
             'userName' => $_SESSION['user_name'] ?? 'Divisional Treasurer',

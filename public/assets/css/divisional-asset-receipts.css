@@ -1,0 +1,34 @@
+/* Scoped to divisional asset pages; reuse the shared dashboard palette. */
+.asset-receipts-page { min-width: 0; gap: 20px; }
+.asset-receipts-page .dw-top-actions { flex-wrap: wrap; margin-bottom: 0; }
+.asset-receipts-page .dw-panel__header { padding: 20px 22px 16px; align-items: center; flex-wrap: wrap; }
+.asset-receipts-page .dw-panel__header h2 { font-size: 17px; line-height: 1.4; }
+.asset-receipts-page .dw-panel__header p { font-size: 13px; line-height: 1.6; margin-top: 5px; }
+.asset-receipts-page .dw-count { font-size: 12px; white-space: nowrap; }
+.asset-receipts-page .dw-table { font-size: 13px; table-layout: auto; }
+.asset-receipts-page .dw-table th { font-size: 11px; padding: 13px 15px; }
+.asset-receipts-page .dw-table td { padding: 15px; line-height: 1.55; overflow-wrap: break-word; word-break: normal; }
+.asset-receipts-page .dw-table small { display: block; margin-top: 5px; font-size: 12px; color: var(--yn-text-muted); }
+.asset-receipts-page .dw-button { min-height: 40px; font-size: 13px; white-space: nowrap; }
+.asset-receipts-page .dw-panel__body { padding: 0 22px 20px; color: var(--yn-text-muted); font-size: 13px; }
+.asset-receipts-page .dw-field { font-size: 13px; }
+.asset-receipts-page .dw-field input, .asset-receipts-page .dw-field select { min-height: 42px; }
+.asset-receipts-page .ar-empty { display: flex; align-items: center; gap: 13px; margin: 0 22px 20px; padding: 18px; background: var(--yn-bg-page); border: 1px solid var(--yn-border); border-radius: var(--yn-radius); color: var(--yn-text-muted); font-size: 13px; }
+.asset-receipts-page .ar-empty[hidden] { display: none; }
+.asset-receipts-page .ar-empty strong { color: var(--yn-text-primary); font-size: 14px; }
+.asset-receipts-page .ar-empty p { margin: 5px 0 0; line-height: 1.5; }
+.asset-receipts-page .ar-empty svg { width: 22px; height: 22px; color: var(--yn-primary); }
+.asset-receipts-page .ar-receipt-form { display: grid; gap: 10px; min-width: 220px; }
+.asset-receipts-page .ar-disclosure { margin-top: 8px; }
+.asset-receipts-page .ar-disclosure summary { cursor: pointer; color: var(--yn-primary); font-weight: 600; white-space: nowrap; }
+.asset-receipts-page .ar-disclosure form { display: grid; gap: 10px; margin-top: 12px; }
+.asset-receipts-page .ar-disclosure dl { margin: 12px 0 0; min-width: 180px; }
+.asset-receipts-page .ar-disclosure dt { font-size: 12px; color: var(--yn-text-muted); }
+.asset-receipts-page .ar-disclosure dd { margin: 3px 0 10px; overflow-wrap: anywhere; }
+.asset-receipts-page .ar-history-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.asset-receipts-page .ar-history-filters { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; padding: 0 22px 20px; }
+.asset-receipts-page .ar-history-table { min-width: 820px; }
+.asset-receipts-page .ar-status, .asset-receipts-page .ar-direction { display: inline-block; white-space: nowrap; padding: 4px 9px; border-radius: 999px; color: var(--yn-text-primary); background: var(--yn-bg-surface-alt); font-size: 12px; font-weight: 600; }
+.asset-receipts-page .ar-direction { color: var(--yn-primary); background: var(--yn-info-bg); }
+.asset-receipts-page a[href*="/divisionalassets/history/"] { color: var(--yn-primary); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 700px) { .asset-receipts-page .ar-history-filters { grid-template-columns: 1fr; } .asset-receipts-page .dw-panel__header { padding: 16px; } .asset-receipts-page .ar-empty { margin: 0 16px 16px; } }

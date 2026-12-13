@@ -9,21 +9,18 @@
 class ZoneReportModel extends Model {
     private const ROLE_TYPES = [
         'ZonalCoordinator' => [
-            'Club Registration Status',
             'Event Approval Summary',
             'Club Health Summary',
         ],
         'ZonalSecretary' => [
-            'Club Activity Aggregate',
             'Event Status Summary',
             'Event Attendance Rate',
             'Club Health Summary',
         ],
         'ZonalTreasurer' => [
-            'Divisional Financial Summary',
-            'Club Fund Allocation Report',
+            'Financial Summary',
+            'fund allocation report',
             'Void Request Activity',
-            'Club Audit Compliance Report',
             'Asset Transfer Report',
             'Club Health Summary',
         ],
@@ -159,15 +156,12 @@ class ZoneReportModel extends Model {
         $start = (string) $report->date_range_start;
         $end = (string) $report->date_range_end;
         return match ($report->type_name) {
-            'Club Registration Status' => $this->registrations($zonalId, $start, $end),
             'Event Approval Summary' => $this->eventApprovals($zonalId, $start, $end),
-            'Club Activity Aggregate' => $this->clubActivityAggregate($zonalId, $start, $end),
             'Event Status Summary' => $this->events($zonalId, $start, $end),
             'Event Attendance Rate' => $this->attendance($zonalId, $start, $end),
-            'Divisional Financial Summary' => $this->financial($zonalId, $start, $end),
-            'Club Fund Allocation Report' => $this->allocations($zonalId, $start, $end),
+            'Financial Summary' => $this->financial($zonalId, $start, $end),
+            'fund allocation report' => $this->allocations($zonalId, $start, $end),
             'Void Request Activity' => $this->voids($zonalId, $start, $end),
-            'Club Audit Compliance Report' => $this->audits($zonalId, $start, $end),
             'Asset Transfer Report' => $this->assets($zonalId, $start, $end),
             'Club Health Summary' => $this->health($zonalId, $start, $end),
             default => ['kpis' => [], 'columns' => [], 'rows' => []],
@@ -496,7 +490,7 @@ class ZoneReportModel extends Model {
     private function allocations(int $zonalId, string $start, string $end): array {
         $rows = $this->resultSet(
             "SELECT fa.reference_no, d.division_name, fa.fund_category, fa.amount, fa.transfer_date, fa.status,
-                    fa.disbursement_method, fa.purpose_description
+                    fa.purpose_description
              FROM FundAllocation fa INNER JOIN Division d ON d.division_id = fa.to_id AND fa.to_level = 'Divisional'
              WHERE fa.from_level = 'Zonal' AND fa.from_id = ?
                AND fa.transfer_date BETWEEN ? AND ? ORDER BY fa.transfer_date DESC, fa.allocation_id DESC",
@@ -505,14 +499,14 @@ class ZoneReportModel extends Model {
         $data = []; $total = 0.0; $completed = 0; $pending = 0;
         foreach ($rows as $row) {
             $total += (float) $row->amount; if ($row->status === 'Completed') $completed++; if ($row->status === 'PendingApproval') $pending++;
-            $data[] = ['reference' => $row->reference_no, 'division' => $row->division_name, 'category' => $row->fund_category, 'amount' => $this->money($row->amount), 'date' => $row->transfer_date, 'method' => $row->disbursement_method, 'status' => $row->status];
+            $data[] = ['reference' => $row->reference_no, 'division' => $row->division_name, 'category' => $row->fund_category, 'amount' => $this->money($row->amount), 'date' => $row->transfer_date, 'status' => $row->status];
         }
         return $this->pack([
             ['label' => 'Allocated amount', 'value' => $this->money($total)],
             ['label' => 'Allocation records', 'value' => count($rows)],
             ['label' => 'Completed', 'value' => $completed],
             ['label' => 'Pending approval', 'value' => $pending],
-        ], ['reference' => 'Reference', 'division' => 'Division', 'category' => 'Fund category', 'amount' => 'Amount', 'date' => 'Date', 'method' => 'Method', 'status' => 'Status'], $data);
+        ], ['reference' => 'Reference', 'division' => 'Division', 'category' => 'Fund category', 'amount' => 'Amount', 'date' => 'Date', 'status' => 'Status'], $data);
     }
 
     private function voids(int $zonalId, string $start, string $end): array {
