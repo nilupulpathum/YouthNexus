@@ -9,6 +9,8 @@ function s71sameKeys(array $a,array $b):bool { sort($a,SORT_STRING);sort($b,SORT
 function s71shape(string $s):array {
     $s=preg_replace('/^CREATE TABLE\s+`?\w+`?\s*/i','',trim(str_replace("\r\n","\n",$s)));
     $s=preg_replace('/ AUTO_INCREMENT=\d+/','',$s);
+    // MariaDB 10.4 SHOW CREATE renders inherited column/table collations explicitly; newer MariaDB omits them. Normalize both sides.
+    $s=preg_replace('/ COLLATE[= ][A-Za-z0-9_]+/','',$s);
     $lines=array_map(static fn($v)=>rtrim(trim($v),','),explode("\n",$s));
     sort($lines,SORT_STRING); return $lines;
 }
@@ -73,7 +75,9 @@ function s71workflow(PDO $p,string $name,array $e):void {
     s71need(s71sameKeys(array_keys(array_filter($keys,static fn($v)=>$v['unique'])),array_keys(array_filter($e['keys'],static fn($v)=>$v['unique']))),"Unexpected workflow unique keys: $name");
     $fk=[];foreach(s71metadata($p,"SELECT k.CONSTRAINT_NAME,k.COLUMN_NAME,k.REFERENCED_TABLE_NAME,k.REFERENCED_COLUMN_NAME,k.REFERENCED_TABLE_SCHEMA,r.UPDATE_RULE,r.DELETE_RULE FROM information_schema.KEY_COLUMN_USAGE k JOIN information_schema.REFERENTIAL_CONSTRAINTS r ON r.CONSTRAINT_SCHEMA=k.CONSTRAINT_SCHEMA AND r.CONSTRAINT_NAME=k.CONSTRAINT_NAME AND r.TABLE_NAME=k.TABLE_NAME WHERE k.TABLE_SCHEMA=DATABASE() AND k.TABLE_NAME=? AND k.REFERENCED_TABLE_NAME IS NOT NULL ORDER BY k.CONSTRAINT_NAME,k.ORDINAL_POSITION",$name) as $r){s71need($r['REFERENCED_TABLE_SCHEMA']===$p->query('SELECT DATABASE()')->fetchColumn()&&in_array($r['UPDATE_RULE'],['RESTRICT','NO ACTION'],true)&&in_array($r['DELETE_RULE'],['RESTRICT','NO ACTION'],true),"Unexpected FK action/scope: $name");$k=$r['CONSTRAINT_NAME'];$fk[$k]['columns'][]=$r['COLUMN_NAME'];$fk[$k]['table']=strtolower($r['REFERENCED_TABLE_NAME']);$fk[$k]['references'][]=$r['REFERENCED_COLUMN_NAME'];}
     ksort($fk);$expected=$e['fk'];ksort($expected);s71need($fk===$expected,"Workflow FK differs: $name");
-    $ck=[];foreach(s71metadata($p,"SELECT CONSTRAINT_NAME,CHECK_CLAUSE FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME=?",$name) as $r)$ck[$r['CONSTRAINT_NAME']]=s71checkExpr($r['CHECK_CLAUSE']);
+    // MariaDB 10.4 truncates information_schema.CHECK_CLAUSE for long checks; SHOW CREATE carries the full text.
+    $ck=[];$showCreate=(string)($p->query('SHOW CREATE TABLE '.s71ident($name))->fetch(PDO::FETCH_NUM)[1]??'');
+    foreach(explode("\n",$showCreate) as $line){if(preg_match('/CONSTRAINT\s+`([^`]+)` CHECK \((.*)\)(,?)$/',$line,$m))$ck[$m[1]]=s71checkExpr($m[2]);}
     $expected=array_map('s71checkExpr',$e['checks']);ksort($ck);ksort($expected);s71need($ck===$expected,"Workflow CHECK definitions differ: $name");
 }
 function s71classify(array $tables,array $triggers,array $shapes,array $ref):string {
