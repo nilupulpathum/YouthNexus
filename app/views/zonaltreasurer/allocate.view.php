@@ -10,7 +10,7 @@ $transferRoute = $transferRoute ?? 'fundtransfer';
 $listRoute = $listRoute ?? $transferRoute;
 $isZonalMode = $isZonalMode ?? false;
 $currentRoute = $listRoute;
-$pageStyles = [ROOT . '/assets/css/fundtransfer.css?v=20261130'];
+$pageStyles = [ROOT . '/assets/css/divisional-workflows.css', ROOT . '/assets/css/fundtransfer.css?v=20261130'];
 
 require __DIR__ . '/../layouts/dashboard-start.view.php';
 
@@ -40,6 +40,12 @@ unset($_SESSION['form_old'], $_SESSION['form_errors']);
 
 
 <div class="fund-transfer-module">
+
+    <?php if (!empty($flash['message'])): ?>
+        <div class="ft-alert <?= ($flash['type'] ?? '') === 'success' ? 'ft-alert-success' : 'ft-alert-error' ?>" role="status">
+            <?= htmlspecialchars((string) $flash['message'], ENT_QUOTES, 'UTF-8') ?>
+        </div>
+    <?php endif; ?>
 
     <!-- Top Action Bar / Page Subtitle -->
     <div class="ft-header-bar">
@@ -227,6 +233,128 @@ unset($_SESSION['form_old'], $_SESSION['form_errors']);
                 <span class="ft-page-link ft-page-active">1</span>
             </div>
         </div>
+    </div>
+
+    <!-- =========================================================
+         INCOMING FUNDS FROM NYSC NATIONAL (two-phase receipt)
+         ========================================================= -->
+    <div class="ft-receipt-panel-stack">
+        <section class="dw-panel" aria-labelledby="incoming-national-title">
+            <header class="dw-panel__header">
+                <div>
+                    <h2 id="incoming-national-title">Incoming Funds from NYSC National</h2>
+                    <p>Confirm the full bank-verified amount before the zonal ledger is credited.</p>
+                </div>
+                <span class="dw-count"><?= count($incomingNational ?? []) ?> awaiting receipt</span>
+            </header>
+
+            <?php if (empty($incomingNational)): ?>
+                <?php
+                $emptyTitle = 'No national disbursements awaiting receipt';
+                $emptyMessage = 'Dispatches from the national office appear here for zonal confirmation.';
+                $emptyVisible = true;
+                require __DIR__ . '/../partials/divisional/empty-state.view.php';
+                ?>
+            <?php else: ?>
+                <div class="dw-table-wrap">
+                    <table class="dw-table yn-table">
+                        <thead>
+                            <tr>
+                                <th>Reference</th>
+                                <th>From</th>
+                                <th>Amount (LKR)</th>
+                                <th>Transfer Date</th>
+                                <th>Purpose</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($incomingNational as $nf): ?>
+                                <?php
+                                $amountForInput = number_format((float) $nf->amount, 2, '.', '');
+                                ?>
+                                <tr>
+                                    <td class="dw-table__reference"><?= htmlspecialchars((string) $nf->reference_no, ENT_QUOTES, 'UTF-8') ?></td>
+                                    <td>NYSC National<?= !empty($nf->source_bank_name) ? ' — ' . htmlspecialchars((string) $nf->source_bank_name, ENT_QUOTES, 'UTF-8') : '' ?></td>
+                                    <td class="dw-money"><strong>LKR <?= number_format((float) $nf->amount, 2) ?></strong></td>
+                                    <td><?= htmlspecialchars(date('Y-m-d', strtotime((string) $nf->transfer_date)), ENT_QUOTES, 'UTF-8') ?></td>
+                                    <td title="<?= htmlspecialchars((string) $nf->purpose_description, ENT_QUOTES, 'UTF-8') ?>">
+                                        <?= htmlspecialchars(mb_strimwidth((string) $nf->purpose_description, 0, 48, '...'), ENT_QUOTES, 'UTF-8') ?>
+                                    </td>
+                                    <td>
+                                        <details class="ft-receipt-confirm">
+                                            <summary>Confirm receipt</summary>
+                                            <form method="post"
+                                                  action="<?= ROOT ?>/zonaltreasurer/confirmnationalreceipt/<?= (int) $nf->allocation_id ?>">
+                                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string) $csrf_token, ENT_QUOTES, 'UTF-8') ?>">
+                                                <div class="ft-field">
+                                                    <label for="actual_amount_<?= (int) $nf->allocation_id ?>">Verified bank amount (LKR)</label>
+                                                    <input class="ft-input" id="actual_amount_<?= (int) $nf->allocation_id ?>"
+                                                           name="actual_amount" type="number"
+                                                           min="0.01" step="0.01" value="<?= $amountForInput ?>" required>
+                                                </div>
+                                                <div class="ft-field">
+                                                    <label for="receipt_reference_<?= (int) $nf->allocation_id ?>">Receipt reference</label>
+                                                    <input class="ft-input" id="receipt_reference_<?= (int) $nf->allocation_id ?>"
+                                                           name="receipt_reference" maxlength="150" required>
+                                                </div>
+                                                <button class="ft-btn ft-btn-authorize" type="submit">Approve receipt</button>
+                                            </form>
+                                        </details>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif; ?>
+        </section>
+
+        <section class="dw-panel" aria-labelledby="national-history-title">
+            <header class="dw-panel__header">
+                <div>
+                    <h2 id="national-history-title">Received Funds History</h2>
+                    <p>Older completed transfers may not have a recorded confirmation time.</p>
+                </div>
+                <span class="dw-count"><?= count($nationalHistory ?? []) ?> received</span>
+            </header>
+
+            <?php if (empty($nationalHistory)): ?>
+                <?php
+                $emptyTitle = 'No confirmed national receipts yet';
+                $emptyMessage = 'Confirmed national disbursements appear here with their receipt timestamp.';
+                $emptyVisible = true;
+                require __DIR__ . '/../partials/divisional/empty-state.view.php';
+                ?>
+            <?php else: ?>
+                <div class="dw-table-wrap">
+                    <table class="dw-table yn-table">
+                        <thead>
+                            <tr>
+                                <th>Reference</th>
+                                <th>Amount (LKR)</th>
+                                <th>Transfer Date</th>
+                                <th>Confirmed At</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($nationalHistory as $nh): ?>
+                                <tr>
+                                    <td class="dw-table__reference"><?= htmlspecialchars((string) $nh->reference_no, ENT_QUOTES, 'UTF-8') ?></td>
+                                    <td class="dw-money"><strong>LKR <?= number_format((float) $nh->amount, 2) ?></strong></td>
+                                    <td><?= htmlspecialchars(date('Y-m-d', strtotime((string) $nh->transfer_date)), ENT_QUOTES, 'UTF-8') ?></td>
+                                    <td>
+                                        <?= !empty($nh->received_at)
+                                            ? htmlspecialchars(date('M j, Y g:i A', strtotime((string) $nh->received_at)), ENT_QUOTES, 'UTF-8')
+                                            : 'Not recorded (legacy)' ?>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif; ?>
+        </section>
     </div>
 
 </div>

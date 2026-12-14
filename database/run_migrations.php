@@ -15,6 +15,7 @@ $php = PHP_BINARY ?: 'php';
 // Order matters for initial table dependencies
 $orderedMigrations = [
     'migrate_fund_transfer.php',
+    'migrate_national_receipt_two_phase.php',
     'migrate_broadcast_announcements.php',
     'migrate_announcement_archive_restore.php',
     'migrate_divisional_reports.php',

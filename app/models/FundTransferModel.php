@@ -313,10 +313,13 @@ class FundTransferModel extends Model {
     }
 
     /**
-     * Create a new FundAllocation with paired double-entry LedgerEntries:
-     * - Outflow (Expense) in National Ledger
-     * - Inflow (Income) in Destination Zone Ledger
-     * - Balance updates on both ledgers
+     * Create a new FundAllocation and post the sender-side double entry.
+     *
+     * Two-phase workflow: the national ledger is debited immediately and a
+     * 'NationalFundDispatched' audit marker is written, but the zone ledger is
+     * credited ONLY when the zone confirms the bank receipt through
+     * ZoneFundModel::confirmNationalReceipt(). This mirrors the receiving-side
+     * approval pattern used by the other fund flows.
      *
      * @param  array $data
      * @return int   Created allocation_id
@@ -327,7 +330,41 @@ class FundTransferModel extends Model {
         $pdo->beginTransaction();
 
         try {
-            // 1. Insert FundAllocation record
+            // 1. Actor guard: an active NYSC administrator must still exist.
+            $actor = $pdo->prepare(
+                "SELECT 1 FROM User WHERE user_id = ? AND role = 'NYSCAdministrator'
+                 AND status = 'Active' FOR UPDATE"
+            );
+            $actor->execute([(int) $data['authorized_by']]);
+            if (!$actor->fetchColumn()) {
+                throw new RuntimeException('Your administrator assignment is no longer valid.');
+            }
+
+            // 2. Source account guard: the national paying account stays active.
+            $source = $pdo->prepare(
+                "SELECT 1 FROM BankAccount WHERE bank_account_id = ?
+                 AND owner_level = 'National' AND status = 'Active' FOR UPDATE"
+            );
+            $source->execute([(int) $data['source_account_id']]);
+            if (!$source->fetchColumn()) {
+                throw new RuntimeException('National source bank account is no longer active.');
+            }
+
+            // 3. Recipient account guard: the zone account stays verified.
+            $recipient = $pdo->prepare(
+                "SELECT 1 FROM BankAccount WHERE bank_account_id = ? AND owner_level = 'Zonal'
+                 AND owner_id = ? AND status = 'Active' AND verification_status = 'Verified'
+                 FOR UPDATE"
+            );
+            $recipient->execute([
+                (int) ($data['recipient_account_id'] ?? 0),
+                (int) $data['target_zonal_id'],
+            ]);
+            if (!$recipient->fetchColumn()) {
+                throw new RuntimeException('Zonal recipient bank account is no longer verified and active.');
+            }
+
+            // 4. Insert FundAllocation record (Processing = dispatched, awaiting receipt).
             $sqlAlloc = "INSERT INTO FundAllocation (
                             from_level,
                             from_id,
@@ -376,34 +413,28 @@ class FundTransferModel extends Model {
 
             $allocationId = (int)$pdo->lastInsertId();
 
-            // 2. Fetch destination Zone name for ledger entry description
+            // 5. Fetch destination Zone name for ledger/audit descriptions.
             $stmtZone = $pdo->prepare("SELECT zonal_name FROM Zone WHERE zonal_id = ?");
             $stmtZone->execute([(int)$data['target_zonal_id']]);
             $zoneName = $stmtZone->fetchColumn() ?: ('Zone #' . $data['target_zonal_id']);
 
-            // 3. Locate or create National Ledger
-            $stmtNat = $pdo->query("SELECT ledger_id FROM Ledger WHERE owner_level = 'National' LIMIT 1");
-            $natLedgerId = $stmtNat->fetchColumn();
-
-            if (!$natLedgerId) {
+            // 6. Locate (or create) the single active National Ledger under lock.
+            $stmtNat = $pdo->query(
+                "SELECT ledger_id FROM Ledger WHERE owner_level = 'National'
+                 AND status = 'Active' FOR UPDATE"
+            );
+            $nationalLedgers = $stmtNat->fetchAll(PDO::FETCH_COLUMN);
+            if (count($nationalLedgers) === 0) {
                 $pdo->exec("INSERT INTO Ledger (owner_type, owner_level, owner_id, current_balance, status, created_at)
                             VALUES ('Zone', 'National', 0, 100000000.00, 'Active', NOW())");
                 $natLedgerId = (int)$pdo->lastInsertId();
+            } elseif (count($nationalLedgers) === 1) {
+                $natLedgerId = (int)$nationalLedgers[0];
+            } else {
+                throw new RuntimeException('A single active national ledger must be configured before allocation.');
             }
 
-            // 4. Locate or create Destination Zone Ledger
-            $stmtZoneLedger = $pdo->prepare("SELECT ledger_id FROM Ledger WHERE owner_type = 'Zone' AND owner_id = ? LIMIT 1");
-            $stmtZoneLedger->execute([(int)$data['target_zonal_id']]);
-            $zoneLedgerId = $stmtZoneLedger->fetchColumn();
-
-            if (!$zoneLedgerId) {
-                $stmtNewZL = $pdo->prepare("INSERT INTO Ledger (owner_type, owner_level, owner_id, current_balance, status, created_at)
-                                            VALUES ('Zone', 'Zonal', ?, 0.00, 'Active', NOW())");
-                $stmtNewZL->execute([(int)$data['target_zonal_id']]);
-                $zoneLedgerId = (int)$pdo->lastInsertId();
-            }
-
-            // 5. Insert paired LedgerEntry #1: National Outflow (Expense)
+            // 7. Sender side: national Expense entry plus guarded debit.
             $stmtEntry = $pdo->prepare("INSERT INTO LedgerEntry (
                                             ledger_id,
                                             amount,
@@ -428,33 +459,40 @@ class FundTransferModel extends Model {
                 $allocationId,
             ]);
 
-            // Deduct from National Ledger
-            $stmtUpdNat = $pdo->prepare("UPDATE Ledger SET current_balance = current_balance - ? WHERE ledger_id = ?");
-            $stmtUpdNat->execute([(float)$data['amount'], $natLedgerId]);
+            $stmtUpdNat = $pdo->prepare(
+                "UPDATE Ledger SET current_balance = current_balance - CAST(? AS DECIMAL(15,2))
+                 WHERE ledger_id = ? AND status = 'Active'
+                   AND current_balance >= CAST(? AS DECIMAL(15,2))"
+            );
+            $stmtUpdNat->execute([$data['amount'], $natLedgerId, $data['amount']]);
+            if ($stmtUpdNat->rowCount() !== 1) {
+                throw new RuntimeException('Insufficient national ledger balance.');
+            }
 
-            // 6. Insert paired LedgerEntry #2: Destination Zone Inflow (Income)
-            $stmtEntry->execute([
-                $zoneLedgerId,
-                (float)$data['amount'],
-                'Income',
-                'National Grant / Zonal Allocation',
-                'Allocation from NYSC National Admin (' . $data['reference_no'] . ') — ' . $data['purpose_description'],
-                $data['transfer_date'],
+            // 8. Dispatch marker so the zone receipt queue can find this row.
+            $stmtAudit = $pdo->prepare(
+                "INSERT INTO AuditLog (actor_user_id, action_type, target_entity, target_id, details)
+                 VALUES (?, 'NationalFundDispatched', 'FundAllocation', ?, ?)"
+            );
+            $stmtAudit->execute([
                 (int)$data['authorized_by'],
                 $allocationId,
+                'Disbursed ' . $data['amount'] . ' to ' . $zoneName
+                    . ' (' . $data['reference_no'] . '); awaiting zonal receipt.',
             ]);
 
-            // Add to Destination Zone Ledger
-            $stmtUpdZone = $pdo->prepare("UPDATE Ledger SET current_balance = current_balance + ? WHERE ledger_id = ?");
-            $stmtUpdZone->execute([(float)$data['amount'], $zoneLedgerId]);
+            // 9. The zone ledger is NOT touched here. It is credited only by
+            //    ZoneFundModel::confirmNationalReceipt() after the zone verifies
+            //    the bank receipt.
 
-            // Commit transaction
             $pdo->commit();
 
             return $allocationId;
 
-        } catch (Exception $e) {
-            $pdo->rollBack();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             throw $e;
         }
     }
