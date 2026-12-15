@@ -31,6 +31,7 @@ class UserModel extends Model {
     public function findByUserIdWithHierarchy($userId) {
         return $this->single(
             "SELECT u.*,
+                    c.status AS club_status,
                     COALESCE(u.division_id, c.division_id) AS effective_division_id,
                     COALESCE(u.zonal_id, d.zonal_id) AS effective_zonal_id
              FROM User u
@@ -172,7 +173,10 @@ class UserModel extends Model {
             if (isset($user->status) && $user->status !== 'Active') {
                 return false; // Prevent login if user is suspended or disabled
             }
-            if (($user->role ?? '') === 'ClubMember' && ($user->membership_status ?? 'Active') !== 'Active') {
+            // P0.1: any explicitly inactive Club-tier membership waits for
+            // approval like a pending member; legacy NULL stays allowed.
+            $clubRoles = ['ClubPresident', 'ClubSecretary', 'ClubTreasurer', 'ClubMember', 'Member'];
+            if (in_array($user->role ?? '', $clubRoles, true) && ($user->membership_status ?? 'Active') !== 'Active') {
                 return false; // Prevent login before the membership is approved
             }
             return $user;

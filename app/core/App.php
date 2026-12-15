@@ -37,6 +37,12 @@ class App {
         $params = array_slice($URL, 2);
         if (!self::routeAction($controllerName, $method, count($params))) { $this->notFound(); return; }
         $controller = new $controllerName;
+        if ($controllerName !== 'Auth') {
+            // P0.1: refresh the cached Club role and hierarchy together
+            // before protected dispatch. Anonymous and non-Club flows pass
+            // through unchanged; denial happens in the Club guards.
+            ClubSession::refresh($controller);
+        }
         call_user_func_array([$controller, $method], $params);
     }
 

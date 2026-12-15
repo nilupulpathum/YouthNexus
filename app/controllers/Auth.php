@@ -201,28 +201,49 @@ class Auth extends Controller {
                 $userModel = $this->model('UserModel');
 
                 if (isset($_SESSION['temp_login'])) {
-                    // 2FA for Sign In: Log in the user
+                    // 2FA for Sign In: Log in the user.
+                    // P0.1: recheck the current identity — a role cached at
+                    // password time must not outlive a demotion, suspension
+                    // or reassignment. Redirect using the current role.
                     $s = $_SESSION['temp_login'];
-                    $userModel->updateLastLogin($s['user_id']);
-                    session_regenerate_id(true);
+                    $fresh = null;
+                    try {
+                        $fresh = $userModel->findByUserIdWithHierarchy((int) $s['user_id']);
+                    } catch (Throwable $e) {
+                        $fresh = false;
+                    }
+                    $decision = ClubSession::loginDecision($fresh);
+                    if (empty($decision['allow'])) {
+                        unset($_SESSION['temp_login']);
+                        unset($_SESSION['verification_code']);
+                        unset($_SESSION['verification_code_created_at']);
+                        unset($_SESSION['verification_attempts']);
+                        $data['msg'] = 'This account can no longer be used to sign in.';
+                        $data['error'] = true;
+                    } else {
+                        $userModel->updateLastLogin($s['user_id']);
+                        session_regenerate_id(true);
 
-                    $_SESSION['user_id']      = $s['user_id'];
-                    $_SESSION['user_name']     = $s['user_name'];
-                    $_SESSION['username']      = $s['username'];
-                    $_SESSION['user_email']    = $s['email'];
-                    $_SESSION['user_role']     = $s['user_role'];
-                    $_SESSION['division_id']   = $s['division_id'];
-                    $_SESSION['zonal_id']      = $s['zonal_id'];
-                    $_SESSION['club_id']       = $s['club_id'] ?? null;
-                    $_SESSION['user_initials'] = $s['user_initials'];
+                        $_SESSION['user_id']      = $s['user_id'];
+                        $_SESSION['user_name']     = trim((($fresh->first_name ?? '') . ' ' . ($fresh->last_name ?? ''))) !== '' ? trim(($fresh->first_name ?? '') . ' ' . ($fresh->last_name ?? '')) : $s['user_name'];
+                        $_SESSION['username']      = $fresh->username ?? $s['username'];
+                        $_SESSION['user_email']    = $fresh->email ?? $s['email'];
+                        $_SESSION['user_role']     = $decision['role'];
+                        $_SESSION['division_id']   = $decision['division_id'];
+                        $_SESSION['zonal_id']      = $decision['zonal_id'];
+                        $_SESSION['club_id']       = $decision['club_id'];
+                        $_SESSION['user_initials'] = strtoupper(
+                            substr($fresh->first_name ?? 'U', 0, 1) .
+                            substr($fresh->last_name  ?? 'U', 0, 1)
+                        );
 
-                    unset($_SESSION['verification_code']);
-                    unset($_SESSION['verification_code_created_at']);
-                    unset($_SESSION['verification_attempts']);
-                    unset($_SESSION['temp_login']);
+                        unset($_SESSION['verification_code']);
+                        unset($_SESSION['verification_code_created_at']);
+                        unset($_SESSION['verification_attempts']);
+                        unset($_SESSION['temp_login']);
 
-                    // Role-based redirect after successful login
-                    switch ($s['user_role']) {
+                        // Role-based redirect after successful login
+                        switch ($decision['role']) {
                         case 'DivisionalCoordinator':
                             $this->redirect('divisionalcoordinator');
                             break;
@@ -259,6 +280,7 @@ class Auth extends Controller {
                             break;
                         default:
                             $this->redirect('home');
+                    }
                     }
                 } elseif (isset($_SESSION['temp_signup'])) {
                     // 2FA for Sign Up: Create user account
