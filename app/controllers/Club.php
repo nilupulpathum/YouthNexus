@@ -1237,28 +1237,26 @@ class Club extends Controller {
         $club = $this->model('ClubModel')->findById($clubId);
         $clubName = trim((string) ($club->club_name ?? '')) ?: 'Your club';
 
-        $running = 0.0;
         $transactions = [];
-        foreach ($ledgerModel->getEntries((int) $ledger->ledger_id) as $entry) {
-            $amount = (float) $entry->amount;
-            $running += $entry->type === 'Income' ? $amount : -$amount;
+        foreach (array_reverse($ledgerModel->getEntriesWithBalances((int) $ledger->ledger_id)) as $entry) {
+            $amountCents = ClubLedgerModel::toCents($entry->amount);
             $ts = strtotime((string) $entry->date);
-            $pendingVoid = !empty($entry->has_pending_void);
+            $presented = ClubLedgerModel::presentRow($entry);
             $transactions[] = [
                 'id'          => (int) $entry->entry_id,
                 'date'        => $ts ? date('M d, Y', $ts) : '—',
                 'description' => $entry->description ?? '',
                 'type'        => $entry->type ?? '',
                 'type_key'    => strtolower($entry->type ?? ''),
-                'amount'      => 'Rs. ' . number_format($amount, 2),
-                'balance'     => 'Rs. ' . number_format($running, 2),
+                'amount'      => 'Rs. ' . number_format($amountCents / 100, 2),
+                'balance'     => 'Rs. ' . number_format($entry->balance_cents / 100, 2),
                 'has_receipt' => !empty($entry->attachment_url),
-                'status'      => $pendingVoid ? 'Void Requested' : ($entry->status ?? ''),
-                'status_key'  => $pendingVoid ? 'void-requested' : strtolower($entry->status ?? ''),
-                'voidable'    => $entry->status === 'Approved' && !$pendingVoid && $entry->allocation_id === null,
+                'status'      => $presented['status'],
+                'status_key'  => $presented['status_key'],
+                'void_note'   => $presented['void_note'],
+                'voidable'    => $presented['voidable'],
             ];
         }
-        $transactions = array_reverse($transactions);
 
         $money = static fn($v) => 'Rs. ' . number_format((float) $v, 2);
         $data = $this->shell(
@@ -1376,17 +1374,15 @@ class Club extends Controller {
         $clubId = (int) ($_SESSION['club_id'] ?? 0);
         $ledgerModel = $this->model('ClubLedgerModel');
         $ledger = $ledgerModel->ensureClubLedger($clubId);
-        $entries = $ledgerModel->getEntries((int) $ledger->ledger_id);
+        $entries = $ledgerModel->getEntriesWithBalances((int) $ledger->ledger_id);
 
         header('Content-Type: text/csv; charset=UTF-8');
         header('Content-Disposition: attachment; filename="club-ledger-' . date('Y-m-d') . '.csv"');
         $output = fopen('php://output', 'w');
         fputcsv($output, ['Date', 'Reference', 'Description', 'Category', 'Type', 'Amount (LKR)', 'Balance (LKR)', 'Status', 'Reconciled']);
 
-        $running = 0.0;
         foreach ($entries as $entry) {
             $amount = (float) $entry->amount;
-            $running += $entry->type === 'Income' ? $amount : -$amount;
             fputcsv($output, [
                 CsvSecurity::cell((string) $entry->date),
                 CsvSecurity::cell('LGR-' . str_pad((string) $entry->entry_id, 4, '0', STR_PAD_LEFT)),
@@ -1394,7 +1390,7 @@ class Club extends Controller {
                 CsvSecurity::cell((string) ($entry->category ?? '')),
                 CsvSecurity::cell((string) $entry->type),
                 number_format($amount, 2, '.', ''),
-                number_format($running, 2, '.', ''),
+                number_format($entry->balance_cents / 100, 2, '.', ''),
                 CsvSecurity::cell(!empty($entry->has_pending_void) ? 'Void Requested' : (string) $entry->status),
                 (int) $entry->reconciled === 1 ? 'Yes' : 'No',
             ]);

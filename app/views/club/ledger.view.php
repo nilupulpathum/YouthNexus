@@ -92,8 +92,8 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                 <label for="club-ledger-status">Filter by status</label>
                 <select id="club-ledger-status">
                     <option value="">All statuses</option>
-                    <option value="verified">Verified</option>
-                    <option value="pending-void">Pending Void</option>
+                    <option value="approved">Approved</option>
+                    <option value="void-requested">Void requested</option>
                     <option value="voided">Voided</option>
                 </select>
             </div>
@@ -151,7 +151,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                                     —
                                 <?php endif; ?>
                             </td>
-                            <td><?php $status = $t['status'] ?? ''; require __DIR__ . '/../partials/divisional/status-pill.view.php'; ?></td>
+                            <td><?php $status = $t['status'] ?? ''; require __DIR__ . '/../partials/divisional/status-pill.view.php'; ?><?php if (!empty($t['void_note'])): ?><br><small class="dw-muted-copy"><?= $e($t['void_note']) ?></small><?php endif; ?></td>
                             <?php if ($can_log): ?>
                                 <td>
                                     <div class="dw-row-actions">
