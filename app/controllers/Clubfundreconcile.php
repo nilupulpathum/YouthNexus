@@ -24,40 +24,8 @@ class Clubfundreconcile extends Controller {
         $this->view('clubfundreconcile/index',$data+compact('sender','flash')+['csrfToken'=>$_SESSION['csrf_token']]);
     }
     public function update($id=null): void {
-        [$user,$scope,$sender]=$this->actor(); $id=$this->id($id);
-        $token=$_POST['csrf_token']??null; $expected=$_SESSION['csrf_token']??null;
-        if (($_SERVER['REQUEST_METHOD']??'')!=='POST' || !is_string($token) || $token==='' || !is_string($expected) || !hash_equals($expected,$token)) { http_response_code(403); exit('Invalid request. Check file size and refresh the form.'); }
-        try {
-            $m=$this->model65(); $in=static fn($key)=>ClubFundEvidence::input($_POST,$key);
-            $version=filter_var($in('version'),FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
-            if ($version===false) throw new InvalidArgumentException('Refresh this reconciliation.');
-            $action=$in('action');
-            // Reject unauthorized actions before accepting/reading evidence uploads.
-            $m->details($id,$user,$scope,$sender);
-            if ($sender && in_array($action,['payment','correction'],true)) {
-                $correction=0;
-                if ($action==='correction') { $correction=filter_var($in('correction_id'),FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]); if ($correction===false) throw new InvalidArgumentException('Choose a payment to correct.'); }
-                $notes=ClubFundEvidence::text($in('notes'),500,$action!=='correction');
-                $m->recordPayment($id,$user,$scope,$version,ClubFundEvidence::payment($_POST,$_FILES),$correction,$notes);
-            } elseif ($sender && $action==='respond') {
-                $m->respond($id,$user,$scope,$version,$in('reason'),$in('notes'));
-            } elseif (!$sender && in_array($action,['report','reject','accept','receipt'],true)) {
-                if ($in('receipt_attested')!=='1') throw new InvalidArgumentException('Confirm independent verification of the club bank records.');
-                if ($action==='receipt') {
-                    $accepted=filter_var($in('accepted_id')?:'0',FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
-                    if ($accepted===false) throw new InvalidArgumentException('Invalid receipt selection.');
-                    $proof=$accepted?null:ClubFundEvidence::upload($_FILES['receiving_evidence']??null);
-                    $this->model('ClubFundAllocationModel')->receive($user,$scope,$id,$in('amount'),$in('reference'),$in('bank_date'),$proof,$version,$accepted);
-                } else {
-                    $m->report($id,$user,$scope,$version,$action,$in('amount'),$in('reference'),$in('bank_date'),$in('reason'),$in('notes'),ClubFundEvidence::upload($_FILES['receiving_evidence']??null));
-                }
-            } else throw new InvalidArgumentException('This action is not available to your role.');
-            $_SESSION['club_reconcile_flash']=['type'=>'success','message'=>$action==='receipt'?'Receipt confirmed. Club ledger credited once.':'Reconciliation record saved. No additional ledger posting made.'];
-        } catch (Throwable $e) {
-            error_log('Club fund reconciliation update: '.$e->getMessage());
-            $_SESSION['club_reconcile_flash']=['type'=>'error','message'=>$e instanceof InvalidArgumentException || ($e instanceof RuntimeException && !($e instanceof PDOException))?$e->getMessage():'Unable to save reconciliation. No partial transaction was committed.'];
-        }
-        $this->redirect('clubfundreconcile/index/'.$id);
+        $this->actor();
+        http_response_code(410); exit('Receipt workflow retired for divisional transfers. Historical evidence is retained.');
     }
     public function evidence($id=null,$event=null): void {
         [$user,$scope,$sender]=$this->actor(); $id=$this->id($id); $event=$this->id($event);

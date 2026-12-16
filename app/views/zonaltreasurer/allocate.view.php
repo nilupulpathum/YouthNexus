@@ -45,7 +45,7 @@ unset($_SESSION['form_old'], $_SESSION['form_errors']);
     <div class="ft-header-bar">
         <div class="ft-header-titles">
             <h2 class="ft-section-title"><?= $isZonalMode ? 'Zonal Fund Distribution &amp; Division Ledger' : 'National Fund Disbursement &amp; Zonal Ledger' ?></h2>
-            <p class="ft-section-desc"><?= $isZonalMode ? 'Distribute funds to divisions. The recipient ledger is credited only after verified receipt.' : 'Manage inter-governmental grants, RTGS clearance, and zonal treasury allocations.' ?></p>
+            <p class="ft-section-desc"><?= $isZonalMode ? 'Distribute funds to divisions. Both ledgers are updated when the allocation is recorded.' : 'Manage inter-governmental grants, RTGS clearance, and zonal treasury allocations.' ?></p>
         </div>
         <div class="ft-header-actions">
             <a href="<?= ROOT ?>/<?= htmlspecialchars($transferRoute) ?>/exportledger?<?= http_build_query($filters) ?>" class="ft-btn ft-btn-outline" id="btnDownloadLedger" title="Export Ledger to CSV">

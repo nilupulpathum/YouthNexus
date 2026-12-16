@@ -53,6 +53,8 @@ class Divisionalledger extends Controller {
             'ledger' => $ledger,
             'summary' => $model->getSummary((int) $ledger->ledger_id),
             'entries' => $model->getEntries((int) $ledger->ledger_id),
+            'voidEligibleIds' => array_fill_keys(array_map(static fn($entry) => (int)$entry->entry_id, $this->model('DivisionalVoidRequestModel')->getEligibleEntries($divisionId)), true),
+            'voidRecipient' => $this->model('DivisionalVoidRequestModel')->getRecipient($divisionId),
             'reconciliation' => $model->getReconciliation((int) $ledger->ledger_id),
             'pendingActions' => $model->getPendingActions((int) $ledger->ledger_id),
             'categories' => $model->getCategories((int) $ledger->ledger_id),
@@ -62,6 +64,16 @@ class Divisionalledger extends Controller {
             'userRole' => $_SESSION['user_role'],
             'userEmail' => $_SESSION['user_email'] ?? '',
         ]);
+    }
+
+    public function sent(): void {
+        require_once __DIR__ . '/Divisionalvoidrequest.php';
+        (new Divisionalvoidrequest())->workspace();
+    }
+
+    public function approvals(): void {
+        require_once __DIR__ . '/Divisionalvoidapproval.php';
+        (new Divisionalvoidapproval())->workspace();
     }
 
     public function create(): void {

@@ -45,7 +45,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
     <section class="dw-panel dtd-panel" aria-labelledby="dashboard-void-title">
       <header class="dw-panel__header">
         <div><h2 id="dashboard-void-title">Pending Void Requests</h2><p>Club ledger entries requiring a decision</p></div>
-        <a class="dw-button dw-button--ghost db-view-button" href="<?= ROOT ?>/divisionalvoidapproval">Review All</a>
+        <a class="dw-button dw-button--ghost db-view-button" href="<?= ROOT ?>/divisionalledger/approvals">Review All</a>
       </header>
       <?php if ($pendingVoidRequests): ?>
         <div class="dw-table-wrap">

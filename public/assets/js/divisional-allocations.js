@@ -304,7 +304,7 @@
         form.reset();
         form.action = button.dataset.action;
         var paid = form.querySelector('[name="paid_amount"]');
-        if (paid) paid.max = button.dataset.paidLimit || '9999999999999.99';
+        if (paid && button.dataset.paidLimit) { paid.min = button.dataset.paidLimit; paid.max = button.dataset.paidLimit; paid.value = button.dataset.paidLimit; }
         if (form.elements.payment_method) form.elements.payment_method.value = button.dataset.paymentMethod || 'RTGS';
         var recipient = form.querySelector('#reviewRecipientId');
         if (recipient) recipient.value = button.dataset.recipientId || '';

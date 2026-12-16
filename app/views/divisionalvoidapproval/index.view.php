@@ -5,9 +5,9 @@ $e = static fn($value) => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8')
 $money = static fn($value) => 'LKR ' . number_format((float) $value, 2);
 $requestReference = static fn($id) => 'VR-' . str_pad((string) $id, 4, '0', STR_PAD_LEFT);
 $title = 'Approve Void Requests - YouthNexus';
-$pageTitle = 'Approve Void Requests';
+$pageTitle = 'Manage Ledger';
 $pageDescription = 'Review club ledger-entry void requests within your division';
-$currentRoute = 'divisionalvoidapproval';
+$currentRoute = 'divisionalledger/approvals';
 $pageStyles = [
     ROOT . '/assets/css/divisional-workflows.css',
     ROOT . '/assets/css/divisional-tabs.css',
@@ -39,6 +39,7 @@ $reviewEvidenceJson = json_encode(
 
 require __DIR__ . '/../layouts/dashboard-start.view.php';
 ?>
+<?php $workspaceLabel = 'Manage Ledger sections'; $workspaceLinks = ['divisionalledger' => 'Ledger Entries', 'divisionalledger/sent' => 'Sent Void Requests', 'divisionalledger/approvals' => 'Void Approvals']; $workspaceActive = 'divisionalledger/approvals'; require __DIR__ . '/../partials/divisional/workspace-nav.view.php'; ?>
 <section class="dw-page" aria-label="Club void request approvals">
   <?php if ($flash): ?>
     <div class="dw-alert dw-alert--<?= $flash['type'] === 'success' ? 'success' : 'error' ?>" role="status">

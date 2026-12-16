@@ -158,7 +158,7 @@ class ZoneFundModel extends Model {
 
     /**
      * Dispatch zone funds to a division. Records the sender debit in one transaction.
-     * The recipient posts income when receipt is confirmed. Returns allocation_id.
+     * The recipient ledger is credited in the same transaction. Returns allocation_id.
      */
     public function createAllocation(int $zonalId, int $userId, array $data): int {
         $divisionId = (int) ($data['division_id'] ?? 0);
@@ -224,7 +224,7 @@ class ZoneFundModel extends Model {
                 "INSERT INTO FundAllocation (from_level, from_id, to_level, to_id,
                     source_bank_account_id, amount, transfer_date, reference_no,
                     purpose_description, status, authorized_by, created_at)
-                 VALUES ('Zonal', ?, 'Divisional', ?, ?, ?, ?, ?, ?, 'Processing', ?, NOW())"
+                 VALUES ('Zonal', ?, 'Divisional', ?, ?, ?, ?, ?, ?, 'Completed', ?, NOW())"
             );
             $alloc->execute([$zonalId, $divisionId, $bankId, $amount, $date, $reference, $purpose, $userId]);
             $allocationId = (int) $pdo->lastInsertId();
@@ -235,15 +235,24 @@ class ZoneFundModel extends Model {
             );
             $out->execute([(int) $zl['ledger_id'], $amount, "Allocation to {$division->division_name} ({$reference}) - {$purpose}", $date, $userId, $allocationId]);
 
-            // Sender is debited now; the recipient records income only on confirmation.
+            // Debit sender and credit recipient atomically.
             $updZone = $pdo->prepare("UPDATE Ledger SET current_balance = current_balance - CAST(? AS DECIMAL(15,2)) WHERE ledger_id = ? AND current_balance >= CAST(? AS DECIMAL(15,2)) AND status = 'Active'");
             $updZone->execute([$amount, (int) $zl['ledger_id'], $amount]);
             if ($updZone->rowCount() !== 1) {
                 throw new InvalidArgumentException('Insufficient zonal balance for this allocation.');
             }
 
-            $audit = $pdo->prepare("INSERT INTO AuditLog (actor_user_id, action_type, target_entity, target_id, details) VALUES (?, 'DivisionFundDispatched', 'FundAllocation', ?, ?)");
-            $audit->execute([$userId, $allocationId, "Dispatched {$amount} to {$division->division_name} ({$reference}); awaiting receipt."]);
+            $recipient = $this->single("SELECT ledger_id, status, owner_level FROM Ledger WHERE owner_type='Division' AND owner_id=? FOR UPDATE", [$divisionId]);
+            if (!$recipient) {
+                $this->query("INSERT INTO Ledger (owner_type,owner_level,owner_id,current_balance,status) VALUES ('Division','Divisional',?,0,'Active')", [$divisionId]);
+                $recipient = (object)['ledger_id' => (int)$pdo->lastInsertId(), 'status' => 'Active', 'owner_level' => 'Divisional'];
+            }
+            if ($recipient->status !== 'Active' || $recipient->owner_level !== 'Divisional') throw new RuntimeException('An active divisional ledger is required.');
+            $pdo->prepare("INSERT INTO LedgerEntry (ledger_id,amount,type,category,description,status,date,created_by,allocation_id) VALUES (?,?,'Income','Allocation',?,'Approved',?,?,?)")
+                ->execute([$recipient->ledger_id,$amount,'Allocation from zone ('.$reference.') - '.$purpose,$date,$userId,$allocationId]);
+            if ($this->query("UPDATE Ledger SET current_balance=current_balance+CAST(? AS DECIMAL(15,2)) WHERE ledger_id=? AND status='Active'", [$amount,$recipient->ledger_id])->rowCount() !== 1) throw new RuntimeException('Unable to credit division ledger.');
+            $audit = $pdo->prepare("INSERT INTO AuditLog (actor_user_id, action_type, target_entity, target_id, details) VALUES (?, 'DivisionFundTransferred', 'FundAllocation', ?, ?)");
+            $audit->execute([$userId, $allocationId, "Dispatched {$amount} to {$division->division_name} ({$reference}); both ledgers posted."]);
             $pdo->commit();
             return $allocationId;
         } catch (Throwable $exception) {

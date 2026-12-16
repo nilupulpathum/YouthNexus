@@ -498,6 +498,7 @@ class DivisionalReportModel extends Model {
         $rows = $this->resultSet(
             "SELECT t.transfer_id, t.to_owner_id, c.club_name, item.item_name, item.category, item.unit,
                     t.quantity, t.transfer_date, t.status, t.notes,
+                    EXISTS(SELECT 1 FROM AuditLog a WHERE a.target_entity='AssetTransfer' AND a.target_id=t.transfer_id AND a.action_type='ClubAssetTransferred') AS direct_posting,
                     e.history_kind, e.event_id, e.event_type, e.event_quantity, e.previous_received,
                     e.related_event_id, e.reason_code, e.action, e.actor_user_id, e.receipt_version
              FROM AssetTransfer t INNER JOIN Club c ON c.club_id = t.to_owner_id AND c.division_id = ?
