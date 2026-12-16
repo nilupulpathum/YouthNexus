@@ -233,10 +233,15 @@
 .dw-table tbody tr:hover { background: #fafbff; }
 .dw-table__reference { color: var(--dw-primary); font-weight: 750; }
 .dw-table__description { min-width: 155px; color: var(--dw-text); font-weight: 650; }
+.dw-user-cell { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.dw-user-cell .db-avatar { width: 32px; height: 32px; flex-basis: 32px; font-size: 10px; }
 .dw-money { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .dw-money--income { color: var(--dw-success); font-weight: 750; }
 .dw-money--expense { color: var(--dw-danger); font-weight: 750; }
 .dw-row-actions { display: flex; align-items: center; gap: 6px; }
+.dw-bulkbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; }
+.dw-bulkbar__form { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1; min-width: 0; }
+.dw-bulkbar__form .dw-input { flex: 1; min-width: 180px; }
 
 .dw-record-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .dw-record-card {

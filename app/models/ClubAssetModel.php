@@ -58,6 +58,28 @@ class ClubAssetModel extends Model {
         );
     }
 
+    /**
+     * Movement history for this club: division allocations into the club and
+     * custody transfers recorded inside it. Both directions share AssetTransfer.
+     */
+    public function getTransferHistory(int $clubId): array {
+        return $this->resultSet(
+            "SELECT t.transfer_id, t.catalog_item_id, t.quantity, t.transfer_date,
+                    t.status, t.notes, t.from_owner_level, t.from_owner_id,
+                    t.to_owner_level, t.to_owner_id, t.created_at,
+                    item.item_name, item.sku, item.unit, item.category,
+                    CONCAT_WS(' ', u.first_name, u.last_name) AS transferred_by_name
+             FROM AssetTransfer t
+             INNER JOIN AssetCatalogItem item ON item.catalog_item_id = t.catalog_item_id
+             INNER JOIN User u ON u.user_id = t.transferred_by
+             WHERE (t.to_owner_level = 'Club' AND t.to_owner_id = ?)
+                OR (t.from_owner_level = 'Club' AND t.from_owner_id = ?)
+             ORDER BY t.transfer_date DESC, t.transfer_id DESC
+             LIMIT 100",
+            [$clubId, $clubId]
+        );
+    }
+
     public function addStock(int $clubId, int $catalogItemId, int $quantity, int $userId, string $notes): void {
         if ($quantity < 1 || !$this->single("SELECT catalog_item_id FROM AssetCatalogItem WHERE catalog_item_id = ?", [$catalogItemId])) {
             throw new InvalidArgumentException('Select a valid asset and enter a positive quantity.');
@@ -73,6 +95,69 @@ class ClubAssetModel extends Model {
             $stmt->execute([$catalogItemId, $clubId, $quantity]);
             $this->writeAudit($pdo, $userId, 'ClubStockAdded', 'AssetStock', $catalogItemId,
                 "Recorded {$quantity} unit(s) in club inventory. " . $notes);
+            $pdo->commit();
+        } catch (Throwable $exception) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            throw $exception;
+        }
+    }
+
+    public function adjustStock(int $clubId, int $catalogItemId, int $newQuantity, int $userId, string $reason): void {
+        if ($newQuantity < 0 || trim($reason) === '') {
+            throw new InvalidArgumentException('Enter a valid quantity and an adjustment reason.');
+        }
+        $pdo = Database::getInstance()->getConnection();
+        $pdo->beginTransaction();
+        try {
+            $select = $pdo->prepare(
+                "SELECT stock_id, quantity FROM AssetStock
+                 WHERE catalog_item_id = ? AND owner_level = 'Club' AND owner_id = ?
+                 FOR UPDATE"
+            );
+            $select->execute([$catalogItemId, $clubId]);
+            $stock = $select->fetch();
+            if (!$stock) {
+                throw new RuntimeException('The selected inventory record was not found.');
+            }
+            $pdo->prepare("UPDATE AssetStock SET quantity = ?, updated_at = CURRENT_TIMESTAMP WHERE stock_id = ?")
+                ->execute([$newQuantity, $stock->stock_id]);
+            $this->writeAudit($pdo, $userId, 'ClubStockAdjusted', 'AssetStock', (int) $stock->stock_id,
+                "Quantity changed from {$stock->quantity} to {$newQuantity}. Reason: {$reason}");
+            $pdo->commit();
+        } catch (Throwable $exception) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            throw $exception;
+        }
+    }
+
+    public function removeStock(int $clubId, int $catalogItemId, int $userId): void {
+        $pdo = Database::getInstance()->getConnection();
+        $pdo->beginTransaction();
+        try {
+            $select = $pdo->prepare(
+                "SELECT stock_id, quantity FROM AssetStock
+                 WHERE catalog_item_id = ? AND owner_level = 'Club' AND owner_id = ?
+                 FOR UPDATE"
+            );
+            $select->execute([$catalogItemId, $clubId]);
+            $stock = $select->fetch();
+            if (!$stock) {
+                throw new RuntimeException('The selected inventory record was not found.');
+            }
+            if ((int) $stock->quantity > 0) {
+                throw new InvalidArgumentException("This item still holds {$stock->quantity} unit(s) in the club inventory. Adjust the quantity to 0 before removing it.");
+            }
+            $pending = $pdo->prepare(
+                "SELECT COUNT(*) FROM AssetRequest
+                 WHERE requester_level = 'Club' AND requester_id = ? AND catalog_item_id = ? AND status = 'Pending'"
+            );
+            $pending->execute([$clubId, $catalogItemId]);
+            if ((int) $pending->fetchColumn() > 0) {
+                throw new InvalidArgumentException('A pending division request still references this item. Wait for the division decision before removing it.');
+            }
+            $pdo->prepare("DELETE FROM AssetStock WHERE stock_id = ?")->execute([$stock->stock_id]);
+            $this->writeAudit($pdo, $userId, 'ClubStockRemoved', 'AssetStock', (int) $stock->stock_id,
+                "Removed item {$catalogItemId} from club inventory after it reached zero stock.");
             $pdo->commit();
         } catch (Throwable $exception) {
             if ($pdo->inTransaction()) $pdo->rollBack();

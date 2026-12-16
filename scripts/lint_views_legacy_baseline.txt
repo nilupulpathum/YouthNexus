@@ -88,8 +88,6 @@ app/views/manageevents/status.view.php: non-data-driven inline style: color: #99
 app/views/manageevents/status.view.php: non-data-driven inline style: display: block; margin-bottom: 4px; color: var(--db-text-dark);
 app/views/manageevents/status.view.php: non-data-driven inline style: color:var(--db-text-grey);font-size:11px;
 app/views/manageevents/status.view.php: non-data-driven inline style: font-weight:400;color:var(--db-text-grey)
-app/views/announcements/index.view.php: missing $pageScripts array before dashboard layout
-app/views/announcements/index.view.php: load assets through the dashboard layout
 app/views/attendance/session-detail.view.php: static inline style: margin-right:5px
 app/views/attendance/session-detail.view.php: static inline style: margin-right:5px
 app/views/attendance/session-detail.view.php: static inline style: display: flex; align-items: center; gap: 12px; margin-bottom: 16px;

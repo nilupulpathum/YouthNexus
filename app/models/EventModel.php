@@ -11,10 +11,10 @@ class EventModel extends Model {
     public function createEvent(array $data) {
         $sql = "INSERT INTO Event (
                     title, description, event_type, max_attendance,
-                    start_datetime, end_datetime, location,
+                    start_datetime, end_datetime, location, budget,
                     organizer_division_id, organizer_club_id, organizer_zonal_id,
                     target_scope, status, created_by, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())";
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())";
 
         $params = [
             $data['title'],
@@ -24,6 +24,7 @@ class EventModel extends Model {
             $data['start_datetime'],
             $data['end_datetime'],
             $data['location'] ?? null,
+            $data['budget'] ?? null,
             $data['organizer_division_id'] ?? null,
             $data['organizer_club_id'] ?? null,
             $data['organizer_zonal_id'] ?? null,
@@ -755,11 +756,12 @@ class EventModel extends Model {
         return $this->single($sql . " LIMIT 1", $params);
     }
 
-    public function createClubEvent($clubId, $divisionId, $userId, $title, $type, $location, $start, $end) {
+    public function createClubEvent($clubId, $divisionId, $userId, $title, $type, $location, $budget, $start, $end) {
         return $this->createEvent([
             'title'                => $title,
             'event_type'           => $type,
             'location'             => $location,
+            'budget'               => $budget !== null ? (float) $budget : null,
             'start_datetime'       => $start,
             'end_datetime'         => $end,
             'organizer_club_id'    => (int) $clubId,
@@ -801,6 +803,107 @@ class EventModel extends Model {
             [(int) $eventId, (int) $clubId]
         );
         return $stmt->rowCount();
+    }
+
+    /**
+     * Secretary edits a PendingApproval, Approved or Rejected own-club event.
+     * Pending stays pending (UPDATE_EVENT); Approved/Rejected go back to
+     * PendingApproval for the president to decide again (RESUBMIT_EVENT).
+     * Returns deleted-style result: updated flag, named reason, previous state.
+     */
+    public function updateClubEvent($clubId, $eventId, array $values, $actorId) {
+        $current = $this->single(
+            "SELECT status FROM Event
+              WHERE event_id = ? AND organizer_club_id = ?
+              LIMIT 1",
+            [(int) $eventId, (int) $clubId]
+        );
+        if (!$current) {
+            return ['updated' => false, 'reason' => 'not_found', 'was_pending' => false];
+        }
+        if (!in_array($current->status ?? '', ['PendingApproval', 'Approved', 'Rejected'], true)) {
+            return ['updated' => false, 'reason' => 'invalid_status', 'was_pending' => false];
+        }
+        $wasPending = ($current->status === 'PendingApproval');
+
+        $stmt = $this->query(
+            "UPDATE Event SET title = ?, event_type = ?, location = ?,
+                    start_datetime = ?, end_datetime = ?, budget = ?,
+                    status = 'PendingApproval', approved_by = NULL, rejection_remarks = NULL
+             WHERE event_id = ? AND organizer_club_id = ?
+               AND status IN ('PendingApproval', 'Approved', 'Rejected')",
+            [
+                $values['title'], $values['type'], $values['location'],
+                $values['start'], $values['end'],
+                $values['budget'] !== null ? (float) $values['budget'] : null,
+                (int) $eventId, (int) $clubId,
+            ]
+        );
+        if ($stmt->rowCount() < 1) {
+            return ['updated' => false, 'reason' => 'not_found', 'was_pending' => false];
+        }
+
+        require_once __DIR__ . '/AuditLogModel.php';
+        $audit = new AuditLogModel();
+        if ($wasPending) {
+            $audit->log($actorId, 'UPDATE_EVENT', 'Event', (int) $eventId, "Edited pending club event '{$values['title']}'");
+        } else {
+            $audit->log($actorId, 'RESUBMIT_EVENT', 'Event', (int) $eventId, "Edited club event '{$values['title']}' and returned it for approval");
+        }
+        return ['updated' => true, 'reason' => null, 'was_pending' => $wasPending];
+    }
+
+    /**
+     * Secretary deletes a Rejected own-club event outright. Recorded
+     * attendance or RSVP responses block the delete with a named blocker so
+     * nothing used downstream disappears silently. Scoped; audits DELETE_EVENT.
+     *
+     * @return array{deleted: bool, reason: ?string, blockers: array}
+     */
+    public function deleteClubEvent($clubId, $eventId, $actorId = null) {
+        $target = $this->single(
+            "SELECT event_id FROM Event
+              WHERE event_id = ? AND organizer_club_id = ? AND status = 'Rejected'
+              LIMIT 1",
+            [(int) $eventId, (int) $clubId]
+        );
+        if (!$target) {
+            return ['deleted' => false, 'reason' => 'not_found', 'blockers' => []];
+        }
+
+        $blockers = [];
+        $attendance = (int) ($this->single(
+            "SELECT COUNT(*) AS total FROM Attendance WHERE event_id = ?",
+            [(int) $eventId]
+        )->total ?? 0);
+        if ($attendance > 0) {
+            $blockers[] = ['table' => 'Attendance', 'count' => $attendance];
+        }
+        $rsvp = (int) ($this->single(
+            "SELECT COUNT(*) AS total FROM EventRsvp WHERE event_id = ?",
+            [(int) $eventId]
+        )->total ?? 0);
+        if ($rsvp > 0) {
+            $blockers[] = ['table' => 'EventRsvp', 'count' => $rsvp];
+        }
+        if ($blockers) {
+            return ['deleted' => false, 'reason' => 'blocked', 'blockers' => $blockers];
+        }
+
+        $stmt = $this->query(
+            "DELETE FROM Event
+              WHERE event_id = ? AND organizer_club_id = ? AND status = 'Rejected'",
+            [(int) $eventId, (int) $clubId]
+        );
+        if ($stmt->rowCount() < 1) {
+            return ['deleted' => false, 'reason' => 'not_found', 'blockers' => []];
+        }
+
+        if ($actorId !== null) {
+            require_once __DIR__ . '/AuditLogModel.php';
+            (new AuditLogModel())->log($actorId, 'DELETE_EVENT', 'Event', (int) $eventId, 'Deleted rejected club event');
+        }
+        return ['deleted' => true, 'reason' => null, 'blockers' => []];
     }
 
     // ---------------------------------------------------------------

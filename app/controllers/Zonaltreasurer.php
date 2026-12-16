@@ -92,6 +92,7 @@ class Zonaltreasurer extends Controller {
             'transferRoute' => 'zonaltreasurer', 'listRoute' => 'zonaltreasurer/allocate', 'isZonalMode' => true,
             'transfers' => $model->getTransfers($zonalId, $filters), 'stats' => $model->getStats($zonalId),
             'zones' => $divisions, 'bankAccounts' => $model->getBankAccounts($zonalId),
+            'divisionAccounts' => $model->getDivisionRecipientAccounts($zonalId),
             'filters' => $filters, 'nextReference' => $model->generateReferenceNumber(),
             'csrf_token' => $_SESSION['zonal_fund_csrf'],
             'receiptIssues' => $this->model('DivisionalReceiptModel')->receiptIssues('Fund',$zonalId,true),
@@ -104,6 +105,11 @@ class Zonaltreasurer extends Controller {
         $filters = [];
         foreach (['search', 'zone_id', 'status', 'quarter'] as $key) {
             $filters[$key] = is_string($_GET[$key] ?? null) ? trim($_GET[$key]) : '';
+        }
+        foreach (['date_from', 'date_to'] as $key) {
+            $value = is_string($_GET[$key] ?? null) ? trim($_GET[$key]) : '';
+            $parsed = \DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+            $filters[$key] = ($value !== '' && $parsed && $parsed->format('Y-m-d') === $value) ? $value : '';
         }
         return $filters;
     }
@@ -123,26 +129,45 @@ class Zonaltreasurer extends Controller {
             echo json_encode(['success' => false, 'error' => 'Refresh the page before allocating funds.']);
             return;
         }
+        // Receipt upload is mandatory (PDF / JPG / PNG, max 5 MB), as at NYSC.
+        $receiptFile = $_FILES['receipt'] ?? null;
+        if (!is_array($receiptFile) || ($receiptFile['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+            http_response_code(422);
+            echo json_encode(['success' => false, 'errors' => ['receipt' => 'A receipt upload is mandatory.']]);
+            return;
+        }
+        $receiptUrl = null;
         try {
             foreach ($_POST as $value) {
                 if (!is_string($value)) throw new InvalidArgumentException('Invalid form input.');
             }
+            $zonalId = (int) ($_SESSION['zonal_id'] ?? 0);
             $model = $this->model('ZoneFundModel');
-            $allocationId = $model->createAllocation((int) ($_SESSION['zonal_id'] ?? 0), (int) $_SESSION['user_id'], [
+            $receiptUrl = FinanceReceiptStorage::store($receiptFile);
+            if ($receiptUrl === null) {
+                throw new InvalidArgumentException('A receipt upload is mandatory.');
+            }
+            $allocationId = $model->createAllocation($zonalId, (int) $_SESSION['user_id'], [
                 'division_id' => $_POST['zone_id'] ?? 0,
                 'bank_account_id' => $_POST['bank_account_id'] ?? 0,
                 'amount' => str_replace([',', ' '], '', trim($_POST['amount'] ?? '')),
                 'transfer_date' => $_POST['transfer_date'] ?? '',
                 'reference' => $_POST['reference'] ?? '',
                 'purpose' => $_POST['purpose'] ?? '',
+                'receipt_url' => $receiptUrl,
             ]);
             $_SESSION['zonal_fund_csrf'] = bin2hex(random_bytes(32));
+            $created = $model->find($zonalId, $allocationId);
             echo json_encode(['success' => true, 'transfer_id' => $allocationId,
+                'reference' => $created->reference_no ?? ($_POST['reference'] ?? ''),
+                'message' => 'Fund allocation authorized successfully. Awaiting verified division receipt.',
                 'redirect' => ROOT . '/zonaltreasurer/allocate']);
         } catch (InvalidArgumentException $e) {
+            FinanceReceiptStorage::remove($receiptUrl);
             http_response_code(422);
             echo json_encode(['success' => false, 'error' => $e->getMessage()]);
         } catch (RuntimeException $e) {
+            FinanceReceiptStorage::remove($receiptUrl);
             http_response_code(422);
             echo json_encode(['success' => false, 'error' => $e->getMessage()]);
         }
@@ -152,6 +177,119 @@ class Zonaltreasurer extends Controller {
         $this->requireZonalTreasurer();
         header('Content-Type: application/json');
         echo json_encode(['success' => true, 'reference' => $this->model('ZoneFundModel')->generateReferenceNumber()]);
+    }
+
+    /**
+     * Verified recipient account for a division in this zone (AJAX for the
+     * allocate modal; the shared fundtransfer.js passes the division id as
+     * zone_id for zonal mode, mirroring the NYSC getzonalaccount shape).
+     */
+    public function getzonalaccount() {
+        $this->requireZonalTreasurer();
+        $divisionId = (int) ($_GET['zone_id'] ?? 0);
+        $zonalId = (int) ($_SESSION['zonal_id'] ?? 0);
+        $acc = $this->model('ZoneFundModel')->getVerifiedAccountForDivision($zonalId, $divisionId);
+
+        header('Content-Type: application/json');
+        if (!$acc) {
+            echo json_encode([
+                'success' => true,
+                'found' => false,
+                'message' => 'No verified bank account registered for this division',
+            ]);
+            return;
+        }
+
+        $clean = preg_replace('/[^\d]/', '', (string) $acc->account_number);
+        $masked = strlen($clean) >= 4 ? '****-' . substr($clean, -4) : '****-' . substr((string) $acc->account_number, -4);
+
+        echo json_encode([
+            'success' => true,
+            'found' => true,
+            'account' => [
+                'bank_account_id' => (int) $acc->bank_account_id,
+                'bank_name' => $acc->bank_name,
+                'branch_name' => $acc->branch_name,
+                'account_number' => $acc->account_number,
+                'masked_account' => $masked,
+                'account_label' => $acc->account_label,
+                'status' => $acc->status,
+                'zone_name' => $acc->division_name,
+            ],
+        ]);
+    }
+
+    /** Transfer details as JSON, scoped to this zone (NYSC details parity). */
+    public function details($id = null) {
+        $this->requireZonalTreasurer();
+        $zonalId = (int) ($_SESSION['zonal_id'] ?? 0);
+        $transfer = $this->model('ZoneFundModel')->find($zonalId, (int) $id);
+        header('Content-Type: application/json');
+        if (!$transfer) {
+            http_response_code(404);
+            echo json_encode(['success' => false, 'error' => 'Transfer record not found in your zone.']);
+            return;
+        }
+        echo json_encode([
+            'success' => true,
+            'transfer' => [
+                'id' => (int) $transfer->allocation_id,
+                'ref' => $transfer->reference_no,
+                'status' => $transfer->status,
+                'amount' => number_format((float) $transfer->amount, 2),
+                'amount_raw' => (float) $transfer->amount,
+                'datetime' => date('Y-m-d - h:i A', strtotime($transfer->created_at)),
+                'date' => date('F j, Y', strtotime($transfer->transfer_date)),
+                'zone' => $transfer->target_zone_name,
+                'zone_name' => $transfer->target_zone_name,
+                'sender_bank' => $transfer->source_bank_name ?? 'Bank of Ceylon',
+                'sender_branch' => $transfer->source_branch_name ?? 'Colombo Fort (001)',
+                'sender_account' => $transfer->source_account_number ?? '8620-0012-3456-7890',
+                'sender_account_label' => $transfer->source_account_label ?? 'Zonal Operational Fund',
+                'recipient_bank' => $transfer->recipient_bank_name ?? '—',
+                'recipient_branch' => $transfer->recipient_branch_name ?? '—',
+                'recipient_account' => $transfer->recipient_account_number ?? '—',
+                'recipient_account_label' => $transfer->recipient_account_label ?? 'Divisional Treasury Fund',
+                'bank' => $transfer->recipient_bank_name ?? $transfer->bank_name ?? '—',
+                'branch' => $transfer->recipient_branch_name ?? $transfer->branch_name ?? '—',
+                'account' => $transfer->recipient_account_number ?? $transfer->account_number ?? '—',
+                'account_label' => $transfer->recipient_account_label ?? $transfer->bank_account_name ?? 'Divisional Treasury Fund',
+                'authorized' => $transfer->authorized_by_name ? $transfer->authorized_by_name . ' (' . ($transfer->authorizer_role ?? 'Zonal Treasurer') . ')' : 'Zonal Treasurer',
+                'purpose' => $transfer->purpose_description,
+                'subtitle' => 'Fund disbursement for ' . ($transfer->target_zone_name ?? 'Division'),
+                'receipt_url' => $transfer->receipt_url ?? null,
+            ],
+        ]);
+    }
+
+    /** Serve the receipt uploaded with this zone's allocation. */
+    public function downloadreceipt($id = null) {
+        $this->requireZonalTreasurer();
+        $zonalId = (int) ($_SESSION['zonal_id'] ?? 0);
+        $transfer = $this->model('ZoneFundModel')->find($zonalId, (int) $id);
+        if (!$transfer) {
+            http_response_code(404);
+            exit('Transfer not found in your zone.');
+        }
+        $path = FinanceReceiptStorage::resolvePath($transfer->receipt_url ?? null);
+        if (!$path) {
+            http_response_code(404);
+            exit('The receipt was not found.');
+        }
+        $mime = (new finfo(FILEINFO_MIME_TYPE))->file($path);
+        if (!in_array($mime, ['application/pdf', 'image/jpeg', 'image/png'], true)) {
+            http_response_code(415);
+            exit('The receipt file type is not supported.');
+        }
+        $extension = strtolower((string) pathinfo($path, PATHINFO_EXTENSION));
+        header('Content-Type: ' . $mime);
+        header('Content-Disposition: inline; filename="allocation-' . (int) $id . '.' . $extension . '"');
+        header('Content-Length: ' . filesize($path));
+        header('Cache-Control: private, no-store, max-age=0');
+        header('Pragma: no-cache');
+        header('X-Content-Type-Options: nosniff');
+        readfile($path);
+        exit;
     }
 
     public function exportledger() {

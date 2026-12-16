@@ -360,6 +360,8 @@ class Club extends Controller {
 
         $clubId = (int) ($_SESSION['club_id'] ?? 0);
         $eventModel = $this->model('EventModel');
+        $club = $this->model('ClubModel')->findById($clubId);
+        $clubName = trim((string) ($club->club_name ?? '')) ?: 'Your club';
 
         $statusMap = [
             'PendingApproval' => ['Pending Approval', 'pending'],
@@ -376,8 +378,11 @@ class Club extends Controller {
                 'id'           => (int) $ev->event_id,
                 'title'        => $ev->title ?? '',
                 'date'         => $start ? date('M d, Y g:i A', $start) : '—',
+                'raw_date'     => $start ? date('Y-m-d', $start) : '',
+                'raw_time'     => $start ? date('H:i', $start) : '',
                 'location'     => $ev->location ?? '—',
                 'type'         => $ev->event_type ?? '—',
+                'budget'       => $ev->budget !== null ? (float) $ev->budget : null,
                 'submitted_by' => trim(($ev->creator_name ?? '') . ' (' . ($ev->creator_role ?? '') . ')'),
                 'status'       => $label,
                 'status_key'   => $key,
@@ -389,7 +394,7 @@ class Club extends Controller {
         $data = $this->shell(
             'Club Events - YouthNexus Pulse',
             'Club Events',
-            'Events organised by Gampaha Youth Development Club.',
+            'Events organised by ' . $clubName . '.',
             'club/events'
         );
         $data['stats'] = [
@@ -398,6 +403,7 @@ class Club extends Controller {
             'completed' => $counts['Completed'],
         ];
         $data['clubEvents'] = $clubEvents;
+        $data['club_name'] = $clubName;
         $data['can_approve'] = ($this->roleKey() === 'president');
         $data['can_create'] = ($this->roleKey() === 'secretary');
         $data['csrf_token'] = $_SESSION['csrf_token'];
@@ -425,8 +431,13 @@ class Club extends Controller {
         $time     = trim($_POST['time'] ?? '');
         $location = trim($_POST['location'] ?? '');
         $type     = trim($_POST['type'] ?? '');
-        if ($title === '' || $date === '' || $time === '' || $location === '' || $type === '') {
+        $budget   = trim($_POST['budget'] ?? '');
+        if ($title === '' || $date === '' || $time === '' || $location === '' || $type === '' || $budget === '') {
             $this->setFlash('error', 'All fields are required.');
+            $this->redirect('club/events');
+        }
+        if (!is_numeric($budget) || (float) $budget <= 0) {
+            $this->setFlash('error', 'Enter a valid budget amount.');
             $this->redirect('club/events');
         }
 
@@ -440,7 +451,7 @@ class Club extends Controller {
         $club = $this->model('ClubModel')->findById($clubId);
         $eventId = $this->model('EventModel')->createClubEvent(
             $clubId, (int) ($club->division_id ?? 0), (int) $_SESSION['user_id'],
-            substr($title, 0, 150), $type, $location,
+            substr($title, 0, 150), $type, $location, (float) $budget,
             date('Y-m-d H:i:s', $start), date('Y-m-d H:i:s', $start + 7200)
         );
         $this->model('AuditLogModel')->log($_SESSION['user_id'], 'CREATE_EVENT', 'Event', $eventId, "Created '{$title}'");
@@ -487,6 +498,115 @@ class Club extends Controller {
     }
 
     /**
+     * Secretary edits a club event. Pending events update in place; approved or
+     * rejected events return to the president's approval queue.
+     */
+    public function updateEvent() {
+        $this->requireRoles(['secretary']);
+
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            $this->redirect('club/events');
+        }
+        if (!$this->verifyCsrf()) {
+            $this->setFlash('error', 'Invalid request. Please try again.');
+            $this->redirect('club/events');
+        }
+
+        $eventId = (int) ($_POST['event_id'] ?? 0);
+        if ($eventId < 1) {
+            $this->setFlash('error', 'Invalid event.');
+            $this->redirect('club/events');
+        }
+
+        $title    = trim($_POST['title'] ?? '');
+        $date     = trim($_POST['date'] ?? '');
+        $time     = trim($_POST['time'] ?? '');
+        $location = trim($_POST['location'] ?? '');
+        $type     = trim($_POST['type'] ?? '');
+        $budget   = trim($_POST['budget'] ?? '');
+        if ($title === '' || $date === '' || $time === '' || $location === '' || $type === '' || $budget === '') {
+            $this->setFlash('error', 'All fields are required.');
+            $this->redirect('club/events');
+        }
+        if (!is_numeric($budget) || (float) $budget <= 0) {
+            $this->setFlash('error', 'Enter a valid budget amount.');
+            $this->redirect('club/events');
+        }
+
+        $start = strtotime($date . ' ' . $time);
+        if (!$start || $start <= time()) {
+            $this->setFlash('error', 'Event date must be in the future.');
+            $this->redirect('club/events');
+        }
+
+        $clubId = (int) ($_SESSION['club_id'] ?? 0);
+        $result = $this->model('EventModel')->updateClubEvent(
+            $clubId,
+            $eventId,
+            [
+                'title'    => substr($title, 0, 150),
+                'type'     => substr($type, 0, 50),
+                'location' => $location,
+                'start'    => date('Y-m-d H:i:s', $start),
+                'end'      => date('Y-m-d H:i:s', $start + 7200),
+                'budget'   => (float) $budget,
+            ],
+            (int) $_SESSION['user_id']
+        );
+        if (empty($result['updated'])) {
+            $this->setFlash('error', ($result['reason'] ?? '') === 'invalid_status'
+                ? 'This event cannot be edited in its current state.'
+                : 'Event not found in your club.');
+            $this->redirect('club/events');
+        }
+
+        $this->setFlash('success', !empty($result['was_pending'])
+            ? 'Pending event updated.'
+            : 'Event updated and sent back to the president for approval.');
+        $this->redirect('club/events');
+    }
+
+    /**
+     * Secretary deletes a rejected club event. Refused when attendance or RSVP
+     * responses still reference it.
+     */
+    public function deleteEvent() {
+        $this->requireRoles(['secretary']);
+
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            $this->redirect('club/events');
+        }
+        if (!$this->verifyCsrf()) {
+            $this->setFlash('error', 'Invalid request. Please try again.');
+            $this->redirect('club/events');
+        }
+
+        $eventId = (int) ($_POST['event_id'] ?? 0);
+        if ($eventId < 1) {
+            $this->setFlash('error', 'Invalid event.');
+            $this->redirect('club/events');
+        }
+
+        $clubId = (int) ($_SESSION['club_id'] ?? 0);
+        $result = $this->model('EventModel')->deleteClubEvent($clubId, $eventId, (int) $_SESSION['user_id']);
+        if (empty($result['deleted'])) {
+            if (!empty($result['blockers'])) {
+                $labels = array_map(
+                    static fn($b) => $b['table'] . ' (' . $b['count'] . ')',
+                    $result['blockers']
+                );
+                $this->setFlash('error', 'Cannot delete — this event is still referenced by ' . implode(', ', $labels) . '.');
+            } else {
+                $this->setFlash('error', 'Rejected event not found in your club.');
+            }
+            $this->redirect('club/events');
+        }
+
+        $this->setFlash('success', 'Rejected event deleted.');
+        $this->redirect('club/events');
+    }
+
+    /**
      * Club attendance (C5 mock, club-scoped). Secretary marks attendance
      * (event list, CSV bulk OR single entry, start/end time + remarks,
      * unlisted members default to absent); members see their own summary.
@@ -504,11 +624,13 @@ class Club extends Controller {
 
         $clubId = (int) ($_SESSION['club_id'] ?? 0);
         $attModel = $this->model('AttendanceModel');
+        $club = $this->model('ClubModel')->findById($clubId);
+        $clubName = trim((string) ($club->club_name ?? '')) ?: 'Your club';
 
         $data = $this->shell(
             'Club Attendance - YouthNexus Pulse',
             'Club Attendance',
-            'Attendance records of Gampaha Youth Development Club.',
+            'Attendance records of ' . $clubName . '.',
             'club/attendance'
         );
         $data['csrf_token'] = $_SESSION['csrf_token'];
@@ -603,6 +725,17 @@ class Club extends Controller {
 
         $entries = [];
         if (!empty($_FILES['csv']['tmp_name']) && $_FILES['csv']['error'] === UPLOAD_ERR_OK) {
+            if ((int) ($_FILES['csv']['size'] ?? 0) > 5242880) {
+                $this->setFlash('error', 'The attendance sheet must be no larger than 5 MB.');
+                $this->redirect('club/attendance');
+            }
+            $csvName = strtolower(pathinfo((string) ($_FILES['csv']['name'] ?? ''), PATHINFO_EXTENSION));
+            $csvMime = (new finfo(FILEINFO_MIME_TYPE))->file($_FILES['csv']['tmp_name']);
+            if ($csvName !== 'csv'
+                || !in_array($csvMime, ['text/csv', 'text/plain', 'application/csv', 'application/vnd.ms-excel'], true)) {
+                $this->setFlash('error', 'Upload a CSV file for the attendance sheet.');
+                $this->redirect('club/attendance');
+            }
             $entries = $this->parseAttendanceCsv($_FILES['csv']['tmp_name'], $clubId);
             if ($entries === null) {
                 $this->setFlash('error', 'Could not read the CSV file.');
@@ -635,6 +768,141 @@ class Club extends Controller {
         }
         $this->setFlash($saved > 0 ? 'success' : 'error', $msg);
         $this->redirect('club/attendance');
+    }
+
+    /**
+     * Secretary session list: every club event with attendance counts.
+     */
+    public function attendanceSessions() {
+        $this->requireRoles(['secretary']);
+
+        $clubId = (int) ($_SESSION['club_id'] ?? 0);
+        $attModel = $this->model('AttendanceModel');
+        $club = $this->model('ClubModel')->findById($clubId);
+        $clubName = trim((string) ($club->club_name ?? '')) ?: 'Your club';
+
+        $data = $this->shell(
+            'Attendance Sessions - YouthNexus Pulse',
+            'Attendance Sessions',
+            'Per-session attendance of ' . $clubName . '.',
+            'club/attendanceSessions'
+        );
+        $data['flash'] = $this->pullFlash();
+
+        $sessions = [];
+        $present = 0;
+        $recorded = 0;
+        foreach ($attModel->getClubSessionList($clubId) as $s) {
+            $p = (int) ($s->present ?? 0);
+            $r = (int) ($s->recorded ?? 0);
+            $present += $p;
+            $recorded += $r;
+            $start = strtotime((string) ($s->start_datetime ?? ''));
+            $sessions[] = [
+                'id'       => (int) $s->event_id,
+                'title'    => $s->title ?? '',
+                'date'     => $start ? date('M d, Y', $start) : '—',
+                'status'   => $s->status ?? '',
+                'present'  => $p,
+                'absent'   => (int) ($s->absent ?? 0),
+                'recorded' => $r,
+                'rate'     => $r > 0 ? (int) round($p * 100 / $r) . '%' : '—',
+            ];
+        }
+        $data['sessions'] = $sessions;
+        $data['summary'] = [
+            'sessions' => count($sessions),
+            'recorded' => $recorded,
+            'rate'     => $recorded > 0 ? (int) round($present * 100 / $recorded) . '%' : '—',
+        ];
+        $this->view('club/attendance-sessions', $data);
+    }
+
+    /**
+     * Secretary session detail: per-member roster for one club event.
+     */
+    public function attendanceSession($id = null) {
+        $this->requireRoles(['secretary']);
+
+        $clubId = (int) ($_SESSION['club_id'] ?? 0);
+        $attModel = $this->model('AttendanceModel');
+        $event = $attModel->getClubEventInScope($clubId, (int) $id);
+        if (!$event) {
+            $this->redirect('club/attendanceSessions');
+        }
+
+        $data = $this->shell(
+            'Attendance Session - YouthNexus Pulse',
+            $event->title ?? 'Attendance Session',
+            'Per-member record for one club session.',
+            'club/attendanceSession'
+        );
+        $data['flash'] = $this->pullFlash();
+
+        $roster = [];
+        $present = 0;
+        $recorded = 0;
+        foreach ($attModel->getClubEventRoster($clubId, (int) $event->event_id) as $r) {
+            $st = $r->att_status ?? 'Unmarked';
+            $isPresent = $st === 'Present';
+            if ($st !== 'Unmarked') {
+                $recorded++;
+                if ($isPresent) {
+                    $present++;
+                }
+            }
+            $roster[] = [
+                'name'      => trim(($r->first_name ?? '') . ' ' . ($r->last_name ?? '')),
+                'status'    => $st,
+                'check_in'  => $st === 'Unmarked' ? '—' : (string) ($r->check_in_time ?? '—'),
+                'check_out' => $st === 'Unmarked' ? '—' : (string) ($r->check_out_time ?? '—'),
+                'remark'    => (string) ($r->remark ?? '—'),
+            ];
+        }
+        $start = strtotime((string) ($event->start_datetime ?? ''));
+        $data['session'] = [
+            'id'       => (int) $event->event_id,
+            'title'    => $event->title ?? '',
+            'date'     => $start ? date('M d, Y', $start) : '—',
+            'status'   => $event->status ?? '',
+            'present'  => $present,
+            'recorded' => $recorded,
+            'rate'     => $recorded > 0 ? (int) round($present * 100 / $recorded) . '%' : '—',
+        ];
+        $data['roster'] = $roster;
+        $this->view('club/attendance-session', $data);
+    }
+
+    /**
+     * Secretary downloads one session roster as CSV.
+     */
+    public function exportAttendanceSession($id = null) {
+        $this->requireRoles(['secretary']);
+
+        $clubId = (int) ($_SESSION['club_id'] ?? 0);
+        $attModel = $this->model('AttendanceModel');
+        $event = $attModel->getClubEventInScope($clubId, (int) $id);
+        if (!$event) {
+            $this->redirect('club/attendanceSessions');
+        }
+        $roster = $attModel->getClubEventRoster($clubId, (int) $event->event_id);
+
+        header('Content-Type: text/csv; charset=UTF-8');
+        header('Content-Disposition: attachment; filename="club-attendance-' . (int) $event->event_id . '-' . date('Y-m-d') . '.csv"');
+        $output = fopen('php://output', 'w');
+        fputcsv($output, ['Member', 'Status', 'Check-in', 'Check-out', 'Remark']);
+        foreach ($roster as $r) {
+            $st = $r->att_status ?? 'Unmarked';
+            fputcsv($output, [
+                CsvSecurity::cell(trim(($r->first_name ?? '') . ' ' . ($r->last_name ?? ''))),
+                CsvSecurity::cell($st),
+                CsvSecurity::cell($st === 'Unmarked' ? '—' : (string) ($r->check_in_time ?? '—')),
+                CsvSecurity::cell($st === 'Unmarked' ? '—' : (string) ($r->check_out_time ?? '—')),
+                CsvSecurity::cell((string) ($r->remark ?? '—')),
+            ]);
+        }
+        fclose($output);
+        exit;
     }
 
     private function combineEventTime($eventStart, $hhmm) {
@@ -698,6 +966,8 @@ class Club extends Controller {
 
         $clubId = (int) ($_SESSION['club_id'] ?? 0);
         $assetModel = $this->model('ClubAssetModel');
+        $club = $this->model('ClubModel')->findById($clubId);
+        $clubName = trim((string) ($club->club_name ?? '')) ?: 'Your club';
 
         $assets = [];
         foreach ($assetModel->getInventory($clubId) as $s) {
@@ -743,7 +1013,7 @@ class Club extends Controller {
         $data = $this->shell(
             'Club Assets — YouthNexus Pulse',
             'Club Assets',
-            'Inventory held by Gampaha Youth Development Club.',
+            'Inventory held by ' . $clubName . '.',
             'club/assets'
         );
         $data['stats'] = [
@@ -752,13 +1022,17 @@ class Club extends Controller {
             'open_requests' => $summary['open_requests'],
         ];
         $data['assets'] = $assets;
+        $data['transfers'] = $assetModel->getTransferHistory($clubId);
         $data['can_transfer'] = ($this->roleKey() === 'treasurer');
         $data['can_register'] = ($this->roleKey() === 'secretary');
+        $data['can_edit'] = ($this->roleKey() === 'secretary');
         $data['can_request'] = ($this->roleKey() === 'treasurer');
         $data['divisionRequests'] = $requests;
         $data['catalog'] = $catalog;
         $data['categories'] = array_keys($categories);
         $data['custodians'] = $custodians;
+        $data['club_name'] = $clubName;
+        $data['club_id'] = $clubId;
         $data['csrf_token'] = $_SESSION['csrf_token'];
         $data['flash'] = $this->pullFlash();
 
@@ -857,6 +1131,85 @@ class Club extends Controller {
     }
 
     /**
+     * Secretary corrects the quantity of a stocked item.
+     */
+    public function adjustAsset() {
+        $this->requireRoles(['secretary']);
+
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            $this->redirect('club/assets');
+        }
+        if (!$this->verifyCsrf()) {
+            $this->setFlash('error', 'Invalid request. Please try again.');
+            $this->redirect('club/assets');
+        }
+
+        $itemId = (int) ($_POST['catalog_item_id'] ?? 0);
+        $quantity = $_POST['quantity'] ?? '';
+        $reason = substr(trim($_POST['reason'] ?? ''), 0, 500);
+
+        if ($itemId < 1 || $quantity === '' || !is_numeric($quantity) || (int) $quantity < 0 || $reason === '') {
+            $this->setFlash('error', 'Enter a valid quantity and an adjustment reason.');
+            $this->redirect('club/assets');
+        }
+
+        try {
+            $this->model('ClubAssetModel')->adjustStock(
+                (int) ($_SESSION['club_id'] ?? 0),
+                $itemId,
+                (int) $quantity,
+                (int) ($_SESSION['user_id'] ?? 0),
+                $reason
+            );
+        } catch (Throwable $e) {
+            $this->setFlash('error', $e instanceof InvalidArgumentException || $e instanceof RuntimeException
+                ? $e->getMessage()
+                : 'The asset update could not be saved.');
+            $this->redirect('club/assets');
+        }
+
+        $this->setFlash('success', 'Inventory quantity updated.');
+        $this->redirect('club/assets');
+    }
+
+    /**
+     * Secretary removes a zero-stock inventory record.
+     */
+    public function deleteAsset() {
+        $this->requireRoles(['secretary']);
+
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            $this->redirect('club/assets');
+        }
+        if (!$this->verifyCsrf()) {
+            $this->setFlash('error', 'Invalid request. Please try again.');
+            $this->redirect('club/assets');
+        }
+
+        $itemId = (int) ($_POST['catalog_item_id'] ?? 0);
+        if ($itemId < 1) {
+            $this->setFlash('error', 'Select a valid inventory item.');
+            $this->redirect('club/assets');
+        }
+
+        try {
+            $this->model('ClubAssetModel')->removeStock(
+                (int) ($_SESSION['club_id'] ?? 0),
+                $itemId,
+                (int) ($_SESSION['user_id'] ?? 0)
+            );
+        } catch (Throwable $e) {
+            $this->setFlash('error', $e instanceof InvalidArgumentException || $e instanceof RuntimeException
+                ? $e->getMessage()
+                : 'The inventory record could not be removed.');
+            $this->redirect('club/assets');
+        }
+
+        $this->setFlash('success', 'Inventory record removed.');
+        $this->redirect('club/assets');
+    }
+
+    /**
      * Club fund ledger (D5: real ledger scoped to the member's club).
      */
     public function ledger() {
@@ -870,6 +1223,8 @@ class Club extends Controller {
         $ledgerModel = $this->model('ClubLedgerModel');
         $ledger = $ledgerModel->ensureClubLedger($clubId);
         $summary = $ledgerModel->getSummary((int) $ledger->ledger_id);
+        $club = $this->model('ClubModel')->findById($clubId);
+        $clubName = trim((string) ($club->club_name ?? '')) ?: 'Your club';
 
         $running = 0.0;
         $transactions = [];
@@ -898,7 +1253,7 @@ class Club extends Controller {
         $data = $this->shell(
             'Club Ledger — YouthNexus Pulse',
             'Club Ledger',
-            'Fund position of Gampaha Youth Development Club.',
+            'Fund position of ' . $clubName . '.',
             'club/ledger'
         );
         $data['stats'] = [
@@ -907,6 +1262,7 @@ class Club extends Controller {
             'expenses' => $money($summary['expenses']),
         ];
         $data['transactions'] = $transactions;
+        $data['club_name'] = $clubName;
         $data['can_log'] = ($this->roleKey() === 'treasurer');
         $data['csrf_token'] = $_SESSION['csrf_token'];
         $data['flash'] = $this->pullFlash();
@@ -997,5 +1353,41 @@ class Club extends Controller {
         }
         $this->setFlash('success', 'Void request sent to the Divisional Treasurer.');
         $this->redirect('club/ledger');
+    }
+
+    /**
+     * Treasurer downloads the club ledger as CSV (parity with the divisional
+     * ledger export).
+     */
+    public function exportLedger() {
+        $this->requireRoles(['president', 'treasurer']);
+
+        $clubId = (int) ($_SESSION['club_id'] ?? 0);
+        $ledgerModel = $this->model('ClubLedgerModel');
+        $ledger = $ledgerModel->ensureClubLedger($clubId);
+        $entries = $ledgerModel->getEntries((int) $ledger->ledger_id);
+
+        header('Content-Type: text/csv; charset=UTF-8');
+        header('Content-Disposition: attachment; filename="club-ledger-' . date('Y-m-d') . '.csv"');
+        $output = fopen('php://output', 'w');
+        fputcsv($output, ['Date', 'Reference', 'Description', 'Category', 'Type', 'Amount (LKR)', 'Balance (LKR)', 'Status', 'Reconciled']);
+
+        $running = 0.0;
+        foreach ($entries as $entry) {
+            $amount = (float) $entry->amount;
+            $running += $entry->type === 'Income' ? $amount : -$amount;
+            fputcsv($output, [
+                CsvSecurity::cell((string) $entry->date),
+                CsvSecurity::cell('LGR-' . str_pad((string) $entry->entry_id, 4, '0', STR_PAD_LEFT)),
+                CsvSecurity::cell((string) ($entry->description ?? '')),
+                CsvSecurity::cell((string) ($entry->category ?? '')),
+                CsvSecurity::cell((string) $entry->type),
+                number_format($amount, 2, '.', ''),
+                number_format($running, 2, '.', ''),
+                CsvSecurity::cell(!empty($entry->has_pending_void) ? 'Void Requested' : (string) $entry->status),
+                (int) $entry->reconciled === 1 ? 'Yes' : 'No',
+            ]);
+        }
+        fclose($output);
     }
 }
