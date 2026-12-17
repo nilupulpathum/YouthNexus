@@ -124,8 +124,8 @@ class ZoneFundModel extends Model {
         return [
             'quarter_label' => 'Q' . $quarter . ' ' . $year,
             'quarter_total' => (float) ($quarterTotal->total ?? 0),
-            'in_flight_count' => (int)$inFlight->count_pending,
-            'in_flight_total' => (float)$inFlight->total,
+            'in_flight_count' => (int) ($inFlight->count_pending ?? $inFlight->cnt ?? 0),
+            'in_flight_total' => (float) ($inFlight->total ?? 0),
             'budget_cap' => $receivedTotal,
             'year_total' => $allocatedTotal,
             'remaining_budget' => (float) ($ledger->current_balance ?? 0),
@@ -324,5 +324,196 @@ class ZoneFundModel extends Model {
             }
             throw $exception;
         }
+    }
+
+    /**
+     * Incoming National -> Zonal transfers awaiting receipt confirmation.
+     *
+     * Rows without the 'NationalFundDispatched' marker are legacy stragglers
+     * settled by database/migrate_national_receipt_two_phase.php and are
+     * deliberately excluded.
+     */
+    public function incomingNationalFunds(int $zonalId): array {
+        return $this->resultSet(
+            "SELECT f.*,
+                    CONCAT_WS(' ', u.first_name, u.last_name) AS authorized_by_name,
+                    ba.bank_name AS source_bank_name,
+                    ba.branch_name AS source_branch_name
+             FROM FundAllocation f
+             LEFT JOIN User u ON u.user_id = f.authorized_by
+             LEFT JOIN BankAccount ba ON ba.bank_account_id = f.source_bank_account_id
+             WHERE f.from_level = 'National' AND f.to_level = 'Zonal' AND f.to_id = ?
+               AND f.status = 'Processing'
+               AND EXISTS (SELECT 1 FROM AuditLog a
+                           WHERE a.target_entity = 'FundAllocation'
+                             AND a.target_id = f.allocation_id
+                             AND a.action_type = 'NationalFundDispatched')
+             ORDER BY f.allocation_id DESC",
+            [$zonalId]
+        );
+    }
+
+    /**
+     * Completed national disbursements with their confirmation timestamp.
+     */
+    public function nationalReceiptHistory(int $zonalId): array {
+        return $this->resultSet(
+            "SELECT f.*,
+                    (SELECT MAX(a.timestamp) FROM AuditLog a
+                     WHERE a.target_entity = 'FundAllocation'
+                       AND a.target_id = f.allocation_id
+                       AND a.action_type = 'ZonalFundReceived') AS received_at
+             FROM FundAllocation f
+             WHERE f.from_level = 'National' AND f.to_level = 'Zonal' AND f.to_id = ?
+               AND f.status = 'Completed'
+             ORDER BY f.transfer_date DESC, f.allocation_id DESC",
+            [$zonalId]
+        );
+    }
+
+    /**
+     * Two-phase settlement of a National -> Zonal allocation.
+     *
+     * The zone treasurer confirms the bank-verified amount; only then is the
+     * zonal ledger credited and the allocation flipped to Completed. Any
+     * failed guard rolls the whole transaction back.
+     */
+    public function confirmNationalReceipt(
+        int $zonalId, int $id, int $user, string $actualInput, string $receiptReference
+    ): void {
+        $pdo = Database::getInstance()->getConnection();
+        $pdo->beginTransaction();
+        try {
+            // 1. Actor guard: active ZonalTreasurer bound to this zone (under lock).
+            if (!$this->single(
+                "SELECT user_id FROM User WHERE user_id = ? AND role = 'ZonalTreasurer'
+                 AND status = 'Active' AND zonal_id = ? FOR UPDATE",
+                [$user, $zonalId]
+            )) {
+                throw new RuntimeException('Your zonal assignment is no longer valid.');
+            }
+
+            // 2. Row guard: national scope, Processing, dispatch marker present.
+            $f = $this->single(
+                "SELECT f.* FROM FundAllocation f
+                 WHERE f.allocation_id = ? AND f.from_level = 'National'
+                   AND f.to_level = 'Zonal' AND f.to_id = ? AND f.status = 'Processing'
+                   AND EXISTS (SELECT 1 FROM AuditLog a
+                               WHERE a.target_entity = 'FundAllocation'
+                                 AND a.target_id = f.allocation_id
+                                 AND a.action_type = 'NationalFundDispatched')
+                 FOR UPDATE",
+                [$id, $zonalId]
+            );
+            if (!$f || (float) $f->amount <= 0) {
+                throw new RuntimeException('This disbursement is not awaiting receipt in your zone.');
+            }
+
+            // 3. Amount guard: cents-exact match with the verified bank figure.
+            if ($this->moneyCents($actualInput) !== $this->moneyCents((string) $f->amount)) {
+                throw new RuntimeException(
+                    'The verified bank receipt does not equal the disbursement amount.'
+                    . ' No ledger credit was posted.'
+                );
+            }
+
+            // 4. Receipt reference is mandatory evidence.
+            $receiptReference = trim($receiptReference);
+            if ($receiptReference === '' || strlen($receiptReference) > 150) {
+                throw new InvalidArgumentException('Enter the bank statement or receipt reference.');
+            }
+
+            // 5. Zonal ledger must exist (created on demand, one per zone).
+            $ledger = $this->ensureZoneLedger($zonalId);
+            if (!$ledger) {
+                throw new RuntimeException('An active zonal ledger is required.');
+            }
+            $ledger = $this->single(
+                "SELECT ledger_id, current_balance FROM Ledger WHERE ledger_id = ? FOR UPDATE",
+                [(int) $ledger->ledger_id]
+            );
+            if (!$ledger) {
+                throw new RuntimeException('An active zonal ledger is required.');
+            }
+
+            // 6. Sender-integrity guard: exactly ONE approved national debit and
+            //    no zonal income yet. This also makes replay impossible.
+            $entries = $this->resultSet(
+                "SELECT le.*, l.owner_type, l.owner_level, l.owner_id
+                 FROM LedgerEntry le JOIN Ledger l ON l.ledger_id = le.ledger_id
+                 WHERE le.allocation_id = ? FOR UPDATE",
+                [$id]
+            );
+            if (count($entries) !== 1
+                || $entries[0]->type !== 'Expense'
+                || $entries[0]->status !== 'Approved'
+                || $entries[0]->owner_level !== 'National'
+                || $this->moneyCents((string) $entries[0]->amount)
+                    !== $this->moneyCents((string) $f->amount)) {
+                throw new RuntimeException(
+                    'The national ledger does not match this disbursement.'
+                    . ' Contact an administrator.'
+                );
+            }
+
+            // 7. Recipient income entry (same category as the historical credit).
+            $this->query(
+                "INSERT INTO LedgerEntry (
+                    ledger_id, amount, type, category, description, status,
+                    date, created_by, allocation_id
+                 ) VALUES (?, ?, 'Income', 'National Grant / Zonal Allocation',
+                           ?, 'Approved', CURDATE(), ?, ?)",
+                [
+                    (int) $ledger->ledger_id,
+                    $f->amount,
+                    'Confirmed receipt from NYSC National (' . $f->reference_no
+                        . '); bank receipt: ' . $receiptReference
+                        . ' - ' . $f->purpose_description,
+                    $user,
+                    $id,
+                ]
+            );
+
+            // 8. Guarded credit + guarded status flip; both must affect one row.
+            if ($this->query(
+                    "UPDATE Ledger SET current_balance = current_balance
+                      + CAST(? AS DECIMAL(15,2)) WHERE ledger_id = ? AND status = 'Active'",
+                    [$f->amount, (int) $ledger->ledger_id]
+                )->rowCount() !== 1
+                || $this->query(
+                    "UPDATE FundAllocation SET status = 'Completed'
+                     WHERE allocation_id = ? AND status = 'Processing'",
+                    [$id]
+                )->rowCount() !== 1) {
+                throw new RuntimeException('The allocation or zonal ledger changed. No credit was posted.');
+            }
+
+            // 9. Settlement audit row (also the "confirmed at" timestamp source).
+            $this->query(
+                "INSERT INTO AuditLog (actor_user_id, action_type, target_entity, target_id, details)
+                 VALUES (?, 'ZonalFundReceived', 'FundAllocation', ?, ?)",
+                [$user, $id,
+                 'Fund receipt confirmed; zonal ledger credited. Bank reference: '
+                 . $receiptReference]
+            );
+
+            $pdo->commit();
+        } catch (Throwable $exception) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $exception;
+        }
+    }
+
+    /**
+     * Integer-cents comparison shared with the divisional implementation.
+     */
+    private function moneyCents(string $input): int {
+        $input = trim($input);
+        if (!preg_match('/^([0-9]{1,13})(?:\.([0-9]{1,2}))?$/D', $input, $m)) {
+            throw new InvalidArgumentException('Enter the verified amount with at most two decimal places.');
+        }
+        return (int) $m[1] * 100 + (int) str_pad($m[2] ?? '', 2, '0');
     }
 }

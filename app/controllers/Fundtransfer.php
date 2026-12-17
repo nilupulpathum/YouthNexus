@@ -321,7 +321,7 @@ class Fundtransfer extends Controller {
                     'success'     => true,
                     'transfer_id' => $newId,
                     'reference'   => $reference,
-                    'message'     => 'Fund allocation authorized successfully. Ledger entries generated.',
+                    'message'     => 'Fund allocation dispatched. The zone must confirm the bank receipt before its ledger is credited.',
                     'redirect'    => ROOT . '/fundtransfer',
                 ]);
                 exit();

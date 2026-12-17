@@ -95,6 +95,8 @@ class Zonaltreasurer extends Controller {
             'divisionAccounts' => $model->getDivisionRecipientAccounts($zonalId),
             'filters' => $filters, 'nextReference' => $model->generateReferenceNumber(),
             'csrf_token' => $_SESSION['zonal_fund_csrf'],
+            'incomingNational' => $model->incomingNationalFunds($zonalId),
+            'nationalHistory' => $model->nationalReceiptHistory($zonalId),
             'receiptIssues' => $this->model('DivisionalReceiptModel')->receiptIssues('Fund',$zonalId,true),
             'receiptIssueFlash' => $this->pullTreasurerFlash(),
         ];
@@ -177,6 +179,38 @@ class Zonaltreasurer extends Controller {
         $this->requireZonalTreasurer();
         header('Content-Type: application/json');
         echo json_encode(['success' => true, 'reference' => $this->model('ZoneFundModel')->generateReferenceNumber()]);
+    }
+
+    /**
+     * Confirm receipt of a National -> Zonal fund disbursement (POST).
+     * Zonal mirror of the divisional receiving-side approval flow.
+     */
+    public function confirmnationalreceipt($id = null) {
+        $this->requireZonalTreasurer();
+
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST'
+            || empty($_SESSION['zonal_fund_csrf'])
+            || !is_string($_POST['csrf_token'] ?? null)
+            || !hash_equals($_SESSION['zonal_fund_csrf'], $_POST['csrf_token'])) {
+            $this->treasurerFlash('error', 'Refresh the page before confirming this receipt.');
+            $this->redirect('zonaltreasurer/allocate');
+        }
+
+        try {
+            $this->model('ZoneFundModel')->confirmNationalReceipt(
+                (int) ($_SESSION['zonal_id'] ?? 0),
+                (int) $id,
+                (int) $_SESSION['user_id'],
+                (string) ($_POST['actual_amount'] ?? ''),
+                (string) ($_POST['receipt_reference'] ?? '')
+            );
+            $_SESSION['zonal_fund_csrf'] = bin2hex(random_bytes(32));
+            $this->treasurerFlash('success', 'Fund receipt confirmed. The zonal ledger has been credited.');
+        } catch (Throwable $e) {
+            $this->treasurerFlash('error', $e->getMessage());
+        }
+
+        $this->redirect('zonaltreasurer/allocate');
     }
 
     /**
