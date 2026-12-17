@@ -5,11 +5,12 @@ class ManageEvents extends Controller {
     /**
      * Enforce authentication and authorized role (DivisionalSecretary or NYSCAdministrator).
      */
-    private function requireAuth() {
+    private function requireAuth(bool $readOnly = false) {
         if (empty($_SESSION['user_id'])) {
             $this->redirect('auth/signin');
         }
         $allowed = ['DivisionalSecretary', 'NYSCAdministrator'];
+        if ($readOnly) $allowed = array_merge($allowed, ['DivisionalCoordinator', 'DivisionalTreasurer']);
         if (!in_array($_SESSION['user_role'] ?? '', $allowed)) {
             $this->redirect('home');
         }
@@ -29,7 +30,7 @@ class ManageEvents extends Controller {
     // LIST: Manage Events page
     // ---------------------------------------------------------------
     public function index() {
-        $this->requireAuth();
+        $this->requireAuth(true);
 
         if (empty($_SESSION['csrf_token'])) {
             $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
@@ -37,11 +38,14 @@ class ManageEvents extends Controller {
 
         $userRole    = $_SESSION['user_role'] ?? '';
         $isNyscAdmin = ($userRole === 'NYSCAdministrator');
+        $readOnly = in_array($userRole, ['DivisionalCoordinator', 'DivisionalTreasurer'], true);
+        if ($readOnly && (int)($_SESSION['division_id'] ?? 0) < 1) { http_response_code(403); exit('Division assignment required.'); }
         $divisionId  = (int)($_SESSION['division_id'] ?? 0);
         $eventModel  = $this->model('EventModel');
 
         // Extract query filters
         $filters = [
+            'division_only'  => $readOnly,
             'search'         => trim($_GET['search'] ?? ''),
             'status'         => trim($_GET['status'] ?? 'All'),
             'event_type'     => trim($_GET['event_type'] ?? ''),
@@ -84,6 +88,7 @@ class ManageEvents extends Controller {
             'division'      => $division,
             'event_types'   => $eventTypes,
             'is_nysc_admin' => $isNyscAdmin,
+            'read_only' => $readOnly,
             'csrf_token'    => $_SESSION['csrf_token'],
             'user_name'     => $_SESSION['user_name'] ?? ($isNyscAdmin ? 'N. Fernando' : 'Divisional Secretary'),
             'user_role'     => $userRole,
@@ -95,6 +100,11 @@ class ManageEvents extends Controller {
     // ---------------------------------------------------------------
     // CREATE: Handle Event creation (National or Divisional)
     // ---------------------------------------------------------------
+    public function approvals() {
+        require_once __DIR__ . '/EventApproval.php';
+        (new EventApproval())->workspace();
+    }
+
     public function create() {
         $this->requireAuth();
 
@@ -272,7 +282,7 @@ class ManageEvents extends Controller {
     // STATUS: View Event Details and Read-only Submission Status
     // ---------------------------------------------------------------
     public function status($id = null) {
-        $this->requireAuth();
+        $this->requireAuth(true);
 
         $eventId = (int)$id;
         if (!$eventId) {
@@ -285,6 +295,8 @@ class ManageEvents extends Controller {
 
         $userRole    = $_SESSION['user_role'] ?? '';
         $isNyscAdmin = ($userRole === 'NYSCAdministrator');
+        $readOnly = in_array($userRole, ['DivisionalCoordinator', 'DivisionalTreasurer'], true);
+        if ($readOnly && (int)($_SESSION['division_id'] ?? 0) < 1) { http_response_code(403); exit('Division assignment required.'); }
         $divisionId  = (int)($_SESSION['division_id'] ?? 0);
         $userId      = (int)($_SESSION['user_id'] ?? 0);
         $eventModel  = $this->model('EventModel');
@@ -299,7 +311,7 @@ class ManageEvents extends Controller {
         $hasAccess = false;
         if ($isNyscAdmin) {
             $hasAccess = true;
-        } elseif ($event->organizer_division_id === null && $event->organizer_club_id === null && $event->organizer_zonal_id === null) {
+        } elseif (!$readOnly && $event->organizer_division_id === null && $event->organizer_club_id === null && $event->organizer_zonal_id === null) {
             // National event is visible to all
             $hasAccess = true;
         } elseif ((int)$event->organizer_division_id === $divisionId) {
@@ -333,9 +345,9 @@ class ManageEvents extends Controller {
         }
 
         // Check if editable
-        $canEdit = $isNyscAdmin
+        $canEdit = !$readOnly && ($isNyscAdmin
             ? ((int)$event->created_by === $userId)
-            : (in_array($event->status, ['Draft', 'PendingApproval'], true) && (int)$event->created_by === $userId);
+            : (in_array($event->status, ['Draft', 'PendingApproval'], true) && (int)$event->created_by === $userId));
 
         $this->view('manageevents/status', [
             'title'         => htmlspecialchars($event->title) . ' — Event Status — YouthNexus',
@@ -344,14 +356,15 @@ class ManageEvents extends Controller {
             'targets'       => $targets,
             'target_map'    => $targetMap,
             'can_edit'      => $canEdit,
-            'can_delete_draft' => !$isNyscAdmin && $event->status === 'Draft' && (int)$event->created_by === $userId,
-            'can_submit_draft' => !$isNyscAdmin && $event->status === 'Draft' && (int)$event->created_by === $userId,
-            'can_withdraw' => !$isNyscAdmin && $event->status === 'PendingApproval' && (int)$event->created_by === $userId,
+            'can_delete_draft' => !$readOnly && !$isNyscAdmin && $event->status === 'Draft' && (int)$event->created_by === $userId,
+            'can_submit_draft' => !$readOnly && !$isNyscAdmin && $event->status === 'Draft' && (int)$event->created_by === $userId,
+            'can_withdraw' => !$readOnly && !$isNyscAdmin && $event->status === 'PendingApproval' && (int)$event->created_by === $userId,
             'can_request_cancellation' => !$isNyscAdmin
                 && $userRole === 'DivisionalSecretary'
                 && $event->status === 'Approved'
                 && (int) $event->organizer_division_id === $divisionId,
             'is_nysc_admin' => $isNyscAdmin,
+            'read_only' => $readOnly,
             'csrf_token'    => $_SESSION['csrf_token'],
             'user_name'     => $_SESSION['user_name'] ?? ($isNyscAdmin ? 'N. Fernando' : 'Divisional Secretary'),
             'user_role'     => $userRole,

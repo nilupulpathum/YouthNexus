@@ -42,26 +42,12 @@ class Divisionalassets extends Controller {
             exit('The division asset profile could not be loaded.');
         }
         // Use the same officer-scoped, read-only listing as the deletion review page.
-        $deletionRequests = [];
-        $deletionListingUnavailable = false;
-        try {
-            $deletionRequests = $this->model('ClubAssetCancellationModel')->listing(
-                (int) $_SESSION['user_id'], $divisionId, $_SESSION['user_role']
-            );
-        } catch (Throwable $exception) {
-            error_log('Asset deletion listing: ' . $exception->getMessage());
-            $deletionListingUnavailable = true;
-        }
         $this->view('divisionalassets/index', [
-            'deletionRequests' => $deletionRequests,
-            'deletionListingUnavailable' => $deletionListingUnavailable,
             'division' => $division,
             'summary' => $model->getSummary($divisionId),
             'catalog' => $model->getCatalog(),
             'clubs' => $model->getClubs($divisionId),
             'inventory' => $model->getInventory($divisionId),
-            'incomingAssets' => $this->model('DivisionalReceiptModel')->incomingAssets($divisionId),
-            'receiptIssues' => $this->model('DivisionalReceiptModel')->receiptIssues('Asset',$divisionId,false),
             'clubRequests' => $model->getPendingClubRequests($divisionId),
             'transferHistory' => $model->getTransferHistory($divisionId),
             'zonalRequests' => $model->getZonalRequests($divisionId),
@@ -80,42 +66,15 @@ class Divisionalassets extends Controller {
         $item = $itemId === null ? null : (int)$itemId;
         $this->view('divisionalassets/history', [
             'history' => $this->model('DivisionalReceiptModel')->assetHistory($division, $item),
+            'replacementHistory' => $this->model('QuantityInspectionModel')->movementHistory((int)$_SESSION['user_id'], $division, $item),
             'itemId' => $item,
-            'receiptEvents' => $this->model('DivisionalReceiptModel')->assetReceiptEvents($division,$item),
             'userName' => $_SESSION['user_name'] ?? 'Divisional Treasurer',
             'userRole' => $_SESSION['user_role'],
             'userEmail' => $_SESSION['user_email'] ?? '',
         ]);
     }
 
-    public function receive($id = null): void {
-        $this->requireTreasurer();
-        if (!$this->verifyPost()) {
-            $this->flash('error', 'The request could not be verified.');
-            $this->redirect('divisionalassets');
-        }
-        try {
-            $this->model('DivisionalReceiptModel')->receiveAsset((int)$_SESSION['division_id'], (int)$id, (int)$_SESSION['user_id'], ($_POST['quantity'] ?? ''), ($_POST['previous_received'] ?? ''), ($_POST['notes'] ?? ''));
-            $this->flash('success', 'Receipt batch confirmed. Only the received quantity was credited to divisional inventory.');
-        } catch (Throwable $e) {
-            error_log('Asset receipt failed: ' . $e->getMessage());
-            $this->flash('error', 'Receipt could not be confirmed. Refresh the list and verify the transfer.');
-        }
-        $this->redirect('divisionalassets');
-    }
 
-    public function reportreceiptissue($id = null): void {
-        $this->requireTreasurer(); if (!$this->verifyPost()) $this->redirect('divisionalassets');
-        try { $this->model('DivisionalReceiptModel')->openReceiptIssue('Asset',(int)$_SESSION['division_id'],(int)$id,(int)$_SESSION['user_id'],($_POST['notes'] ?? '')); $this->flash('success','Receipt issue recorded. Remaining receipts are held until resolved.'); }
-        catch (Throwable $e) { $this->flash('error','Unable to report the receipt issue. Verify the dispatch and try again.'); }
-        $this->redirect('divisionalassets');
-    }
-    public function resolvereceiptissue($id = null): void {
-        $this->requireTreasurer(); if (!$this->verifyPost()) $this->redirect('divisionalassets');
-        try { $this->model('DivisionalReceiptModel')->progressReceiptIssue('Asset',(int)$_SESSION['division_id'],(int)$id,(int)$_SESSION['user_id'],false,($_POST['notes'] ?? '')); $this->flash('success','Issue resolved. Confirm only physically received quantities.'); }
-        catch (Throwable $e) { $this->flash('error','Unable to resolve this receipt issue.'); }
-        $this->redirect('divisionalassets');
-    }
 
     // Retain the old endpoints only to reject stale forms and direct requests.
     public function add(): void {
@@ -128,7 +87,7 @@ class Divisionalassets extends Controller {
 
     private function rejectManualStockChange(): void {
         $this->requireTreasurer();
-        $this->flash('error', 'Divisional stock is updated through confirmed deliveries and approved transfers only.');
+        $this->flash('error', 'Divisional stock is updated through authorized transfers only.');
         $this->redirect('divisionalassets');
     }
 
@@ -138,7 +97,7 @@ class Divisionalassets extends Controller {
             if ($in('dispatch_attested') !== '1') throw new InvalidArgumentException('Confirm physical dispatch before recording it.');
             $model->transferToClub($divisionId, ClubAssetReceiptRules::quantity($in('catalog_item_id')), ClubAssetReceiptRules::quantity($in('club_id')),
                 ClubAssetReceiptRules::quantity($in('quantity')), $userId, $in('notes'), $in('dispatch_token'), ClubFundEvidence::upload($_FILES['dispatch_evidence'] ?? null));
-            $this->flash('success', 'Assets dispatched. Club inventory will update only after verified receipt.');
+            $this->flash('success', 'Assets transferred; both inventories updated.');
         });
     }
 
@@ -157,7 +116,7 @@ class Divisionalassets extends Controller {
             }
             $model->decideClubRequest($divisionId, ClubAssetReceiptRules::quantity($requestId), $userId, $decision, $remarks, $proof);
             $this->flash('success', $decision === 'approve'
-                ? 'The request was approved and dispatched; awaiting physical receipt.'
+                ? 'The request was approved and transferred.'
                 : 'The club asset request was rejected.');
         });
     }

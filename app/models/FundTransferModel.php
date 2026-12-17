@@ -363,7 +363,8 @@ class FundTransferModel extends Model {
             if (!$recipient->fetchColumn()) {
                 throw new RuntimeException('Zonal recipient bank account is no longer verified and active.');
             }
-            if (!is_numeric($data['amount']) || !is_finite((float) $data['amount']) || (float) $data['amount'] <= 0) {
+            $amount = is_scalar($data['amount'] ?? null) && !is_bool($data['amount']) ? (string) $data['amount'] : '';
+            if (!preg_match('/^[0-9]{1,13}(?:\.[0-9]{1,2})?$/D', $amount) || !preg_match('/[1-9]/', $amount)) {
                 throw new InvalidArgumentException('Invalid allocation amount.');
             }
 
@@ -405,12 +406,12 @@ class FundTransferModel extends Model {
                 (int)$data['target_zonal_id'],
                 (int)$data['source_account_id'],
                 !empty($data['recipient_account_id']) ? (int)$data['recipient_account_id'] : null,
-                (float)$data['amount'],
+                $amount,
                 $data['transfer_date'],
                 $data['reference_no'],
                 $data['purpose_description'],
                 !empty($data['receipt_url']) ? $data['receipt_url'] : null,
-                $data['status'] ?? 'Processing',
+                'Processing', // recipient credit is not yet posted
                 (int)$data['authorized_by'],
             ]);
 
@@ -449,7 +450,7 @@ class FundTransferModel extends Model {
 
             $stmtEntry->execute([
                 $natLedgerId,
-                (float)$data['amount'],
+                $amount,
                 'Expense',
                 'Zonal Fund Allocation',
                 'Disbursement to ' . $zoneName . ' (' . $data['reference_no'] . ')',
@@ -463,7 +464,7 @@ class FundTransferModel extends Model {
                  WHERE ledger_id = ? AND status = 'Active'
                    AND current_balance >= CAST(? AS DECIMAL(15,2))"
             );
-            $stmtUpdNat->execute([$data['amount'], $natLedgerId, $data['amount']]);
+            $stmtUpdNat->execute([$amount, $natLedgerId, $amount]);
             if ($stmtUpdNat->rowCount() !== 1) {
                 throw new RuntimeException('Insufficient national ledger balance.');
             }

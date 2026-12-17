@@ -13,6 +13,9 @@ $auditLabel = static function ($audit): string {
     if ((int) $audit->open_flags > 0) return (int) $audit->open_flags . ((int) $audit->open_flags === 1 ? ' open finding' : ' open findings');
     if ($audit->audit_status === 'Overdue') return 'Audit overdue';
     if ($audit->audit_status === 'ClarificationRequested') return 'Clarification required';
+    if ($audit->audit_status === 'AwaitingReview') return 'Awaiting Coordinator review';
+    if ($audit->audit_status === 'Returned') return 'Returned for correction';
+    if ($audit->audit_status === 'Cancelled') return 'Audit cancelled; start a new audit if required';
     if ($audit->audit_status === 'InProgress') return 'Audit in progress';
     return 'Audit pending';
 };
@@ -45,7 +48,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
     <section class="dw-panel dtd-panel" aria-labelledby="dashboard-void-title">
       <header class="dw-panel__header">
         <div><h2 id="dashboard-void-title">Pending Void Requests</h2><p>Club ledger entries requiring a decision</p></div>
-        <a class="dw-button dw-button--ghost db-view-button" href="<?= ROOT ?>/divisionalvoidapproval">Review All</a>
+        <a class="dw-button dw-button--ghost db-view-button" href="<?= ROOT ?>/divisionalledger/approvals">Review All</a>
       </header>
       <?php if ($pendingVoidRequests): ?>
         <div class="dw-table-wrap">

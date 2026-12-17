@@ -2,8 +2,6 @@
 require_once __DIR__ . '/../partials/icons.view.php';
 require_once __DIR__ . '/../../core/ClubFundCancellationRules.php';
 
-$cancellationRecords = array_values(array_filter($history, static fn($row) => !empty($row->cancellation_action)));
-$activeCancellations = count(array_filter($cancellationRecords, static fn($row) => ClubFundCancellationRules::held($row->cancellation_action)));
 
 $e = static fn($value) => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 $money = static fn($value) => 'LKR ' . number_format((float) $value, 2);
@@ -198,63 +196,21 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                 <span>Allocation History</span>
                 <span class="dv-tab__badge" data-tab-count="history"><?= count($history) ?></span>
             </button>
-            <button class="dv-tab" type="button" role="tab" id="tab-cancellations" data-tab="cancellations" aria-controls="panel-cancellations" aria-selected="false" tabindex="-1">
-                <span>Cancellations</span>
-                <span class="dv-tab__badge<?= $activeCancellations > 0 ? ' dv-tab__badge--attention' : '' ?>"><?= $activeCancellations ?></span>
-            </button>
-            <button class="dv-tab" type="button" role="tab" id="tab-incoming" data-tab="incoming" aria-controls="panel-incoming" aria-selected="false" tabindex="-1">Incoming Funds <span class="dv-tab__badge"><?= count($incomingFunds) ?></span></button>
-            <button class="dv-tab" type="button" role="tab" id="tab-issues" data-tab="issues" aria-controls="panel-issues" aria-selected="false" tabindex="-1">Receipt Issues</button>
+            <button class="dv-tab" type="button" role="tab" id="tab-incoming" data-tab="incoming" aria-controls="panel-incoming" aria-selected="false" tabindex="-1">Incoming Funds <span class="dv-tab__badge"><?= count($incomingHistory) ?></span></button>
         </div>
 
         <!-- Panel 1: Pending Requests -->
         <div class="dv-tabpanel" role="tabpanel" id="panel-incoming" aria-labelledby="tab-incoming" data-tab="incoming">
-            <section class="dw-panel" aria-labelledby="incoming-funds-title">
-                <header class="dw-panel__header">
-                    <div><h2 id="incoming-funds-title">Incoming Funds</h2><p>Confirm the full bank-verified amount or report a discrepancy before crediting the division ledger.</p></div>
-                    <span class="dw-count"><?= count($incomingFunds) ?> awaiting receipt</span>
-                </header>
-                <?php if (!$incomingFunds): ?>
-                    <?php $emptyTitle = 'No incoming funds awaiting receipt'; $emptyMessage = 'New zonal transfers will appear here when they are dispatched.'; $emptyVisible = true; $emptyClass = 'allocation-empty'; require __DIR__.'/../partials/empty-state.view.php'; ?>
-                <?php else: ?>
-                    <div class="dw-table-wrap"><table class="ft-table yn-table"><thead><tr><th>Reference</th><th>From</th><th>Amount (LKR)</th><th>Transfer Date</th><th>Purpose</th><th>Actions</th></tr></thead><tbody>
-                    <?php foreach ($incomingFunds as $f): ?>
-                        <tr><td><?= $e($f->reference_no) ?></td><td><?= $e($f->zonal_name) ?></td><td class="ft-td-amount"><strong><?= $e($money($f->amount)) ?></strong></td><td><?= $e($fmtDate($f->transfer_date)) ?></td><td><?= $e($f->purpose_description) ?></td><td>
-                            <?php if (!$f->open_issue_id): ?>
-                                <details class="allocation-receipt-action"><summary>Confirm receipt</summary>
-                                    <form method="post" action="<?= ROOT ?>/divisionalallocations/receive/<?= (int)$f->allocation_id ?>" onsubmit="return confirm('Approve receipt of the verified full amount?');">
-                                        <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>">
-                                        <label class="dw-field"><span class="dw-field__label">Verified bank amount (LKR)</span><input name="actual_amount" type="number" min="0.01" step="0.01" required></label>
-                                        <label class="dw-field"><span class="dw-field__label">Receipt reference</span><input name="receipt_reference" maxlength="150" required></label>
-                                        <button class="dw-button dw-button--primary" type="submit">Approve receipt</button>
-                                    </form>
-                                </details>
-                                <details class="allocation-receipt-action"><summary>Report receipt issue</summary>
-                                    <form method="post" action="<?= ROOT ?>/divisionalallocations/reportreceiptissue/<?= (int)$f->allocation_id ?>">
-                                        <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>">
-                                        <label class="dw-field"><span class="dw-field__label">Actual amount, missing funds or bank issue</span><textarea name="notes" required maxlength="500" rows="2"></textarea></label>
-                                        <button class="dw-button dw-button--secondary" type="submit">Hold receipt</button>
-                                    </form>
-                                </details>
-                            <?php else: ?><span class="ft-badge ft-badge-yellow">Held — issue #<?= (int)$f->open_issue_id ?></span><?php endif; ?>
-                        </td></tr>
-                    <?php endforeach; ?>
-                    </tbody></table></div>
-                <?php endif; ?>
-            </section>
             <section class="dw-panel" aria-labelledby="received-funds-title">
-                <header class="dw-panel__header"><div><h2 id="received-funds-title">Received Funds History</h2><p>Older completed transfers may not have a recorded confirmation date.</p></div></header>
+                <header class="dw-panel__header"><div><h2 id="received-funds-title">Received Funds History</h2><p>Completed transfers credited to the division ledger.</p></div></header>
                 <?php if (!$incomingHistory): ?>
-                    <?php $emptyTitle = 'No completed incoming funds'; $emptyMessage = 'Confirmed zonal receipts will appear here.'; $emptyVisible = true; $emptyClass = 'allocation-empty'; require __DIR__.'/../partials/empty-state.view.php'; ?>
+                    <?php $emptyTitle = 'No completed incoming funds'; $emptyMessage = 'Completed zonal transfers will appear here.'; $emptyVisible = true; $emptyClass = 'allocation-empty'; require __DIR__.'/../partials/empty-state.view.php'; ?>
                 <?php else: ?>
-                    <div class="dw-table-wrap"><table class="ft-table yn-table"><thead><tr><th>Reference</th><th>Zone</th><th>Amount (LKR)</th><th>Transfer Date</th><th>Confirmed At</th></tr></thead><tbody>
-                    <?php foreach($incomingHistory as $f): ?><tr><td><?= $e($f->reference_no) ?></td><td><?= $e($f->zonal_name) ?></td><td class="ft-td-amount"><strong><?= $e($money($f->amount)) ?></strong></td><td><?= $e($fmtDate($f->transfer_date)) ?></td><td><?= $e(!empty($f->received_at) ? date('M j, Y · g:i A', strtotime($f->received_at)) : 'Not recorded (legacy)') ?></td></tr><?php endforeach; ?>
+                    <div class="dw-table-wrap"><table class="ft-table yn-table"><thead><tr><th>Reference</th><th>Zone</th><th>Amount (LKR)</th><th>Transfer Date</th></tr></thead><tbody>
+                    <?php foreach($incomingHistory as $f): ?><tr><td><?= $e($f->reference_no) ?></td><td><?= $e($f->zonal_name) ?></td><td class="ft-td-amount"><strong><?= $e($money($f->amount)) ?></strong></td><td><?= $e($fmtDate($f->transfer_date)) ?></td></tr><?php endforeach; ?>
                     </tbody></table></div>
                 <?php endif; ?>
             </section>
-        </div>
-        <div class="dv-tabpanel" role="tabpanel" id="panel-issues" aria-labelledby="tab-issues" data-tab="issues">
-    <?php $allocationIssueUi=true; $issueSender=false; $issueRoute='divisionalallocations/resolvereceiptissue'; $issueToken=$csrfToken; require __DIR__.'/../partials/divisional/receipt-issues.view.php'; ?>
-        <?php $issues=$clubReceiptIssues; $issueSender=true; $issueBase='divisionalallocations/respondclubissue'; require __DIR__.'/../partials/divisional/club-fund-issues.view.php'; unset($allocationIssueUi); ?>
         </div>
         <div class="dv-tabpanel" role="tabpanel" id="panel-pending" aria-labelledby="tab-pending" data-tab="pending">
             <div class="dv-tab-search-hint" data-tab-hint hidden></div>
@@ -421,9 +377,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                                                 id="btnViewAlloc<?= (int) $allocation->allocation_id ?>">
                                                 View Details
                                             </button>
-                                            <?php if ($allocation->status === 'Processing' || !empty($allocation->cancellation_action)): ?>
-                                                <a class="ft-link-btn" href="<?= ROOT ?>/clubfundcancel/index/<?= (int)$allocation->allocation_id ?>"><?= $allocation->status === 'Processing' && empty($allocation->cancellation_action) ? 'Cancellation options' : 'Review cancellation' ?></a>
-                                            <?php endif; ?><?php if(in_array($allocation->status,['Processing','Completed'],true)): ?><a class="ft-link-btn" href="<?= ROOT ?>/clubfundreconcile/index/<?= (int)$allocation->allocation_id ?>">Reconciliation</a><a href="<?= ROOT ?>/divisionalallocations/receipt/<?= (int) $allocation->allocation_id ?>" class="ft-link-btn" target="_blank">
+<?php if(in_array($allocation->status,['Processing','Completed'],true)): ?><a href="<?= ROOT ?>/divisionalallocations/receipt/<?= (int) $allocation->allocation_id ?>" class="ft-link-btn" target="_blank">
                                                 Voucher
                                             </a><?php endif; ?>
                                         </div>
@@ -443,23 +397,6 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                 <nav class="yn-pagination" data-yn-pagination data-yn-page-target="allocation-history-tbody" data-yn-page-size="10"></nav>
             </section>
         </div>
-        <div class="dv-tabpanel" role="tabpanel" id="panel-cancellations" aria-labelledby="tab-cancellations" data-tab="cancellations">
-            <section class="dw-panel" aria-labelledby="allocation-cancellations-title">
-                <header class="dw-panel__header">
-                    <div><h2 id="allocation-cancellations-title">Fund cancellation requests</h2><p>Start a cancellation from Allocation History. Track independent confirmation, approval and reversal here.</p></div>
-                    <span class="dw-count"><?= $activeCancellations ?> active</span>
-                </header>
-                <?php if (!$cancellationRecords): ?>
-                    <div class="dw-panel__body"><p>No cancellation requests recorded. Use Cancellation options on a processing allocation in Allocation History.</p></div>
-                <?php else: ?>
-                    <div class="dw-table-wrap"><table class="dw-table yn-table"><thead><tr><th>Reference</th><th>Club</th><th>Original commitment</th><th>Cancellation status</th><th>Action</th></tr></thead><tbody>
-                    <?php foreach ($cancellationRecords as $record): $action = $record->cancellation_action; ?>
-                        <tr><td><?= $e($record->reference_no) ?></td><td><?= $e($record->club_name) ?></td><td><?= $e($money($record->amount)) ?></td><td><span class="dw-status"><?= $e(ClubFundCancellationRules::label($action)) ?></span></td><td><a class="dw-button dw-button--secondary" href="<?= ROOT ?>/clubfundcancel/index/<?= (int)$record->allocation_id ?>"><?= $action === 'Execute' ? 'View history' : ($action === 'Approve' ? 'Review approved reversal' : 'Review request') ?></a></td></tr>
-                    <?php endforeach; ?>
-                    </tbody></table></div>
-                <?php endif; ?>
-            </section>
-        </div>
     </div>
 
 </div>
@@ -476,7 +413,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                 <div class="ft-header-icon" aria-hidden="true"><?= yn_icon('plus') ?></div>
                 <div>
                     <h1 id="allocModalTitle">New Fund Allocation</h1>
-                    <p>Record a disbursement; the club confirms receipt before its ledger is credited.</p>
+                    <p>Record a full disbursement; both ledgers update together.</p>
                 </div>
             </div>
             <button type="button" class="ft-close-btn" id="btnCloseAllocModal" data-modal-close aria-label="Close dialog">&times;</button>
@@ -625,12 +562,12 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                 <label for="alloc_purpose">Purpose &amp; Description <span class="ft-required">*</span></label>
                 <textarea class="ft-input ft-textarea" name="purpose_description" id="alloc_purpose" rows="3" placeholder="e.g. Equipment for the club training programme" maxlength="2000" required></textarea>
             </div>
-            <div class="ft-field"><label>Actual external payment amount (LKR) <span class="ft-required">*</span><input type="number" class="ft-input" name="paid_amount" min="0.01" max="9999999999999.99" step="0.01" placeholder="0.00" required></label><div class="ft-hint">Enter what the bank records show was paid. This may be less than the approved allocation, but not more.</div></div>
+            <div class="ft-field"><label>Actual external payment amount (LKR) <span class="ft-required">*</span><input type="number" class="ft-input" name="paid_amount" min="0.01" max="9999999999999.99" step="0.01" placeholder="0.00" required></label><div class="ft-hint">Enter the full allocation amount actually paid. Partial payments are not supported in this workflow.</div></div>
             
             <div class="ft-field"><label>Bank transaction reference <span class="ft-required">*</span><input class="ft-input" name="bank_reference" maxlength="150" required placeholder="Actual bank reference"></label></div>
             <div class="ft-field"><label>Payment evidence <span class="ft-required">*</span><input type="file" class="ft-input" name="payment_evidence" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required></label><div class="ft-hint">PDF, JPG or PNG, maximum 5 MB. Redact unrelated information.</div></div>
             <div class="ft-field"><label class="ft-payment-attestation"><input type="checkbox" name="payment_attested" value="1" required><span>I confirm this is a payment recorded from external bank evidence.</span></label></div>
-            <div class="ft-hint">YouthNexus does not send money. The approved amount is committed once; supplementary payment records do not debit the ledger again.</div>
+            <div class="ft-hint">YouthNexus does not send money. The full recorded amount is posted to both ledgers once.</div>
         </form>
 
         <div class="ft-popup-footer">
@@ -716,15 +653,15 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
 
             <div class="ft-alert ft-alert-warning" style="margin-bottom: 0;">
                 <?= yn_icon('info') ?>
-                <span>Approving this request records an external disbursement and commits the approved amount in the division ledger. The club is credited only after full verified receipt.</span>
+                <span>Approving records the full disbursement and updates both ledgers together.</span>
             </div>
-            <div class="ft-field"><label>Actual external payment amount (LKR) <span class="ft-required">*</span><input type="number" class="ft-input" name="paid_amount" min="0.01" max="9999999999999.99" step="0.01" placeholder="0.00" required></label><div class="ft-hint">Enter what the bank records show was paid. This may be less than the approved allocation, but not more.</div></div>
+            <div class="ft-field"><label>Actual external payment amount (LKR) <span class="ft-required">*</span><input type="number" class="ft-input" name="paid_amount" min="0.01" max="9999999999999.99" step="0.01" placeholder="0.00" required></label><div class="ft-hint">Enter the full allocation amount actually paid. Partial payments are not supported in this workflow.</div></div>
             <div class="ft-field"><label>Actual payment date <span class="ft-required">*</span><input type="date" class="ft-input" name="payment_date" max="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d') ?>" required></label></div>
             <div class="ft-field"><label>Actual payment method <span class="ft-required">*</span><select class="ft-input" name="payment_method" required><option value="RTGS">Bank transfer / RTGS</option><option value="ChequeSLIPS">Cheque / SLIPS</option></select></div>
             <div class="ft-field"><label>Bank transaction reference <span class="ft-required">*</span><input class="ft-input" name="bank_reference" maxlength="150" required placeholder="Actual bank reference"></label></div>
             <div class="ft-field"><label>Payment evidence <span class="ft-required">*</span><input type="file" class="ft-input" name="payment_evidence" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required></label><div class="ft-hint">PDF, JPG or PNG, maximum 5 MB. Redact unrelated information.</div></div>
             <div class="ft-field"><label class="ft-payment-attestation"><input type="checkbox" name="payment_attested" value="1" required><span>I confirm this is a payment recorded from external bank evidence.</span></label></div>
-            <div class="ft-hint">YouthNexus does not send money. The approved amount is committed once; supplementary payment records do not debit the ledger again.</div>
+            <div class="ft-hint">YouthNexus does not send money. The full recorded amount is posted to both ledgers once.</div>
         </form>
 
         <div class="ft-popup-footer">

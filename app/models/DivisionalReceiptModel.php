@@ -31,10 +31,11 @@ class DivisionalReceiptModel extends Model {
             $stock = $this->single("SELECT stock_id, quantity FROM AssetStock WHERE owner_level = 'Zonal' AND owner_id = ? AND catalog_item_id = ? FOR UPDATE", [$zone, $item]);
             if (!$stock || (int)$stock->quantity < $quantity) throw new RuntimeException('Insufficient zonal stock.');
             $this->query('UPDATE AssetStock SET quantity = quantity - ? WHERE stock_id = ?', [$quantity, $stock->stock_id]);
-            $this->query("INSERT INTO AssetTransfer (catalog_item_id, from_owner_level, from_owner_id, to_owner_level, to_owner_id, quantity, transfer_date, transferred_by, status, notes) VALUES (?, 'Zonal', ?, 'Divisional', ?, ?, CURDATE(), ?, 'In-Transit', ?)", [$item, $zone, $division, $quantity, $user, $notes]);
+            $this->query("INSERT INTO AssetTransfer (catalog_item_id, from_owner_level, from_owner_id, to_owner_level, to_owner_id, quantity, transfer_date, transferred_by, status, notes) VALUES (?, 'Zonal', ?, 'Divisional', ?, ?, CURDATE(), ?, 'Completed', ?)", [$item, $zone, $division, $quantity, $user, $notes]);
             $id = (int)$pdo->lastInsertId();
-            $this->audit($user, 'DivisionAssetDispatched', 'AssetTransfer', $id, "Dispatched {$quantity} unit(s); awaiting division receipt. Request #{$requestId}.");
-            if ($requestId > 0) $this->query("UPDATE AssetRequest SET status = 'Approved', decided_by = ?, decided_at = NOW(), remarks = ? WHERE asset_request_id = ?", [$user, 'Dispatched as TRF-' . $id . '; awaiting receipt.', $requestId]);
+            $this->query("INSERT INTO AssetStock (catalog_item_id,owner_level,owner_id,quantity,allocated_quantity) VALUES (?,'Divisional',?,?,?) ON DUPLICATE KEY UPDATE quantity=quantity+VALUES(quantity),allocated_quantity=allocated_quantity+VALUES(allocated_quantity)", [$item,$division,$quantity,$quantity]);
+            $this->audit($user, 'DivisionAssetTransferred', 'AssetTransfer', $id, "Dispatched {$quantity} unit(s); divisional stock credited. Request #{$requestId}.");
+            if ($requestId > 0) $this->query("UPDATE AssetRequest SET status = 'Approved', decided_by = ?, decided_at = NOW(), remarks = ? WHERE asset_request_id = ?", [$user, 'Dispatched as TRF-' . $id . '; stock credited.', $requestId]);
             $pdo->commit();
         } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
     }

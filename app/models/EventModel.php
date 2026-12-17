@@ -144,6 +144,10 @@ class EventModel extends Model {
             'division_id_clubs' => $divisionId,
         ];
 
+        if (!empty($filters['division_only'])) {
+            $sql .= " AND (e.organizer_division_id IS NOT NULL OR e.organizer_club_id IS NOT NULL)";
+        }
+
         // Filter: Status
         if (!empty($filters['status']) && $filters['status'] !== 'All') {
             $sql .= " AND e.status = :status";

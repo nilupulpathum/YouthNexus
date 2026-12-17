@@ -13,8 +13,16 @@ if (($argv[1] ?? '') === '--stage71') {
     require_once __DIR__ . '/stage71_upgrade.php';
     exit(stage71Main(array_slice($argv, 2), dirname(__DIR__)));
 }
+if (($argv[1] ?? '') === '--divisional-upgrade') {
+    require_once __DIR__ . '/divisional_upgrade.php';
+    exit(duMigration(array_slice($argv, 2)));
+}
+if (($argv[1] ?? '') === '--national-receipts') {
+    require_once __DIR__ . '/migrate_national_receipt_two_phase.php';
+    exit(nrMigration(array_slice($argv, 2)));
+}
 if (($argv[1] ?? '') !== '--legacy-bootstrap' || count($argv) !== 2) {
-    fwrite(STDERR, "Use --stage71 for the guarded upgrade/review, or --legacy-bootstrap only for a separately approved legacy setup. See docs/stage71-integration.md.\n");
+    fwrite(STDERR, "Use --stage71, --divisional-upgrade or --national-receipts for guarded operations. --legacy-bootstrap is only for separately approved legacy setup. See docs/divisional-dev-integration.md.\n");
     exit(1);
 }
 require_once __DIR__ . '/../app/core/config.php';
@@ -24,7 +32,6 @@ $php = PHP_BINARY ?: 'php';
 // Order matters for initial table dependencies
 $orderedMigrations = [
     'migrate_fund_transfer.php',
-    'migrate_national_receipt_two_phase.php',
     'migrate_broadcast_announcements.php',
     'migrate_announcement_archive_restore.php',
     'migrate_divisional_reports.php',

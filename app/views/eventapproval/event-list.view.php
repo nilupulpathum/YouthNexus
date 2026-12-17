@@ -8,16 +8,21 @@
 $coordinatorName = $_SESSION['user_name'] ?? 'R. Perera';
 
 $title                   = 'Approve Events — YouthNexus';
-$pageTitle               = 'Approve Events';
+$pageTitle               = 'Manage Events';
 $pageDescription         = 'Review club-level events submitted within your division';
-$currentRoute            = 'eventapproval';
+$currentRoute            = 'manageevents/approvals';
 $pageStyles              = [
+    ROOT . '/assets/css/divisional-tabs.css',
     ROOT . '/assets/css/eventapproval.css?v=20261001' . time(),
     ROOT . '/assets/css/divisional-summary-standard.css?v=20260924',
 ];
 
 require __DIR__ . '/../layouts/dashboard-start.view.php';
 ?>
+<?php if (($_SESSION['user_role'] ?? '') === 'DivisionalCoordinator') {
+    $workspaceLabel = 'Manage Events sections'; $workspaceLinks = ['manageevents' => 'All Events', 'manageevents/approvals' => 'Event Approvals'];
+    $workspaceActive = 'manageevents/approvals'; require __DIR__ . '/../partials/divisional/workspace-nav.view.php';
+} ?>
 
             <!-- ============================================================
                  Stat cards — ea-stats/ea-stat-card/ea-stat-icon

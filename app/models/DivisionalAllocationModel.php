@@ -178,6 +178,7 @@ class DivisionalAllocationModel extends Model {
             $allocationId = (int) $pdo->lastInsertId();
             $this->postLedgerDispatch($pdo, $ledgerId, $club, $allocationId, $reference, $amount, $data, $userId);
             (new ClubFundReconciliationModel())->recordInitial($allocationId,$userId,$divisionId,$data['payment']);
+            $this->completeClubAllocation($pdo, $allocationId, (int)$club->club_id, $userId, $amount, $data['payment'], $reference, $data['fund_category'], $data['transfer_date']);
             $pdo->commit();
             return $allocationId;
         } catch (Throwable $exception) {
@@ -230,6 +231,7 @@ class DivisionalAllocationModel extends Model {
                 $userId
             );
             (new ClubFundReconciliationModel())->recordInitial($requestId,$userId,$divisionId,$payment);
+            $this->completeClubAllocation($pdo, $requestId, (int)$club->club_id, $userId, (string)$request->amount, $payment, $request->reference_no, $data['fund_category'], $payment['date']);
             $pdo->commit();
         } catch (Throwable $exception) {
             if ($pdo->inTransaction()) {
@@ -346,7 +348,23 @@ class DivisionalAllocationModel extends Model {
     private function postLedgerDispatch(PDO $pdo, int $sourceLedgerId, object $club, int $allocationId, string $reference, string $amount, array $data, int $userId): void {
         $this->query("INSERT INTO LedgerEntry (ledger_id,amount,type,category,description,status,reconciled,created_by,date,created_at,allocation_id) VALUES (?,?,'Expense',?,?,'Approved',0,?,?,NOW(),?)", [$sourceLedgerId,$amount,$data['fund_category'] ?: 'Club Allocation','Allocation to '.$club->club_name.' ('.$reference.') - '.$data['purpose_description'],$userId,$data['transfer_date'],$allocationId]);
         if ($this->query("UPDATE Ledger SET current_balance=current_balance-CAST(? AS DECIMAL(15,2)) WHERE ledger_id=? AND status='Active' AND current_balance>=CAST(? AS DECIMAL(15,2))", [$amount,$sourceLedgerId,$amount])->rowCount() !== 1) throw new RuntimeException('The division balance could not be updated.');
-        $this->auditFund($userId,'ClubFundDispatched',$allocationId,'Approved amount committed in division ledger; awaiting club receipt.');
+        $this->auditFund($userId,'ClubFundDispatched',$allocationId,'Approved amount committed in division ledger.');
+    }
+
+    // Called only from a new allocation transaction, after sender payment evidence is recorded.
+    private function completeClubAllocation(PDO $pdo, int $id, int $club, int $user, string $amount, array $payment, string $reference, string $category, string $date): void {
+        if ($this->amountCents((string)$payment['amount']) !== $this->amountCents($amount)) throw new InvalidArgumentException('Record the full allocation amount; partial payments require the legacy workflow.');
+        $ledger = $this->single("SELECT ledger_id,owner_level,status FROM Ledger WHERE owner_type='Club' AND owner_id=? FOR UPDATE", [$club]);
+        if (!$ledger) {
+            $this->query("INSERT INTO Ledger (owner_type,owner_level,owner_id,current_balance,status) VALUES ('Club','Club',?,0,'Active')", [$club]);
+            $ledgerId = (int)$pdo->lastInsertId();
+        } else {
+            if ($ledger->status !== 'Active' || $ledger->owner_level !== 'Club') throw new RuntimeException('An active club ledger is required.');
+            $ledgerId = (int)$ledger->ledger_id;
+        }
+        $this->query("INSERT INTO LedgerEntry (ledger_id,amount,type,category,description,status,reconciled,created_by,date,allocation_id) VALUES (?,?,'Income',?,?,'Approved',0,?,?,?)", [$ledgerId,$amount,$category,'Allocation from division ('.$reference.')',$user,$date,$id]);
+        if ($this->query("UPDATE Ledger SET current_balance=current_balance+CAST(? AS DECIMAL(15,2)) WHERE ledger_id=? AND status='Active'", [$amount,$ledgerId])->rowCount() !== 1 || $this->query("UPDATE FundAllocation SET status='Completed' WHERE allocation_id=? AND status='Processing'", [$id])->rowCount() !== 1) throw new RuntimeException('Unable to complete allocation.');
+        $this->auditFund($user,'ClubFundTransferred',$id,'Both ledgers posted atomically; no recipient receipt recorded.');
     }
 
     public function incomingHistory(int $divisionId): array {

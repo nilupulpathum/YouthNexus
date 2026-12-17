@@ -54,7 +54,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
         </div>
     <?php endif; ?>
 
-    <div class="dw-top-actions" style="display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-bottom: 16px;">
+    <div class="dw-top-actions">
         <?php if ($can_register): ?>
             <button type="button" class="dw-button dw-button--primary db-primary-action" data-modal-open="club-register-modal"><?= yn_icon('plus') ?> Register Member</button>
         <?php endif; ?>

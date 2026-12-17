@@ -22,6 +22,7 @@ $summaryCards = [
 
 require __DIR__ . '/../layouts/dashboard-start.view.php';
 ?>
+<?php $workspaceLabel = 'Manage Ledger sections'; $workspaceLinks = ['divisionalledger' => 'Ledger Entries', 'divisionalledger/sent' => 'Sent Void Requests', 'divisionalledger/approvals' => 'Void Approvals']; $workspaceActive = 'divisionalledger'; require __DIR__ . '/../partials/divisional/workspace-nav.view.php'; ?>
 <section class="dw-page dw-ledger-page" aria-label="Division general ledger" data-finance-refresh-on-change>
   <?php if ($flash): ?>
     <div class="dw-alert dw-alert--<?= $flash['type'] === 'success' ? 'success' : 'error' ?>" role="status">
@@ -167,6 +168,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
               <th>Balance</th>
               <th>Status</th>
               <th>Action</th>
+              <th>Void Request</th>
             </tr>
           </thead>
           <tbody data-ledger-rows>
@@ -221,6 +223,19 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                       </button>
                     <?php endif; ?>
                   </div>
+                </td>
+                <td>
+                  <?php if (isset($voidEligibleIds[(int)$entry->entry_id]) && $voidRecipient): ?>
+                    <details><summary class="dw-button dw-button--ghost">Request Void</summary>
+                      <form method="post" action="<?= ROOT ?>/divisionalvoidrequest/create" onsubmit="return confirm('Submit this request to the Zonal Treasurer?');">
+                        <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>">
+                        <input type="hidden" name="entry_id" value="<?= (int)$entry->entry_id ?>">
+                        <label class="dw-field">Reason<textarea name="reason" minlength="10" maxlength="1000" required></textarea></label>
+                        <button class="dw-button dw-button--primary" type="submit">Submit to Zonal</button>
+                      </form>
+                    </details>
+                  <?php elseif ((int)$entry->has_pending_void === 1): ?>Pending review
+                  <?php else: ?>—<?php endif; ?>
                 </td>
               </tr>
             <?php endforeach; ?>
