@@ -177,9 +177,6 @@ app/views/nationalanalytics/index.view.php: static inline style: display:inline;
 app/views/nationaldashboard/index.view.php: missing $pageScripts array before dashboard layout
 app/views/reports/create.view.php: missing $pageScripts array before dashboard layout
 app/views/reports/create.view.php: static inline style: display:none
-app/views/reports/index.view.php: missing $pageScripts array before dashboard layout
-app/views/reports/index.view.php: static inline style: color:#d1d5db;margin-bottom:12px
-app/views/reports/index.view.php: static inline style: font-size:13px;color:#9ca3af
 app/views/reports/preview.view.php: missing $pageScripts array before dashboard layout
 app/views/reports/preview.view.php: static inline style: text-align:center;padding:28px;color:#9ca3af;
 app/views/reports/preview.view.php: static inline style: display:none
