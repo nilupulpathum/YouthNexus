@@ -5,7 +5,7 @@ require __DIR__.'/../app/core/config.php';
 require __DIR__.'/../app/core/Database.php';
 require __DIR__.'/../app/core/Model.php';
 require __DIR__.'/../app/models/QuantityInspectionModel.php';
-require __DIR__.'/../database/migrate_quantity_inspections.php';
+require __DIR__.'/../database/divisional_upgrade.php';
 $testDb=$argv[2]??'';
 if(count($argv)!==4||$argv[1]!=='--database'||$argv[3]!=='--allow-test-data'||!preg_match('/^youthnexus_qi_test_[0-9_]+$/D',$testDb)||$testDb===DB_NAME){fwrite(STDERR,"Use --database youthnexus_qi_test_YYYYMMDD --allow-test-data on a disposable schema only.\n");exit(1);}
 $n=0;
@@ -16,8 +16,9 @@ try {
     tqi($p->query('SELECT DATABASE()')->fetchColumn()===$testDb,'disposable target selected');
     Database::requireStrictSqlMode($p);
     $p->exec('SET SESSION sql_quote_show_create=1');
-    $ref=json_decode(file_get_contents(__DIR__.'/../database/stage71_schema_reference.json'),true,512,JSON_THROW_ON_ERROR);$ref['workflow']+=qiReference();
-    tqi(s71profile($p,$ref)==='stage71','exact extended schema');
+    // Both supported inspection schemas include notes; the audit extension is additive.
+    // Verify the complete recognized profile, not just the inspection tables.
+    tqi(in_array(duProfile($p),['quantity-notes','audit'],true),'exact extended schema');
     // Inject the disposable PDO into the production Database singleton only in this CLI process.
     $reflection=new ReflectionClass(Database::class);$instance=$reflection->newInstanceWithoutConstructor();
     $connection=$reflection->getProperty('pdo');$connection->setValue($instance,$p);$singleton=$reflection->getProperty('instance');$singleton->setValue(null,$instance);

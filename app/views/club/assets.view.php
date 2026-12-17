@@ -66,7 +66,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
         </div>
     <?php endif; ?>
 
-    <div class="dw-top-actions" style="display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-bottom: 16px;">
+    <div class="dw-top-actions">
         <?php if ($can_request): ?>
             <button type="button" class="dw-button dw-button--secondary" id="club-request-open" data-modal-open="club-request-modal"><?= yn_icon('upload') ?> Request from Division</button>
         <?php endif; ?>

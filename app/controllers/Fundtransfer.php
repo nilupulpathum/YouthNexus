@@ -209,7 +209,7 @@ class Fundtransfer extends Controller {
         $bankAccId          = !empty($_POST['bank_account_id']) ? (int)$_POST['bank_account_id'] : 0;
         $recipientBankAccId = !empty($_POST['recipient_bank_account_id']) ? (int)$_POST['recipient_bank_account_id'] : 0;
         $amountRaw          = trim($_POST['amount'] ?? '');
-        $amount             = (float)str_replace([',', ' '], '', $amountRaw);
+        $amount             = str_replace([',', ' '], '', $amountRaw);
         $date               = trim($_POST['transfer_date'] ?? '');
         $reference          = trim($_POST['reference'] ?? '');
         $purpose            = trim($_POST['purpose'] ?? '');
@@ -238,8 +238,8 @@ class Fundtransfer extends Controller {
         if (!$bankAccId) {
             $errors['bank_account_id'] = 'Source bank account is required.';
         }
-        if ($amount <= 0) {
-            $errors['amount'] = 'Please enter a valid disbursement amount greater than 0.';
+        if (!preg_match('/^[0-9]{1,13}(?:\.[0-9]{1,2})?$/D', $amount) || !preg_match('/[1-9]/', $amount)) {
+            $errors['amount'] = 'Enter a positive disbursement amount with up to two decimal places.';
         }
         if (empty($date) || !strtotime($date)) {
             $errors['transfer_date'] = 'A valid transfer date is required.';
@@ -299,7 +299,7 @@ class Fundtransfer extends Controller {
         }
 
         try {
-            // 5. Persist FundAllocation and generate paired LedgerEntries
+            // 5. Persist dispatch and debit National ledger; the zone confirms receipt later.
             $newId = $model->createTransfer([
                 'target_zonal_id'      => $zoneId,
                 'source_account_id'    => $bankAccId,
@@ -321,7 +321,7 @@ class Fundtransfer extends Controller {
                     'success'     => true,
                     'transfer_id' => $newId,
                     'reference'   => $reference,
-                    'message'     => 'Fund allocation authorized successfully. Ledger entries generated.',
+                    'message'     => 'Fund allocation dispatched. The zone must confirm the bank receipt before its ledger is credited.',
                     'redirect'    => ROOT . '/fundtransfer',
                 ]);
                 exit();

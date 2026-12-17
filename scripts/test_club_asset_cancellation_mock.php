@@ -4,7 +4,7 @@ require __DIR__.'/test_club_asset_receipt_mock.php';
 $n=0;$c=new ClubAssetCancellationModel;
 function cstate($id=3){global $c;return $c->details($id,23,1,'DivisionalTreasurer')['cancellation'];}
 function cancel66($action,$id=3,$user=null,$role=null,$scope=1,$version=null,$attested=true){global $c,$proof; $review=in_array($action,['Approve','Reject'],true);$role=$role??($review?'DivisionalCoordinator':'DivisionalTreasurer');$user=$user??($review?31:23);$c->update($id,$user,$scope,$role,$version??cstate($id)['version'],state66($id)['version'],$action,'Synthetic deletion evidence',in_array($action,['Request','Execute'],true)?$proof:null,$attested);}
-$d->transferToClub(1,5,2,3,23,'Mistaken dispatch',str_repeat('d',64),$proof);
+seedLegacyDispatch66(3,str_repeat('d',64));
 ok($p->divisionStock===74&&$p->clubStock===33,'synthetic mistaken dispatch deducts stock');
 denied(fn()=>cancel66('Execute'),'execute before approval blocked');
 denied(fn()=>cancel66('Request',3,24,'DivisionalTreasurer',99),'cross-division request blocked');
@@ -26,17 +26,17 @@ cancel66('Execute');ok($p->divisionStock===77&&$p->clubStock===33&&$p->transfers
 denied(fn()=>cancel66('Execute'),'repeat execution blocked');
 denied(fn()=>action66('Receipt',3,'',3),'cancelled transfer cannot receive');
 denied(fn()=>cancel66('Request',1),'completed transfer protected');
-$d->transferToClub(1,5,2,3,23,'Withdrawal test',str_repeat('e',64),$proof);cancel66('Request',4);cancel66('Approve',4);cancel66('Withdraw',4);ok(cstate(4)['action']==='Withdraw','unused approval withdrawn');action66('Receipt',1,'',4);denied(fn()=>cancel66('Request',4),'partially received transfer protected');
-$d->transferToClub(1,5,2,2,23,'Discrepancy test',str_repeat('f',64),$proof);action66('Observation',0,'NotReceived',5);denied(fn()=>cancel66('Request',5),'disputed transfer protected');
-$p->requests[12]=(object)['status'=>'Pending','catalog_item_id'=>5,'requester_id'=>2,'quantity'=>2,'club_name'=>'Synthetic Club','requested_by'=>9];$d->decideClubRequest(1,12,23,'approve','Synthetic request',$proof);cancel66('Request',6);cancel66('Approve',6);cancel66('Execute',6);ok($p->requests[12]->status==='Approved'&&$p->transfers[6]->status==='Cancelled','linked approval retained; dispatch cancelled');
+seedLegacyDispatch66(3,str_repeat('e',64));cancel66('Request',4);cancel66('Approve',4);cancel66('Withdraw',4);ok(cstate(4)['action']==='Withdraw','unused approval withdrawn');action66('Receipt',1,'',4);denied(fn()=>cancel66('Request',4),'partially received transfer protected');
+seedLegacyDispatch66(2,str_repeat('f',64));action66('Observation',0,'NotReceived',5);denied(fn()=>cancel66('Request',5),'disputed transfer protected');
+$p->requests[12]=(object)['status'=>'Pending','catalog_item_id'=>5,'requester_id'=>2,'quantity'=>2,'club_name'=>'Synthetic Club','requested_by'=>9];seedLegacyDispatch66(2,hash('sha256','request:12'),12);cancel66('Request',6);cancel66('Approve',6);cancel66('Execute',6);ok($p->requests[12]->status==='Approved'&&$p->transfers[6]->status==='Cancelled','linked approval retained; dispatch cancelled');
 ok($c->evidence(3,1,31,1,'DivisionalCoordinator')->evidence_hash===$proof['hash'],'coordinator can inspect request proof');
 denied(fn()=>$c->evidence(3,1,32,99,'DivisionalCoordinator'),'cross-division proof denied');
 denied(fn()=>$c->evidence(3,1,9,1,'ClubTreasurer'),'club cannot download internal cancellation evidence');
 denied(fn()=>ClubAssetCancellationRules::authorize('DivisionalCoordinator','Approve',23,23,null),'requester cannot approve after a role change');
 denied(fn()=>ClubAssetCancellationRules::authorize('DivisionalTreasurer','Execute',31,23,31),'approver cannot execute after a role change');
-$d->transferToClub(1,5,2,2,23,'Stale form test',str_repeat('1',64),$proof);
+seedLegacyDispatch66(2,str_repeat('1',64));
 $rv=state66(7)['version'];denied(fn()=>$c->update(7,23,1,'DivisionalTreasurer',0,$rv+1,'Request','Synthetic stale form',$proof,true),'stale receipt version blocked');
 denied(fn()=>$c->update(7,23,1,'DivisionalTreasurer',0,$rv,'Request','Synthetic missing proof',null,true),'missing evidence rejected');
 cancel66('Request',7);denied(fn()=>cancel66('Approve',7,null,null,1,null,false),'missing independent review attestation blocked');cancel66('Approve',7);
 $stockBefore=$p->divisionStock;$p->divisionStock=2147483647;denied(fn()=>cancel66('Execute',7),'stock overflow blocked');$p->divisionStock=$stockBefore;cancel66('Withdraw',7);action66('Receipt',2,'',7);ok($p->transfers[7]->status==='Completed','withdrawal releases receipt hold');
-echo "$n cancellation mock checks passed. No MariaDB or email accessed.\n";
+echo "$n historical cancellation mock checks passed. No MariaDB or email accessed.\n";
