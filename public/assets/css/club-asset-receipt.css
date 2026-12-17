@@ -1,0 +1,91 @@
+/* Stage 6.6a — receipt pages only. The dispatch selectors at the end are unchanged. */
+.dashboard-main__inner:has(> .car-page) {
+    width: 100%; max-width: none; min-width: 0; margin: 0;
+}
+.car-page {
+    width: 100%; max-width: 1440px; min-width: 0; margin: 0;
+    grid-template-columns: minmax(0, 1fr); gap: 18px;
+    color: var(--yn-text-primary, var(--dw-text)); font-size: 14px; line-height: 1.5;
+}
+.car-page > *, .car-page .dw-panel { min-width: 0; }
+.car-page .car-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.car-page .dw-panel__header { padding: 20px; align-items: flex-start; flex-wrap: wrap; gap: 12px; }
+.car-page .dw-panel__header > div { min-width: 0; overflow-wrap: anywhere; }
+.car-page .dw-panel__header h2 { font-size: 17px; line-height: 1.35; }
+.car-page .dw-panel__header p { font-size: 13px; line-height: 1.5; color: var(--yn-text-secondary); }
+.car-page .dw-panel__body { padding: 0 20px 20px; }
+.car-page .dw-panel__header .car-reference, .car-page .car-reference { color: var(--yn-primary); font-size: 13px; font-weight: 700; }
+.car-page .car-overview .dw-panel__header h2 { font-size: 21px; margin-top: 4px; }
+.car-page .dw-button { min-height: 38px; padding: 8px 14px; font-size: 13px; font-weight: 650; line-height: 1.35; white-space: normal; text-align: center; }
+.car-page .dw-status { font-size: 11px; font-weight: 700; text-transform: none; letter-spacing: 0; padding: 5px 10px; white-space: normal; }
+.car-page .car-status--transit { background: var(--dw-info-bg); color: var(--dw-primary-dark); }
+.car-page .car-status--legacy { background: var(--yn-bg-page); color: var(--yn-text-secondary); }
+.car-page .dw-alert { font-size: 13px; }
+.car-page .car-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.car-page .car-stat { min-width: 0; display: grid; gap: 6px; padding: 16px; border: 1px solid var(--yn-border); border-radius: var(--yn-radius); background: var(--yn-bg-page); overflow-wrap: anywhere; }
+.car-page .car-stat > span { color: var(--yn-text-secondary); font-size: 13px; font-weight: 650; }
+.car-page .car-stat > strong { font-size: 28px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.car-page .car-stat > strong small { font-size: 13px; font-weight: 600; color: var(--yn-text-secondary); }
+.car-page .car-stat > p { font-size: 12px; color: var(--yn-text-secondary); }
+.car-page .car-stat--verified > strong { color: var(--dw-success); }
+.car-page .car-stat--outstanding > strong { color: var(--dw-primary-dark); }
+.car-page .car-meta { display: grid; grid-template-columns: minmax(110px, 1fr) minmax(0, 3fr); gap: 16px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--yn-border); }
+.car-page .car-meta div { min-width: 0; }
+.car-page .car-meta dt { font-size: 12px; color: var(--yn-text-secondary); }
+.car-page .car-meta dd { margin: 4px 0 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; white-space: pre-wrap; }
+.car-page .car-forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 14px; }
+.car-page .car-action-card { display: grid; align-content: start; gap: 14px; padding: 16px; border: 1px solid var(--yn-border); border-radius: var(--yn-radius); min-width: 0; }
+.car-page .car-action-copy { min-width: 0; }
+.car-page .car-action-copy h3 { font-size: 15px; margin: 0 0 5px; }
+.car-page .car-action-copy p, .car-page .car-empty { color: var(--yn-text-secondary); font-size: 13px; line-height: 1.5; }
+.car-page .car-action-card > button, .car-page .car-details > summary { justify-self: start; max-width: 100%; }
+.car-page .car-details > summary { list-style: none; }
+.car-page .car-details > summary::-webkit-details-marker { display: none; }
+.car-page .car-details[open] > .car-dialog-content { margin-top: 14px; border: 1px solid var(--yn-border); border-radius: var(--yn-radius); }
+.car-page .car-dialog { position: fixed; inset: 0; margin: auto; width: min(660px, calc(100% - 28px)); max-width: calc(100% - 28px); max-height: calc(100% - 28px); padding: 0; overflow: auto; border: 1px solid var(--yn-border); border-top: 4px solid var(--dw-primary); border-radius: var(--yn-radius-lg); background: var(--yn-bg-surface, #fff); color: var(--yn-text-primary); box-shadow: 0 25px 50px rgba(15,23,42,.25); }
+.car-page .car-dialog:not([open]) { display: none; }
+.car-page .car-dialog::backdrop { background: rgba(15,23,42,.55); }
+.car-page .car-dialog-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 20px; border-bottom: 1px solid var(--yn-border); }
+.car-page .car-dialog-header > div { min-width: 0; }
+.car-page .car-dialog-header h2 { margin: 0; font-size: 18px; line-height: 1.35; }
+.car-page .car-dialog-header p { margin: 5px 0 0; color: var(--yn-text-secondary); font-size: 13px; overflow-wrap: anywhere; }
+.car-page .car-dialog-header .car-close { flex: none; min-width: 38px; padding: 8px; }
+.car-page .car-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 20px; }
+.car-page .car-wide { grid-column: 1 / -1; min-width: 0; }
+.car-page .car-dialog-summary { display: grid; gap: 4px; padding: 14px; background: var(--yn-primary-soft); border-radius: var(--yn-radius); font-size: 13px; overflow-wrap: anywhere; }
+.car-page .car-dialog-summary strong { font-size: 20px; line-height: 1.3; }
+.car-page .car-dialog-summary p { color: var(--yn-text-secondary); }
+.car-page .dw-field { gap: 8px; align-content: start; }
+.car-page .car-label { font-size: 13px; font-weight: 650; color: var(--yn-text-primary); }
+.car-page .car-label span { color: var(--yn-danger); }
+.car-page .dw-field input, .car-page .dw-field select, .car-page .dw-field textarea { font-size: 14px; box-sizing: border-box; max-width: 100%; }
+.car-page .dw-field small { color: var(--yn-text-secondary); font-size: 12px; line-height: 1.45; }
+.car-page .dw-field input[readonly] { background: var(--yn-bg-page); }
+.car-page .dw-field input[type=file] { height: auto; min-height: 42px; padding: 8px; }
+.car-page .car-check { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; line-height: 1.5; cursor: pointer; }
+.car-page .car-check input { flex: 0 0 16px; width: 16px; height: 16px; padding: 0; margin: 2px 0 0; accent-color: var(--dw-primary); }
+.car-page .car-check span { min-width: 0; }
+.car-page .car-dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; padding-top: 14px; border-top: 1px solid var(--yn-border); }
+.car-page .dw-table-wrap { border-top: 1px solid var(--yn-border); }
+.car-page .car-table { min-width: 690px; font-size: 13px; }
+.car-page .car-table th { padding: 13px 18px; font-size: 11px; background: var(--yn-bg-page); text-align: left; }
+.car-page .car-table td { padding: 15px 18px; vertical-align: top; overflow-wrap: anywhere; }
+.car-page .car-table th, .car-page .car-table td { border-left: 0; border-right: 0; }
+.car-page .car-table td:first-child { min-width: 145px; }
+.car-page .car-muted { display: block; margin-top: 5px; font-size: 12px; color: var(--yn-text-secondary); line-height: 1.45; overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+    .car-page .car-form, .car-page .car-meta { grid-template-columns: minmax(0, 1fr); }
+    .car-page .car-summary { gap: 8px; }
+    .car-page .car-stat { padding: 12px; }
+    .car-page .car-stat > strong { font-size: 23px; }
+}
+@media (max-width: 520px) {
+    .car-page .car-summary { grid-template-columns: minmax(0, 1fr); }
+    .car-page .dw-panel__header, .car-page .car-dialog-header, .car-page .car-form { padding: 16px; }
+    .car-page .dw-panel__body { padding: 0 16px 16px; }
+    .car-page .car-dialog-actions .dw-button { width: 100%; }
+}
+/* Existing divisional dispatch form rules — not part of the receipt redesign. */
+.dw-field .car-dispatch-check { display:flex; align-items:flex-start; gap:.65rem; }
+.dw-field .car-dispatch-check input { flex:none; width:1rem; height:1rem; padding:0; margin-top:.2rem; }
+[data-dispatch-fields][hidden] { display:none; }

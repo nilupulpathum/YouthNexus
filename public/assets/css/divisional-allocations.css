@@ -604,3 +604,184 @@ div.ft-overlay {
     line-height: 1.4 !important;
     margin: 0 !important;
 }
+
+/* Stage 6.3: allocation lists use page scrolling; only table overflow is horizontal. */
+.divisional-allocations-module .ft-table-card {
+    max-height: none;
+    min-height: 0;
+}
+.divisional-allocations-module .ft-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+.divisional-allocations-module .ft-table th {
+    position: static;
+}
+.divisional-allocations-module .ft-table td {
+    overflow-wrap: anywhere;
+}
+.divisional-allocations-module .ft-row-actions {
+    flex-wrap: wrap;
+}
+.divisional-allocations-module .ft-top-actions-row {
+    flex-wrap: wrap;
+}
+.divisional-allocations-module .allocation-verification {
+    margin-top: 5px;
+}
+.divisional-allocations-module .allocation-empty {
+    padding: 25px 20px;
+}
+.divisional-allocations-module .allocation-receipt-action {
+    min-width: 158px;
+    margin: 4px 0;
+}
+.divisional-allocations-module .allocation-receipt-action summary,
+.divisional-allocations-module .allocation-rejection-history summary {
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 12px;
+    color: var(--ft-primary);
+}
+.divisional-allocations-module .allocation-receipt-action form,
+.divisional-allocations-module #panel-issues td form {
+    display: grid;
+    gap: 10px;
+    margin: 10px 0 0;
+    min-width: 200px;
+}
+.divisional-allocations-module #panel-issues td p,
+.divisional-allocations-module .allocation-rejection-history p {
+    margin: 4px 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.divisional-allocations-module .allocation-rejection-history {
+    margin-top: 5px;
+    max-width: 270px;
+}
+.divisional-allocations-module #panel-incoming .ft-td-amount {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+.divisional-allocations-module .ft-input[readonly] {
+    background: var(--ft-bg-page);
+    color: var(--ft-muted);
+}
+#fundAllocationPopup .ft-form-row .ft-field,
+#reviewAllocationPopup .ft-form-row .ft-field {
+    min-width: 0;
+}
+#fundAllocationPopup .ft-field .ft-input,
+#reviewAllocationPopup .ft-field .ft-input {
+    box-sizing: border-box;
+}
+#fundAllocationPopup .ft-field textarea.ft-input {
+    background: var(--ft-surface);
+    font-family: inherit;
+}
+/* Keep the payment attestation native, compact and left-aligned in both dialogs. */
+#fundAllocationPopup .ft-field .ft-payment-attestation,
+#reviewAllocationPopup .ft-field .ft-payment-attestation {
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 8px;
+    line-height: 1.5;
+    cursor: pointer;
+}
+#fundAllocationPopup .ft-payment-attestation input[type="checkbox"],
+#reviewAllocationPopup .ft-payment-attestation input[type="checkbox"] {
+    appearance: auto;
+    flex: 0 0 16px;
+    width: 16px;
+    height: 16px;
+    min-width: 16px;
+    margin: 2px 0 0;
+    padding: 0;
+    accent-color: var(--ft-primary);
+    cursor: pointer;
+}
+#fundAllocationPopup .ft-payment-attestation span,
+#reviewAllocationPopup .ft-payment-attestation span {
+    min-width: 0;
+}
+#fundAllocationPopup .ft-methods {
+    flex-wrap: wrap;
+}
+#fundAllocationPopup .ft-method-btn {
+    white-space: normal;
+}
+#fundAllocationPopup .ft-header-icon svg,
+#reviewAllocationPopup .ft-header-icon svg,
+#rejectAllocationDialog .ft-header-icon svg {
+    width: 22px;
+    height: 22px;
+}
+#fundAllocationPopup .ft-btn[disabled],
+#reviewAllocationPopup .ft-btn[disabled],
+#rejectAllocationDialog .ft-btn[disabled] {
+    cursor: not-allowed;
+    opacity: .55;
+}
+#rejectAllocationDialog {
+    box-sizing: border-box;
+    width: min(520px, calc(100% - 32px));
+    max-height: calc(100dvh - 32px);
+    padding: 0;
+    margin: auto;
+    border: 1px solid var(--ft-border);
+    color: var(--ft-text);
+}
+#rejectAllocationDialog::backdrop {
+    background: var(--yn-overlay, rgba(15, 23, 42, .55));
+}
+#rejectAllocationDialog .ft-popup-title h2 {
+    font-size: 18px;
+    margin: 0;
+}
+#rejectAllocationDialog .allocation-danger-icon {
+    background: var(--ft-danger-bg);
+    color: var(--ft-danger);
+}
+#rejectAllocationDialog .allocation-reject-context {
+    display: grid;
+    gap: 6px;
+    padding: 12px 14px;
+    border: 1px solid var(--ft-border);
+    border-radius: 8px;
+    background: var(--ft-bg-page);
+    overflow-wrap: anywhere;
+}
+#rejectAllocationDialog .allocation-reject-context span,
+#rejectAllocationDialog .allocation-help {
+    font-size: 13px;
+    color: var(--ft-muted);
+}
+#rejectAllocationDialog .allocation-help {
+    margin: 14px 0;
+}
+#rejectAllocationDialog .ft-field {
+    margin: 0;
+}
+#rejectAllocationDialog .ft-textarea {
+    box-sizing: border-box;
+    background: var(--ft-surface);
+    font-family: inherit;
+}
+#rejectAllocationDialog .allocation-danger-button {
+    background: var(--ft-danger);
+    border: 1px solid var(--ft-danger);
+    color: var(--ft-surface);
+}
+@media (max-width: 768px) {
+    .divisional-allocations-module .ft-table-wrap .ft-table,
+    .divisional-allocations-module .dw-table-wrap .ft-table {
+        min-width: 760px;
+    }
+    #fundAllocationPopup .ft-popup-body,
+    #reviewAllocationPopup .ft-popup-body,
+    #rejectAllocationDialog .ft-popup-body {
+        padding: 16px;
+    }
+}

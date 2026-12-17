@@ -39,6 +39,8 @@ class Member extends Controller {
 
         $clubId = (int) ($_SESSION['club_id'] ?? 0);
         $userId = (int) ($_SESSION['user_id'] ?? 0);
+        $clubRecord = $this->model('ClubModel')->findById($clubId);
+        $clubName = trim((string) ($clubRecord->club_name ?? '')) ?: 'Your club';
         $roleLabels = ['ClubPresident' => 'President', 'ClubSecretary' => 'Secretary', 'ClubTreasurer' => 'Treasurer', 'ClubMember' => 'Member', 'Member' => 'Member'];
 
         $attSummary = $this->model('AttendanceModel')->getClubMemberSummary($clubId, $userId);
@@ -97,7 +99,7 @@ class Member extends Controller {
             'member' => [
                 'name'      => $memberName,
                 'role'      => $roleLabels[$_SESSION['user_role'] ?? ''] ?? 'Member',
-                'club_name' => $_SESSION['club_name'] ?? 'Gampaha Youth Development Club',
+                'club_name' => $clubName,
                 'initials'   => $memberInitials ?: 'JD',
             ],
             'tiles' => [

@@ -209,6 +209,7 @@ try {
         `amount`                  DECIMAL(15,2) NOT NULL,
         `transfer_date`           DATE NOT NULL,
         `reference_no`            VARCHAR(50) NOT NULL UNIQUE,
+        `disbursement_method`     ENUM('RTGS','ChequeSLIPS') NULL DEFAULT NULL,
         `purpose_description`     TEXT NOT NULL,
         `receipt_url`             VARCHAR(255) NULL,
         `status`                  ENUM('Processing','Completed','Failed') NOT NULL DEFAULT 'Processing',

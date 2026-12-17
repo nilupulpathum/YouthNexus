@@ -3,7 +3,7 @@
 /**
  * Zonal fund allocation (D10). Zone -> Division disbursements over
  * FundAllocation / Ledger / LedgerEntry / BankAccount, scoped to the
- * treasurer's zone. Mirrors FundTransferModel's paired-entry pattern.
+ * treasurer's zone. Recipient income is posted only when receipt is confirmed.
  */
 class ZoneFundModel extends Model {
 
@@ -26,10 +26,48 @@ class ZoneFundModel extends Model {
         return $this->resultSet(
             "SELECT bank_account_id, bank_name, branch_name, account_number, account_label
              FROM BankAccount
-             WHERE owner_level = 'Zonal' AND owner_id = ? AND status = 'Active'
+             WHERE owner_level = 'Zonal' AND owner_id = ? AND status = 'Active' AND verification_status = 'Verified'
              ORDER BY bank_account_id",
             [$zonalId]
         );
+    }
+
+    /**
+     * Latest active verified recipient account for a division in this zone
+     * (mirrors the NYSC verified-recipient rule, scoped to the division).
+     */
+    public function getVerifiedAccountForDivision(int $zonalId, int $divisionId) {
+        return $this->single(
+            "SELECT ba.*, d.division_name
+             FROM BankAccount ba
+             JOIN Division d ON d.division_id = ba.owner_id AND d.zonal_id = ?
+             WHERE ba.owner_level = 'Divisional' AND ba.owner_id = ?
+               AND ba.status = 'Active' AND ba.verification_status = 'Verified'
+             ORDER BY ba.created_at DESC, ba.bank_account_id DESC
+             LIMIT 1",
+            [$zonalId, $divisionId]
+        );
+    }
+
+    /** Verified recipient account per division in this zone, keyed by division_id (allocate modal preload). */
+    public function getDivisionRecipientAccounts(int $zonalId): array {
+        $map = [];
+        foreach ($this->getDivisions($zonalId) as $division) {
+            $acc = $this->getVerifiedAccountForDivision($zonalId, (int) $division->division_id);
+            if (!$acc) {
+                continue;
+            }
+            $clean = preg_replace('/[^\d]/', '', (string) $acc->account_number);
+            $map[(int) $division->division_id] = [
+                'bank_account_id' => (int) $acc->bank_account_id,
+                'bank_name' => $acc->bank_name,
+                'branch_name' => $acc->branch_name,
+                'account_number' => $acc->account_number,
+                'masked_account' => strlen($clean) >= 4 ? '****-' . substr($clean, -4) : '****-' . substr((string) $acc->account_number, -4),
+                'account_label' => $acc->account_label,
+            ];
+        }
+        return $map;
     }
 
     public function ensureZoneLedger(int $zonalId) {
@@ -72,18 +110,13 @@ class ZoneFundModel extends Model {
              WHERE from_level = 'Zonal' AND from_id = ? AND status = 'Completed'",
             [$zonalId]
         );
-        $inFlight = $this->single(
-            "SELECT COUNT(*) AS cnt, COALESCE(SUM(amount), 0) AS total FROM FundAllocation
-             WHERE from_level = 'National' AND to_level = 'Zonal' AND to_id = ?
-               AND status = 'Processing'",
-            [$zonalId]
-        );
         $quarterTotal = $this->single(
             "SELECT COALESCE(SUM(amount), 0) AS total FROM FundAllocation
              WHERE from_level = 'Zonal' AND from_id = ? AND status = 'Completed'
                AND transfer_date BETWEEN ? AND ?",
             [$zonalId, $qStart, $qEnd]
         );
+        $inFlight = $this->single("SELECT COUNT(*) AS count_pending, COALESCE(SUM(amount),0) AS total FROM FundAllocation WHERE from_level = 'Zonal' AND from_id = ? AND to_level = 'Divisional' AND status = 'Processing'", [$zonalId]);
         $ledger = $this->ensureZoneLedger($zonalId);
         $accounts = $this->getBankAccounts($zonalId);
         $receivedTotal = (float) ($received->total ?? 0);
@@ -91,7 +124,7 @@ class ZoneFundModel extends Model {
         return [
             'quarter_label' => 'Q' . $quarter . ' ' . $year,
             'quarter_total' => (float) ($quarterTotal->total ?? 0),
-            'in_flight_count' => (int) ($inFlight->cnt ?? 0),
+            'in_flight_count' => (int) ($inFlight->count_pending ?? $inFlight->cnt ?? 0),
             'in_flight_total' => (float) ($inFlight->total ?? 0),
             'budget_cap' => $receivedTotal,
             'year_total' => $allocatedTotal,
@@ -107,11 +140,14 @@ class ZoneFundModel extends Model {
     public function getTransfers(int $zonalId, array $filters = []): array {
         $sql = "SELECT fa.*, d.division_name AS target_zone_name,
                        b.account_label AS bank_label, b.bank_name, b.branch_name, b.account_number,
+                       rb.bank_name AS recipient_bank_name, rb.branch_name AS recipient_branch_name,
+                       rb.account_number AS recipient_account_number, rb.account_label AS recipient_account_label,
                        CONCAT_WS(' ', u.first_name, u.last_name) AS authorized_by_name,
                        u.role AS authorizer_role
                 FROM FundAllocation fa
                 LEFT JOIN Division d ON d.division_id = fa.to_id AND fa.to_level = 'Divisional'
                 LEFT JOIN BankAccount b ON b.bank_account_id = fa.source_bank_account_id
+                LEFT JOIN BankAccount rb ON rb.bank_account_id = fa.recipient_bank_account_id
                 LEFT JOIN User u ON u.user_id = fa.authorized_by
                 WHERE fa.from_level = 'Zonal' AND fa.from_id = ?";
         $params = [$zonalId];
@@ -124,6 +160,14 @@ class ZoneFundModel extends Model {
             $sql .= " AND fa.status = ?";
             $params[] = $filters['status'];
         }
+        if (!empty($filters['date_from'])) {
+            $sql .= " AND fa.transfer_date >= ?";
+            $params[] = $filters['date_from'];
+        }
+        if (!empty($filters['date_to'])) {
+            $sql .= " AND fa.transfer_date <= ?";
+            $params[] = $filters['date_to'];
+        }
         $sql .= " ORDER BY fa.transfer_date DESC, fa.allocation_id DESC";
         return $this->resultSet($sql, $params);
     }
@@ -132,11 +176,20 @@ class ZoneFundModel extends Model {
         return $this->single(
             "SELECT fa.*, d.division_name AS target_zone_name,
                     b.account_label AS bank_label, b.bank_name, b.branch_name,
-                    b.account_number, z.zonal_name AS from_zone_name
+                    b.account_number, b.account_label AS bank_account_name,
+                    b.bank_name AS source_bank_name, b.branch_name AS source_branch_name,
+                    b.account_number AS source_account_number, b.account_label AS source_account_label,
+                    rb.bank_name AS recipient_bank_name, rb.branch_name AS recipient_branch_name,
+                    rb.account_number AS recipient_account_number, rb.account_label AS recipient_account_label,
+                    z.zonal_name AS from_zone_name,
+                    CONCAT_WS(' ', u.first_name, u.last_name) AS authorized_by_name,
+                    u.role AS authorizer_role
              FROM FundAllocation fa
              LEFT JOIN Division d ON d.division_id = fa.to_id AND fa.to_level = 'Divisional'
              LEFT JOIN BankAccount b ON b.bank_account_id = fa.source_bank_account_id
+             LEFT JOIN BankAccount rb ON rb.bank_account_id = fa.recipient_bank_account_id
              LEFT JOIN Zone z ON z.zonal_id = fa.from_id AND fa.from_level = 'Zonal'
+             LEFT JOIN User u ON u.user_id = fa.authorized_by
              WHERE fa.allocation_id = ? AND fa.from_level = 'Zonal' AND fa.from_id = ? LIMIT 1",
             [$allocationId, $zonalId]
         );
@@ -162,16 +215,17 @@ class ZoneFundModel extends Model {
     }
 
     /**
-     * Allocate zone funds to a division. Transactional with paired ledger
-     * entries and balance guard. Returns the new allocation_id.
+     * Dispatch zone funds to a division. Records the sender debit in one transaction.
+     * The recipient posts income when receipt is confirmed. Returns allocation_id.
      */
     public function createAllocation(int $zonalId, int $userId, array $data): int {
         $divisionId = (int) ($data['division_id'] ?? 0);
         $bankId = (int) ($data['bank_account_id'] ?? 0);
-        $amount = (float) ($data['amount'] ?? 0);
+        $amount = trim((string) ($data['amount'] ?? ''));
         $date = trim($data['transfer_date'] ?? '');
         $reference = trim($data['reference'] ?? '');
         $purpose = trim($data['purpose'] ?? '');
+        $receiptUrl = trim((string) ($data['receipt_url'] ?? ''));
 
         $division = $this->single(
             "SELECT division_id, division_name FROM Division
@@ -183,13 +237,23 @@ class ZoneFundModel extends Model {
         }
         $bank = $this->single(
             "SELECT bank_account_id FROM BankAccount
-             WHERE bank_account_id = ? AND owner_level = 'Zonal' AND owner_id = ? AND status = 'Active' LIMIT 1",
+             WHERE bank_account_id = ? AND owner_level = 'Zonal' AND owner_id = ? AND status = 'Active' AND verification_status = 'Verified' LIMIT 1",
             [$bankId, $zonalId]
         );
         if (!$bank) {
             throw new InvalidArgumentException('Select a valid zonal bank account.');
         }
-        if ($amount <= 0) {
+        // Recipient is resolved server-side (posted recipient ids are never
+        // trusted), mirroring the NYSC verified-recipient rule at zonal scope.
+        $recipient = $this->getVerifiedAccountForDivision($zonalId, $divisionId);
+        if (!$recipient) {
+            throw new InvalidArgumentException('No verified bank account registered for this division. Transfers cannot be authorized without a registered recipient account.');
+        }
+        $recipientId = (int) $recipient->bank_account_id;
+        if ($receiptUrl === '') {
+            throw new InvalidArgumentException('A receipt upload is mandatory.');
+        }
+        if (!preg_match('/^\d{1,13}(?:\.\d{1,2})?$/D', $amount) || !preg_match('/[1-9]/', $amount)) {
             throw new InvalidArgumentException('Enter a positive amount.');
         }
         if ($date === '' || !strtotime($date)) {
@@ -209,23 +273,32 @@ class ZoneFundModel extends Model {
         $pdo = Database::getInstance()->getConnection();
         $pdo->beginTransaction();
         try {
-            $zoneLedger = $pdo->prepare("SELECT ledger_id, current_balance FROM Ledger WHERE owner_type = 'Zone' AND owner_id = ? FOR UPDATE");
+            if (!$this->single("SELECT user_id FROM User WHERE user_id = ? AND role = 'ZonalTreasurer' AND status = 'Active' AND zonal_id = ? FOR UPDATE", [$userId, $zonalId])) {
+                throw new RuntimeException('Your zonal assignment is no longer valid.');
+            }
+            if (!$this->single('SELECT division_id FROM Division WHERE division_id = ? AND zonal_id = ? FOR UPDATE', [$divisionId, $zonalId])) {
+                throw new RuntimeException('The division is no longer in your zone.');
+            }
+            if (!$this->single("SELECT bank_account_id FROM BankAccount WHERE bank_account_id = ? AND owner_level = 'Zonal' AND owner_id = ? AND status = 'Active' AND verification_status = 'Verified' FOR UPDATE", [$bankId, $zonalId])) {
+                throw new RuntimeException('The source bank account is no longer available.');
+            }
+            if (!$this->single("SELECT bank_account_id FROM BankAccount WHERE bank_account_id = ? AND owner_level = 'Divisional' AND owner_id = ? AND status = 'Active' AND verification_status = 'Verified' FOR UPDATE", [$recipientId, $divisionId])) {
+                throw new RuntimeException('The division recipient bank account is no longer verified and active.');
+            }
+            $zoneLedger = $pdo->prepare("SELECT ledger_id, current_balance FROM Ledger WHERE owner_type = 'Zone' AND owner_level = 'Zonal' AND owner_id = ? AND status = 'Active' FOR UPDATE");
             $zoneLedger->execute([$zonalId]);
             $zl = $zoneLedger->fetch(PDO::FETCH_ASSOC);
             if (!$zl) {
                 throw new RuntimeException('No ledger exists for your zone.');
             }
-            if ((float) $zl['current_balance'] < $amount) {
-                throw new InvalidArgumentException('Insufficient zonal balance for this allocation.');
-            }
 
             $alloc = $pdo->prepare(
                 "INSERT INTO FundAllocation (from_level, from_id, to_level, to_id,
-                    source_bank_account_id, amount, transfer_date, reference_no,
-                    purpose_description, status, authorized_by, created_at)
-                 VALUES ('Zonal', ?, 'Divisional', ?, ?, ?, ?, ?, ?, 'Completed', ?, NOW())"
+                    source_bank_account_id, recipient_bank_account_id, amount, transfer_date, reference_no,
+                    purpose_description, receipt_url, status, authorized_by, created_at)
+                 VALUES ('Zonal', ?, 'Divisional', ?, ?, ?, ?, ?, ?, ?, ?, 'Processing', ?, NOW())"
             );
-            $alloc->execute([$zonalId, $divisionId, $bankId, $amount, $date, $reference, $purpose, $userId]);
+            $alloc->execute([$zonalId, $divisionId, $bankId, $recipientId, $amount, $date, $reference, $purpose, $receiptUrl, $userId]);
             $allocationId = (int) $pdo->lastInsertId();
 
             $out = $pdo->prepare(
@@ -234,27 +307,15 @@ class ZoneFundModel extends Model {
             );
             $out->execute([(int) $zl['ledger_id'], $amount, "Allocation to {$division->division_name} ({$reference}) - {$purpose}", $date, $userId, $allocationId]);
 
-            $divLedger = $pdo->prepare("SELECT ledger_id FROM Ledger WHERE owner_type = 'Division' AND owner_id = ? LIMIT 1");
-            $divLedger->execute([$divisionId]);
-            $dlId = $divLedger->fetchColumn();
-            if (!$dlId) {
-                $newDl = $pdo->prepare("INSERT INTO Ledger (owner_type, owner_level, owner_id, current_balance, status) VALUES ('Division', 'Divisional', ?, 0.00, 'Active')");
-                $newDl->execute([$divisionId]);
-                $dlId = (int) $pdo->lastInsertId();
+            // Sender is debited now; the recipient records income only on confirmation.
+            $updZone = $pdo->prepare("UPDATE Ledger SET current_balance = current_balance - CAST(? AS DECIMAL(15,2)) WHERE ledger_id = ? AND current_balance >= CAST(? AS DECIMAL(15,2)) AND status = 'Active'");
+            $updZone->execute([$amount, (int) $zl['ledger_id'], $amount]);
+            if ($updZone->rowCount() !== 1) {
+                throw new InvalidArgumentException('Insufficient zonal balance for this allocation.');
             }
-            $in = $pdo->prepare(
-                "INSERT INTO LedgerEntry (ledger_id, amount, type, category, description, status, date, created_by, created_at, allocation_id)
-                 VALUES (?, ?, 'Income', 'Allocation', ?, 'Approved', ?, ?, NOW(), ?)"
-            );
-            $in->execute([(int) $dlId, $amount, "Allocation from zone ({$reference}) - {$purpose}", $date, $userId, $allocationId]);
 
-            $updZone = $pdo->prepare("UPDATE Ledger SET current_balance = current_balance - ? WHERE ledger_id = ?");
-            $updZone->execute([$amount, (int) $zl['ledger_id']]);
-            $updDiv = $pdo->prepare("UPDATE Ledger SET current_balance = current_balance + ? WHERE ledger_id = ?");
-            $updDiv->execute([$amount, (int) $dlId]);
-
-            $audit = $pdo->prepare("INSERT INTO AuditLog (actor_user_id, action_type, target_entity, target_id, details) VALUES (?, 'ALLOCATE_FUNDS', 'FundAllocation', ?, ?)");
-            $audit->execute([$userId, $allocationId, "Allocated {$amount} to {$division->division_name} ({$reference})"]);
+            $audit = $pdo->prepare("INSERT INTO AuditLog (actor_user_id, action_type, target_entity, target_id, details) VALUES (?, 'DivisionFundDispatched', 'FundAllocation', ?, ?)");
+            $audit->execute([$userId, $allocationId, "Dispatched {$amount} to {$division->division_name} ({$reference}); awaiting receipt."]);
             $pdo->commit();
             return $allocationId;
         } catch (Throwable $exception) {

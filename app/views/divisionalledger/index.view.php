@@ -15,8 +15,8 @@ $pageScripts = [
 
 $summaryCards = [
     ['value' => $money($summary['balance']), 'label' => 'Current Ledger Balance', 'badge' => $division->division_name, 'subtitle' => 'Available balance in division ledger', 'tone' => 'blue'],
-    ['value' => $money($summary['income']), 'label' => 'Income This Year', 'badge' => date('Y') . ' FY', 'subtitle' => 'Approved division income', 'tone' => 'green'],
-    ['value' => $money($summary['expenses']), 'label' => 'Expenses This Year', 'badge' => date('Y') . ' FY', 'subtitle' => 'Approved division expenses', 'tone' => 'red'],
+    ['value' => DivisionalFinancialReporting::money(DivisionalFinancialReporting::cents($summary['income'])), 'label' => 'Income This Year', 'badge' => date('Y') . ' FY', 'subtitle' => 'Excludes allocation restorations', 'tone' => 'green'],
+    ['value' => DivisionalFinancialReporting::money(DivisionalFinancialReporting::cents($summary['expenses'])), 'label' => 'Net Expenses This Year', 'badge' => date('Y') . ' FY', 'subtitle' => 'Gross ' . DivisionalFinancialReporting::money(DivisionalFinancialReporting::cents($summary['gross_expenses'])) . ' less restored ' . DivisionalFinancialReporting::money(DivisionalFinancialReporting::cents($summary['allocation_restored'])), 'tone' => 'red'],
     ['value' => (string) $summary['review_count'], 'label' => 'Entries Requiring Review', 'badge' => (int) $summary['review_count'] > 0 ? 'Needs Review' : 'Up to Date', 'subtitle' => 'Pending or missing receipts', 'tone' => (int) $summary['review_count'] > 0 ? 'amber' : 'green'],
 ];
 

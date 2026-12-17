@@ -363,6 +363,9 @@ class FundTransferModel extends Model {
             if (!$recipient->fetchColumn()) {
                 throw new RuntimeException('Zonal recipient bank account is no longer verified and active.');
             }
+            if (!is_numeric($data['amount']) || !is_finite((float) $data['amount']) || (float) $data['amount'] <= 0) {
+                throw new InvalidArgumentException('Invalid allocation amount.');
+            }
 
             // 4. Insert FundAllocation record (Processing = dispatched, awaiting receipt).
             $sqlAlloc = "INSERT INTO FundAllocation (
@@ -418,21 +421,17 @@ class FundTransferModel extends Model {
             $stmtZone->execute([(int)$data['target_zonal_id']]);
             $zoneName = $stmtZone->fetchColumn() ?: ('Zone #' . $data['target_zonal_id']);
 
-            // 6. Locate (or create) the single active National Ledger under lock.
+            // 6. Locate the single active National Ledger under lock.
+            // Never fabricate a national opening balance when the ledger is missing.
             $stmtNat = $pdo->query(
                 "SELECT ledger_id FROM Ledger WHERE owner_level = 'National'
                  AND status = 'Active' FOR UPDATE"
             );
             $nationalLedgers = $stmtNat->fetchAll(PDO::FETCH_COLUMN);
-            if (count($nationalLedgers) === 0) {
-                $pdo->exec("INSERT INTO Ledger (owner_type, owner_level, owner_id, current_balance, status, created_at)
-                            VALUES ('Zone', 'National', 0, 100000000.00, 'Active', NOW())");
-                $natLedgerId = (int)$pdo->lastInsertId();
-            } elseif (count($nationalLedgers) === 1) {
-                $natLedgerId = (int)$nationalLedgers[0];
-            } else {
+            if (count($nationalLedgers) !== 1) {
                 throw new RuntimeException('A single active national ledger must be configured before allocation.');
             }
+            $natLedgerId = (int) $nationalLedgers[0];
 
             // 7. Sender side: national Expense entry plus guarded debit.
             $stmtEntry = $pdo->prepare("INSERT INTO LedgerEntry (

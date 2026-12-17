@@ -1,0 +1,1136 @@
+/* =========================================================
+   YouthNexus - Physical Asset Inspections
+   Uses the shared Divisional Workflows components. This file
+   contains inspection-specific layout only; shared buttons,
+   fields, panels, tables and status badges remain in
+   divisional-workflows.css.
+   ========================================================= */
+
+.asset-inspections {
+    width: 100%;
+    max-width: 1250px;
+    margin: 0 auto;
+    color: var(--dw-text, #12141a);
+}
+
+.asset-inspections,
+.asset-inspections * {
+    box-sizing: border-box;
+}
+
+/* Shared panel component with inspection-specific content spacing. */
+.asset-inspections .dw-panel--inspection {
+    min-width: 0;
+}
+
+.asset-inspections .dw-panel__header h2 {
+    margin: 0;
+}
+
+.asset-inspections .dw-panel__body > p:first-child {
+    margin-top: 0;
+}
+
+.asset-inspections .dw-panel__body > p:last-child {
+    margin-bottom: 0;
+}
+
+.asset-inspections .dw-panel__body > h3 {
+    margin: 22px 0 10px;
+    color: var(--dw-text, #12141a);
+    font-size: 12px;
+    font-weight: 750;
+}
+
+.asset-inspections .dw-panel__body > h3:first-child {
+    margin-top: 0;
+}
+
+.asset-inspections .dw-panel__body p {
+    color: var(--dw-muted, #6b7280);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.asset-inspections .dw-panel__body strong {
+    color: var(--dw-text, #374151);
+}
+
+/* Responsive form grid built from the shared .dw-field component. */
+.asset-inspections .inspection-form {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+    align-items: end;
+    gap: 13px;
+    margin: 12px 0;
+}
+
+.asset-inspections .inspection-form > .dw-field {
+    display: grid;
+    min-width: 0;
+    gap: 6px;
+}
+
+.asset-inspections .dw-field input,
+.asset-inspections .dw-field select,
+.asset-inspections .dw-field textarea {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    font-family: inherit;
+}
+
+.asset-inspections .dw-field input[type="file"] {
+    height: auto;
+    min-height: 40px;
+    padding: 8px;
+    font-size: 11px;
+}
+
+.asset-inspections .inspection-form > .dw-button {
+    justify-self: start;
+    align-self: end;
+}
+
+/* The observations form wraps a wide table and must remain block-level. */
+.asset-inspections .inspection-observations-form {
+    display: block;
+    margin: 12px 0;
+}
+
+.asset-inspections .inspection-observations-form > p {
+    margin: 12px 0 0;
+}
+
+.asset-inspections .inspection-observations-form > p > .dw-button {
+    margin-top: 4px;
+}
+
+/* Alerts inherit their shared component colors and spacing. */
+.asset-inspections > .dw-alert {
+    margin: 0;
+}
+
+/* Tables use the existing Divisional table component. */
+.asset-inspections .inspection-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--dw-border, #e7e9f0);
+    border-radius: var(--dw-radius, 8px);
+}
+
+.asset-inspections .inspection-table-wrap .dw-table {
+    min-width: 850px;
+}
+
+.asset-inspections .inspection-table-wrap input:not([type="hidden"]) {
+    width: 100%;
+    min-width: 68px;
+    min-height: 36px;
+    padding: 7px 8px;
+    border: 1px solid var(--dw-border, #e7e9f0);
+    border-radius: var(--dw-radius, 8px);
+    color: var(--dw-text, #374151);
+    font: inherit;
+    font-size: 11px;
+}
+
+/* Workflow overview metrics. */
+.asset-inspections .inspection-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin: 14px 0;
+}
+
+.asset-inspections .inspection-actions > div {
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid var(--dw-border, #e7e9f0);
+    border-radius: var(--dw-radius, 8px);
+    background: #fafbff;
+}
+
+.asset-inspections .inspection-actions > div > strong {
+    display: block;
+    color: var(--dw-muted, #6b7280);
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+.asset-inspections .inspection-actions > div > p {
+    margin: 6px 0 0;
+    color: var(--dw-text, #12141a);
+    font-size: 13px;
+    font-weight: 750;
+}
+
+.asset-inspections .inspection-response {
+    padding: 13px;
+    margin: 12px 0;
+    border: 1px solid var(--dw-border, #e7e9f0);
+    border-radius: var(--dw-radius, 8px);
+    background: #f8fafc;
+}
+
+.asset-inspections .inspection-response > strong {
+    display: block;
+    margin-bottom: 8px;
+}
+
+.asset-inspections .inspection-response form {
+    margin-top: 12px;
+}
+
+.asset-inspections article {
+    min-width: 0;
+    padding: 15px;
+    margin: 12px 0;
+    border: 1px solid var(--dw-border, #e7e9f0);
+    border-radius: var(--dw-radius, 8px);
+    background: #fff;
+}
+
+.asset-inspections article > h3:first-child {
+    margin-top: 0;
+}
+
+.asset-inspections ul,
+.asset-inspections ol {
+    padding-left: 22px;
+    color: var(--dw-muted, #6b7280);
+    font-size: 12px;
+    line-height: 1.8;
+}
+
+.asset-inspections pre {
+    overflow-x: auto;
+    padding: 10px;
+    border: 1px solid var(--dw-border, #e7e9f0);
+    border-radius: var(--dw-radius, 8px);
+    background: #f8fafc;
+    font-size: 11px;
+}
+
+.asset-inspections .inspection-back-link {
+    justify-self: start;
+    width: fit-content;
+}
+
+/* Evidence upload and replacement forms are compact sub-forms. */
+.asset-inspections .evidence-form {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+    align-items: end;
+    gap: 10px;
+    margin: 10px 0;
+    padding: 12px;
+    border: 1px solid var(--dw-border, #e7e9f0);
+    border-radius: var(--dw-radius, 8px);
+    background: #fafbfc;
+}
+
+.asset-inspections .evidence-form > .dw-field {
+    min-width: 0;
+    margin: 0;
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+.asset-inspections .evidence-form--compact {
+    padding: 10px;
+    margin: 0;
+}
+
+.asset-inspections .evidence-form--compact .dw-button {
+    min-height: 36px;
+    justify-self: start;
+}
+
+.asset-inspections .evidence-list {
+    display: grid;
+    gap: 11px;
+    margin: 0 0 16px;
+    padding: 0;
+    list-style: none;
+}
+
+.asset-inspections .evidence-list__item {
+    min-width: 0;
+    padding: 14px;
+    border: 1px solid var(--dw-border, #e7e9f0);
+    border-radius: var(--dw-radius, 8px);
+    background: #fff;
+}
+
+.asset-inspections .evidence-list__summary {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 13px;
+    overflow-wrap: anywhere;
+}
+
+.asset-inspections .evidence-list__summary > strong {
+    color: var(--dw-text, #12141a);
+    font-size: 12px;
+}
+
+.asset-inspections .evidence-list__summary > span:not(.evidence-status) {
+    color: var(--dw-muted, #6b7280);
+    font-size: 10px;
+}
+
+.asset-inspections .evidence-list__summary > p {
+    flex-basis: 100%;
+    margin: 0;
+}
+
+.asset-inspections .evidence-list__summary > a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--dw-primary, #3154d8);
+    font-size: 11px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.asset-inspections .evidence-list__summary > a:hover {
+    text-decoration: underline;
+}
+
+.asset-inspections .evidence-list__summary > a svg {
+    width: 15px;
+    height: 15px;
+}
+
+.asset-inspections .evidence-status--active {
+    background: var(--dw-success-bg, #ecfdf3);
+    color: var(--dw-success, #15803d);
+}
+
+.asset-inspections .evidence-status--superseded {
+    background: var(--dw-info-bg, #eef2ff);
+    color: var(--dw-primary, #3154d8);
+}
+
+.asset-inspections .evidence-status--removed {
+    background: #f1f5f9;
+    color: #64748b;
+}
+
+.asset-inspections .evidence-list__actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 10px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid #eef0f4;
+}
+
+.asset-inspections .evidence-list__actions > form:last-child {
+    display: flex;
+    align-items: end;
+    margin: 0;
+}
+
+/* Keep the activity history readable without changing its data. */
+.asset-inspections .dw-panel__body > ol > li {
+    padding: 9px 0;
+    border-bottom: 1px solid #eef0f4;
+}
+
+.asset-inspections .dw-panel__body > ol > li:last-child {
+    border-bottom: 0;
+}
+
+@media (max-width: 900px) {
+    .asset-inspections .inspection-actions {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 640px) {
+    .asset-inspections .inspection-actions {
+        grid-template-columns: 1fr;
+    }
+
+    .asset-inspections .inspection-form {
+        grid-template-columns: 1fr;
+    }
+
+    .asset-inspections .inspection-form > .dw-button {
+        width: 100%;
+    }
+
+    .asset-inspections .evidence-list__actions {
+        grid-template-columns: 1fr;
+    }
+
+    .asset-inspections .evidence-form--compact .dw-button {
+        width: 100%;
+    }
+
+    .asset-inspections .inspection-back-link {
+        width: fit-content;
+    }
+}
+
+/* The field wrapper is itself the label in these server-rendered forms. */
+.asset-inspections label.dw-field {
+    color: #4b5563;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .045em;
+    text-transform: uppercase;
+}
+
+.asset-inspections .evidence-form label.dw-field {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: normal;
+    text-transform: none;
+}
+
+/* Inspection workflow states use the shared badge geometry with
+   colors that distinguish waiting, review and escalation states. */
+.asset-inspections .dw-status--underpresidentreview,
+.asset-inspections .dw-status--undercoordinatorreview,
+.asset-inspections .dw-status--presidentresponded,
+.asset-inspections .dw-status--presidentclarified {
+    background: var(--dw-info-bg, #eef2ff);
+    color: var(--dw-primary, #3154d8);
+}
+
+.asset-inspections .dw-status--clarificationrequested,
+.asset-inspections .dw-status--escalated,
+.asset-inspections .dw-status--reinspectionrequested {
+    background: var(--dw-warning-bg, #fff7e6);
+    color: var(--dw-warning, #b45309);
+}
+
+.asset-inspections .dw-status--cancelled {
+    background: #f1f5f9;
+    color: #64748b;
+}
+
+/* ---------------------------------------------------------
+   Inspection form actions: keep primary actions grouped and
+   consistently aligned instead of leaving them in grid cells.
+---------------------------------------------------------- */
+.asset-inspections .inspection-form > .dw-button {
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-top: 2px;
+}
+
+.asset-inspections .inspection-submit-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid var(--dw-border, #e7e9f0);
+}
+
+.asset-inspections .inspection-submit-actions form {
+    display: flex;
+    align-items: center;
+    margin: 0;
+}
+
+.asset-inspections .inspection-submit-actions .dw-button {
+    min-width: 180px;
+}
+
+/* Evidence is presented like a proper attachment component. */
+.asset-inspections .evidence-empty-state {
+    padding: 22px;
+    margin: 0 0 16px;
+    border: 1px dashed var(--dw-border, #d8dee9);
+    border-radius: var(--dw-radius, 8px);
+    background: #fafbfe;
+    text-align: center;
+}
+
+.asset-inspections .evidence-empty-state strong {
+    display: block;
+    color: var(--dw-text, #1f2937);
+    font-size: 13px;
+}
+
+.asset-inspections .evidence-empty-state p {
+    margin: 6px 0 0;
+}
+
+.asset-inspections .evidence-list__item {
+    display: grid;
+    grid-template-columns: 42px minmax(0, 1fr);
+    align-items: start;
+    gap: 13px;
+    padding: 15px;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .035);
+}
+
+.asset-inspections .evidence-list__file-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 46px;
+    border: 1px solid #dbe4ff;
+    border-radius: 8px;
+    background: #f2f5ff;
+    color: var(--dw-primary, #3154d8);
+}
+
+.asset-inspections .evidence-list__file-icon svg {
+    width: 21px;
+    height: 21px;
+}
+
+.asset-inspections .evidence-list__content {
+    min-width: 0;
+}
+
+.asset-inspections .evidence-list__summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 7px 12px;
+}
+
+.asset-inspections .evidence-list__summary > strong {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: 13px;
+}
+
+.asset-inspections .evidence-list__summary > p {
+    grid-column: 1 / -1;
+    color: var(--dw-muted, #64748b);
+    font-size: 12px;
+}
+
+.asset-inspections .evidence-list__summary > a {
+    grid-column: 1 / -1;
+    width: fit-content;
+    min-height: 32px;
+    padding: 0 10px;
+    border: 1px solid var(--dw-border, #e7e9f0);
+    border-radius: 6px;
+    background: #fff;
+}
+
+.asset-inspections .evidence-list__actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 10px;
+    margin-top: 13px;
+    padding-top: 13px;
+    border-top: 1px solid #eef0f4;
+}
+
+.asset-inspections .evidence-list__actions .evidence-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+}
+
+.asset-inspections .evidence-list__actions .evidence-form > .dw-button {
+    grid-column: 1 / -1;
+}
+
+.asset-inspections .evidence-list__actions form:last-child {
+    display: flex;
+    align-items: end;
+    padding: 10px;
+}
+
+.asset-inspections .evidence-upload-section {
+    margin-top: 18px;
+    padding: 17px;
+    border: 1px solid var(--dw-border, #e7e9f0);
+    border-radius: var(--dw-radius-lg, 10px);
+    background: #f8faff;
+}
+
+.asset-inspections .evidence-upload-section__heading h3 {
+    margin: 0;
+    color: var(--dw-text, #1f2937);
+    font-size: 13px;
+    font-weight: 750;
+}
+
+.asset-inspections .evidence-upload-section__heading p {
+    margin: 5px 0 0;
+}
+
+.asset-inspections .evidence-upload-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 13px 0 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+
+.asset-inspections .evidence-upload-form input[type="file"] {
+    min-height: 42px;
+    padding: 9px;
+    border: 1px dashed #b9c5df;
+    border-radius: 7px;
+    background: #fff;
+}
+
+/* Finding cards are structured for coordinator review rather than
+   rendered as generic articles with compressed headings and text. */
+.asset-inspections .finding-card {
+    overflow: hidden;
+    padding: 0;
+    margin: 0 0 13px;
+    border: 1px solid var(--dw-border, #e7e9f0);
+    border-radius: var(--dw-radius-lg, 10px);
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, .045);
+}
+
+.asset-inspections .finding-card__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 14px 16px;
+    border-bottom: 1px solid #edf0f5;
+    background: #fafbfe;
+}
+
+.asset-inspections .finding-card__title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 9px;
+    min-width: 0;
+}
+
+.asset-inspections .finding-card__title h3 {
+    margin: 0;
+    color: var(--dw-text, #1f2937);
+    font-size: 14px;
+    font-weight: 750;
+    line-height: 1.4;
+}
+
+.asset-inspections .finding-card__header > .dw-status,
+.asset-inspections .finding-card__title > .dw-status {
+    flex: 0 0 auto;
+}
+
+.asset-inspections .finding-card__body {
+    padding: 15px 16px;
+}
+
+.asset-inspections .finding-card__description {
+    margin: 0 0 13px;
+    color: #475569;
+    font-size: 13px;
+    line-height: 1.65;
+}
+
+.asset-inspections .finding-card__decision-notes {
+    padding: 11px 13px;
+    margin: 12px 0;
+    border-left: 3px solid var(--dw-primary, #3154d8);
+    border-radius: 0 6px 6px 0;
+    background: #f5f7ff;
+}
+
+.asset-inspections .finding-card__decision-notes strong {
+    display: block;
+    margin-bottom: 4px;
+    color: #475569;
+    font-size: 10px;
+    letter-spacing: .035em;
+    text-transform: uppercase;
+}
+
+.asset-inspections .finding-card__decision-notes p {
+    margin: 0;
+    color: #334155;
+    font-size: 12px;
+}
+
+.asset-inspections .finding-decision--pending {
+    background: var(--dw-warning-bg, #fff7e6);
+    color: var(--dw-warning, #b45309);
+}
+
+.asset-inspections .finding-decision--accept-explanation,
+.asset-inspections .finding-decision--dismissed {
+    background: var(--dw-success-bg, #ecfdf3);
+    color: var(--dw-success, #15803d);
+}
+
+.asset-inspections .finding-decision--require-reinspection,
+.asset-inspections .finding-decision--escalate-to-board {
+    background: var(--dw-info-bg, #eef2ff);
+    color: var(--dw-primary, #3154d8);
+}
+
+.asset-inspections .finding-severity--high {
+    background: var(--dw-danger-bg, #fff1f2);
+    color: var(--dw-danger, #dc2626);
+}
+
+.asset-inspections .finding-severity--medium {
+    background: var(--dw-warning-bg, #fff7e6);
+    color: var(--dw-warning, #b45309);
+}
+
+.asset-inspections .finding-severity--low {
+    background: var(--dw-success-bg, #ecfdf3);
+    color: var(--dw-success, #15803d);
+}
+
+.asset-inspections .finding-card .inspection-response {
+    padding: 13px 14px;
+    margin: 12px 0;
+    border: 1px solid #e6eaf2;
+    border-radius: 8px;
+    background: #fbfcff;
+}
+
+.asset-inspections .finding-card .inspection-response > strong {
+    display: block;
+    margin-bottom: 7px;
+    color: #334155;
+    font-size: 12px;
+}
+
+.asset-inspections .finding-card .inspection-response > p {
+    margin: 6px 0;
+    color: #475569;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+@media (max-width: 700px) {
+    .asset-inspections .inspection-submit-actions {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .asset-inspections .inspection-submit-actions form,
+    .asset-inspections .inspection-submit-actions .dw-button {
+        width: 100%;
+    }
+
+    .asset-inspections .evidence-list__summary {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .asset-inspections .evidence-list__summary > span:nth-of-type(1),
+    .asset-inspections .evidence-list__summary > span:nth-of-type(2) {
+        grid-column: 1 / -1;
+    }
+
+    .asset-inspections .evidence-list__actions,
+    .asset-inspections .evidence-list__actions .evidence-form,
+    .asset-inspections .evidence-upload-form {
+        grid-template-columns: 1fr;
+    }
+
+    .asset-inspections .evidence-list__actions form:last-child {
+        padding: 0;
+    }
+
+    .asset-inspections .evidence-list__actions .dw-button,
+    .asset-inspections .evidence-upload-form > .dw-button {
+        width: 100%;
+    }
+
+    .asset-inspections .finding-card__header {
+        align-items: flex-start;
+    }
+}
+
+
+/* ---------------------------------------------------------
+   Targeted form corrections: item evidence, reinspection
+   reason sizing, and normal-weight control values.
+---------------------------------------------------------- */
+.asset-inspections .inspection-item-evidence-form {
+    grid-template-columns: minmax(190px, 1.15fr) minmax(250px, 1fr) minmax(180px, 1fr) auto;
+    align-items: end;
+    gap: 12px;
+}
+
+.asset-inspections .inspection-item-evidence-form > .inspection-evidence-item-name {
+    grid-column: 1 / -1;
+    min-width: 0;
+    padding-bottom: 9px;
+    border-bottom: 1px solid var(--dw-border, #e7e9f0);
+    color: var(--dw-text, #374151);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.asset-inspections .inspection-item-evidence-form > .dw-field {
+    min-width: 0;
+    margin: 0;
+}
+
+.asset-inspections .inspection-item-evidence-form > .dw-button {
+    grid-column: auto;
+    justify-self: start;
+    align-self: end;
+    min-width: 104px;
+}
+
+.asset-inspections .inspection-create-form {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: start;
+}
+
+.asset-inspections .inspection-create-form > .inspection-reason-field {
+    grid-column: 1 / -1;
+    width: 100%;
+}
+
+.asset-inspections .inspection-create-form > .inspection-reason-field textarea {
+    min-height: 76px;
+    max-width: 100%;
+    resize: vertical;
+}
+
+/* Shared .dw-field labels are intentionally emphasized; entered or
+   default control values should remain regular-weight for readability. */
+.asset-inspections .dw-field input,
+.asset-inspections .dw-field select,
+.asset-inspections .dw-field textarea,
+.asset-inspections .dw-field select option {
+    font-weight: 400;
+}
+
+.asset-inspections .dw-field select {
+    color: var(--dw-text, #374151);
+}
+
+@media (max-width: 900px) {
+    .asset-inspections .inspection-create-form {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .asset-inspections .inspection-item-evidence-form {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .asset-inspections .inspection-item-evidence-form > .inspection-evidence-item-name {
+        grid-column: 1 / -1;
+    }
+
+    .asset-inspections .inspection-item-evidence-form > .dw-button {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 640px) {
+    .asset-inspections .inspection-create-form,
+    .asset-inspections .inspection-item-evidence-form {
+        grid-template-columns: 1fr;
+    }
+
+    .asset-inspections .inspection-create-form > .inspection-reason-field,
+    .asset-inspections .inspection-item-evidence-form > .inspection-evidence-item-name,
+    .asset-inspections .inspection-item-evidence-form > .dw-button {
+        grid-column: 1;
+    }
+}
+
+
+/* Stage 3.1: responsive inspection layout, aligned controls and readable observations. */
+.asset-inspections .inspection-create-form {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: end;
+}
+.asset-inspections .inspection-form > .dw-field { margin: 0; }
+.asset-inspections .inspection-form > .dw-field[hidden] { display: none; }
+.asset-inspections .inspection-create-form > .dw-button { grid-column: 1 / -1; }
+.asset-inspections label.dw-field { font-size: 11px; line-height: 1.45; }
+.asset-inspections .dw-panel__body p { font-size: 14px; }
+.asset-inspections .dw-panel__body > h3 { font-size: 15px; }
+.asset-inspections .inspection-table-wrap .dw-table { min-width: 1250px; }
+.asset-inspections .inspection-table-wrap th, .asset-inspections .inspection-table-wrap td { vertical-align: middle; }
+.asset-inspections .inspection-table-wrap th:first-child { min-width: 165px; }
+.asset-inspections .inspection-table-wrap input[type="number"] { min-width: 76px; }
+.asset-inspections .inspection-table-wrap input:not([type]) { min-width: 125px; }
+.asset-inspections .inspection-difference { font-weight: 700; white-space: nowrap; }
+.asset-inspections .inspection-difference--surplus { color: #92400e; }
+.asset-inspections .inspection-difference--shortage { color: #b91c1c; }
+.asset-inspections .inspection-item-evidence-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+.asset-inspections pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 1100px) {
+    .asset-inspections .inspection-create-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+    .asset-inspections .inspection-create-form, .asset-inspections .inspection-item-evidence-form { grid-template-columns: minmax(0, 1fr); }
+    .asset-inspections .inspection-form > .dw-button { grid-column: 1 / -1; }
+}
+
+/* Stage 3.2: responsive cards and section navigation, scoped to inspections. */
+.asset-inspections { min-width: 0; }
+.asset-inspections .dw-panel--inspection { scroll-margin-top: 20px; }
+.asset-inspections .inspection-section-nav { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 18px; }
+.asset-inspections .inspection-section-nav a { display:inline-block; padding:9px 13px; border:1px solid #dbe3ef; background:#fff; border-radius:8px; text-decoration:none; color:var(--dw-text,#334155); font-size:14px; }
+.asset-inspections .inspection-stat-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin:0 0 18px; }
+.asset-inspections .inspection-stat-grid > div { background:#fff; border:1px solid #dbe3ef; border-radius:10px; padding:16px; display:grid; gap:8px; }
+.asset-inspections .inspection-stat-grid span { color:#52637a; font-size:13px; }
+.asset-inspections .inspection-stat-grid strong { font-size:24px; color:#1e3a8a; line-height:1.2; }
+.asset-inspections .inspection-summary-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px 18px; margin-bottom:18px; }
+.asset-inspections .inspection-summary-grid p { display:grid; gap:5px; margin:0; overflow-wrap:anywhere; }
+.asset-inspections .inspection-summary-grid p strong { color:#52637a; font-size:12px; font-weight:600; }
+.asset-inspections .inspection-list-tools { display:grid; grid-template-columns:2fr 1fr; align-items:end; gap:14px; margin-bottom:16px; }
+.asset-inspections .inspection-list-wrap .dw-table { min-width:650px; }
+.asset-inspections .inspection-list-wrap tr[hidden] { display:none !important; }
+.asset-inspections .inspection-list-pagination { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:12px; padding-top:14px; font-size:13px; }
+.asset-inspections .inspection-hint { color:#52637a; line-height:1.55; }
+.asset-inspections .inspection-disclosure { margin:12px 0; padding:12px; border:1px solid #dbe3ef; border-radius:9px; background:#f8fafc; }
+.asset-inspections .inspection-disclosure > summary { cursor:pointer; font-weight:600; font-size:14px; }
+.asset-inspections .inspection-disclosure > form { margin-top:14px; }
+.asset-inspections .inspection-checkbox-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:12px; }
+.asset-inspections .inspection-checkbox-grid label,.asset-inspections .inspection-check { display:flex; gap:8px; align-items:center; font-size:13px; font-weight:400; }
+.asset-inspections .inspection-checkbox-grid input,.asset-inspections .inspection-check input { width:auto!important; min-width:0!important; height:auto!important; flex:0 0 auto; }
+.asset-inspections .inspection-observation-wrap { width:100%; min-width:0; }
+.asset-inspections table.inspection-observation-cards { display:block; width:100%; min-width:0; border:0; background:transparent; }
+.asset-inspections table.inspection-observation-cards thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.asset-inspections table.inspection-observation-cards tbody { display:grid; gap:16px; width:100%; }
+.asset-inspections table.inspection-observation-cards tr { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); align-items:start; gap:12px; padding:16px; border:1px solid #dbe3ef; border-radius:10px; background:#fff; }
+.asset-inspections table.inspection-observation-cards td { display:flex; flex-direction:column; gap:6px; width:auto; min-width:0; padding:0!important; border:0!important; white-space:normal; overflow-wrap:anywhere; font-size:14px; background:transparent!important; }
+.asset-inspections table.inspection-observation-cards td::before { content:attr(data-label); display:block; color:#52637a; font-size:12px; font-weight:600; }
+.asset-inspections table.inspection-observation-cards td.inspection-asset-name { grid-column:1/-1; color:#1e3a8a; font-weight:700; font-size:17px; border-bottom:1px solid #e2e8f0!important; padding-bottom:10px!important; }
+.asset-inspections table.inspection-observation-cards td.inspection-wide-field { grid-column:1/-1; }
+.asset-inspections table.inspection-observation-cards td input:not([type=checkbox]),.asset-inspections table.inspection-observation-cards td select,.asset-inspections table.inspection-observation-cards td textarea { width:100%; min-width:0; box-sizing:border-box; padding:9px; min-height:40px; border:1px solid #cbd5e1; border-radius:7px; background:white; font:inherit; }
+.asset-inspections .inspection-inline-form { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:12px 0; }
+.asset-inspections .inspection-log-details { display:grid; grid-template-columns:minmax(110px,1fr) 3fr; gap:6px 12px; font-size:13px; }
+.asset-inspections .inspection-log-details dt { font-weight:600; }
+.asset-inspections .inspection-log-details dd { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+.asset-inspections .dw-status--approved { background:#dcfce7; color:#166534; }
+.asset-inspections .dw-status--draft { background:#e0e7ff; color:#3730a3; }
+.asset-inspections .dw-status--underpresidentreview,.asset-inspections .dw-status--undercoordinatorreview,.asset-inspections .dw-status--clarificationrequested { background:#fef3c7; color:#92400e; }
+.asset-inspections .dw-status--escalated,.asset-inspections .dw-status--reinspectionrequested { background:#fee2e2; color:#991b1b; }
+.asset-inspections .dw-status--cancelled { background:#f1f5f9; color:#64748b; }
+.asset-inspections .dw-button:disabled { opacity:.55; cursor:not-allowed; }
+@media(max-width:1050px) {
+  .asset-inspections .inspection-stat-grid,.asset-inspections .inspection-summary-grid,.asset-inspections table.inspection-observation-cards tr { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:640px) {
+  .asset-inspections .inspection-list-tools,.asset-inspections .inspection-summary-grid,.asset-inspections .inspection-checkbox-grid,.asset-inspections table.inspection-observation-cards tr { grid-template-columns:minmax(0,1fr); }
+  .asset-inspections .inspection-list-pagination { justify-content:space-between; }
+}
+
+/* Stage 3.3: readability and spacing using existing dashboard tokens. */
+.asset-inspections { max-width: none; font-size: 15px; line-height: 1.55; gap: 24px; }
+.asset-inspections .dw-panel__header { padding: 24px 26px 16px; }
+.asset-inspections .dw-panel__header h2 { font-size: 20px; line-height: 1.35; }
+.asset-inspections .dw-panel__header p, .asset-inspections .dw-panel__body p { font-size: 15px; line-height: 1.6; }
+.asset-inspections .dw-panel__body { padding: 0 26px 26px; }
+.asset-inspections .dw-panel__body h3, .asset-inspections .finding-card__title h3, .asset-inspections .evidence-upload-section__heading h3 { font-size: 17px; line-height: 1.45; }
+.asset-inspections .dw-status { width: fit-content; max-width: 100%; white-space: normal; font-size: 12px; padding: 5px 10px; letter-spacing: 0; }
+.asset-inspections .dw-button { min-height: 44px; font-size: 14px; line-height: 1.4; white-space: normal; }
+.asset-inspections label.dw-field, .asset-inspections .evidence-form label.dw-field, .asset-inspections .dw-field__label { font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; line-height: 1.5; }
+.asset-inspections .dw-field { gap: 8px; align-content: start; }
+.asset-inspections .dw-field input, .asset-inspections .dw-field select, .asset-inspections .dw-field textarea { font-size: 15px; }
+.asset-inspections .dw-field input:not([type=checkbox]):not([type=radio]), .asset-inspections .dw-field select { min-height: 46px; }
+.asset-inspections .dw-field textarea { min-height: 96px; }
+.asset-inspections .inspection-form { gap: 18px; align-items: start; margin: 16px 0; }
+.asset-inspections .inspection-form > .dw-button { align-self: end; }
+.asset-inspections .inspection-create-form { align-items: start; }
+.asset-inspections .inspection-summary-grid { gap: 20px 28px; margin-bottom: 0; }
+.asset-inspections .inspection-summary-grid p { gap: 7px; font-size: 16px; }
+.asset-inspections .inspection-summary-grid p strong { font-size: 14px; color: var(--dw-muted); }
+.asset-inspections .inspection-stat-grid { gap: 16px; margin: 0; }
+.asset-inspections .inspection-stat-grid > div { padding: 20px; }
+.asset-inspections .inspection-stat-grid span { font-size: 14px; }
+.asset-inspections .inspection-stat-grid strong { font-size: 28px; color: var(--dw-primary); }
+.asset-inspections .inspection-section-nav { gap: 12px; margin: 0; }
+.asset-inspections .inspection-section-nav a { padding: 12px 16px; font-size: 15px; }
+.asset-inspections .inspection-section-nav a:hover, .asset-inspections .inspection-section-nav a:focus-visible { border-color: var(--dw-primary); color: var(--dw-primary); }
+.asset-inspections .inspection-actions { gap: 16px; }
+.asset-inspections .inspection-actions > div { padding: 18px; }
+.asset-inspections .inspection-actions > div > strong { font-size: 13px; letter-spacing: 0; text-transform: none; }
+.asset-inspections .inspection-actions > div > p { font-size: 17px; }
+.asset-inspections .dw-table { font-size: 15px; }
+.asset-inspections .dw-table th { font-size: 13px; padding: 14px 12px; }
+.asset-inspections .dw-table td { padding: 16px 12px; }
+.asset-inspections table.inspection-observation-cards tbody { gap: 22px; }
+.asset-inspections table.inspection-observation-cards tr { gap: 18px 24px; padding: 22px; }
+.asset-inspections table.inspection-observation-cards td { font-size: 15px; gap: 8px; line-height: 1.5; }
+.asset-inspections table.inspection-observation-cards td::before { font-size: 14px; color: var(--dw-muted); }
+.asset-inspections table.inspection-observation-cards td.inspection-asset-name { font-size: 20px; color: var(--dw-primary); padding-bottom: 15px!important; }
+.asset-inspections table.inspection-observation-cards td.inspection-asset-name::before { content: none; }
+.asset-inspections table.inspection-observation-cards td.inspection-quantity, .asset-inspections table.inspection-observation-cards td.inspection-difference { font-size: 20px; font-weight: 700; }
+.asset-inspections table.inspection-observation-cards td input:not([type=checkbox]), .asset-inspections table.inspection-observation-cards td select { min-height: 46px; font-size: 15px; }
+.asset-inspections .inspection-disclosure { padding: 16px; margin: 16px 0; }
+.asset-inspections .inspection-disclosure > summary { font-size: 15px; }
+.asset-inspections .inspection-checkbox-grid label, .asset-inspections .inspection-check, .asset-inspections .inspection-log-details { font-size: 14px; }
+.asset-inspections .evidence-upload-section { padding: 22px; margin-top: 22px; }
+.asset-inspections .evidence-upload-form { grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; gap: 18px; }
+.asset-inspections .evidence-upload-form > .dw-field { align-content: start; gap: 8px; margin: 0; }
+.asset-inspections .evidence-upload-form > .dw-field:has(input[name=caption]), .asset-inspections .evidence-upload-form > .dw-button { grid-column: 1 / -1; }
+.asset-inspections .evidence-upload-form select, .asset-inspections .evidence-upload-form input[type=file] { height: 46px; min-height: 46px; font-size: 14px; }
+.asset-inspections .evidence-upload-form input[type=file] { padding: 8px; }
+.asset-inspections .evidence-upload-form input[type=file]::file-selector-button { font: inherit; margin-right: 8px; }
+.asset-inspections .evidence-list__summary > strong, .asset-inspections .evidence-list__summary > span:not(.evidence-status), .asset-inspections .evidence-list__summary > a { font-size: 14px; }
+.asset-inspections .finding-card__body, .asset-inspections .finding-card__header { padding: 20px; }
+.asset-inspections .finding-card__description, .asset-inspections .finding-card__decision-notes strong, .asset-inspections .finding-card__decision-notes p { font-size: 14px; }
+.asset-inspections ul, .asset-inspections ol { font-size: 14px; line-height: 1.75; }
+.asset-inspections .dw-panel__body > ol > li { padding: 16px 0; overflow-wrap: anywhere; }
+@media (max-width: 1000px) {
+ .asset-inspections table.inspection-observation-cards tr { grid-template-columns: repeat(2,minmax(0,1fr)); }
+ .asset-inspections .inspection-summary-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 760px) {
+ .asset-inspections .dw-panel__header { padding: 18px 16px 12px; }
+ .asset-inspections .dw-panel__body { padding: 0 16px 18px; }
+ .asset-inspections .evidence-upload-form, .asset-inspections .inspection-summary-grid { grid-template-columns: minmax(0,1fr); }
+ .asset-inspections .evidence-upload-section, .asset-inspections table.inspection-observation-cards tr { padding: 16px; }
+}
+@media (max-width: 480px) {
+ .asset-inspections .inspection-stat-grid, .asset-inspections table.inspection-observation-cards tr { grid-template-columns: minmax(0,1fr); }
+}
+
+/* Stage 3.4: inspection-scoped width, evidence relationships and compact history. */
+body.dashboard:has(.asset-inspections) { overflow: hidden; }
+.dashboard:has(.asset-inspections) .dashboard-app { height: 100dvh; }
+.dashboard:has(.asset-inspections) .dashboard-main { min-height: 0; }
+.dashboard:has(.asset-inspections) .dashboard-main__inner,
+.dashboard:has(.asset-inspections) .dashboard-footer__inner { max-width: none; }
+.dashboard:has(.asset-inspections) .dashboard-content { padding-bottom: 24px; }
+.asset-inspections { min-width: 0; margin: 0; }
+.asset-inspections > p { margin: 0; }
+.asset-inspections [id^="finding-"], .asset-inspections [id^="evidence-"],
+.asset-inspections [id^="response-"], .asset-inspections .dw-panel--inspection { scroll-margin-top: 100px; }
+.asset-inspections :is([id^="finding-"], [id^="evidence-"], [id^="response-"]):target { outline: 2px solid var(--dw-primary); outline-offset: -2px; }
+.asset-inspections .inspection-finding-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 12px 0 18px; font-size: 14px; }
+.asset-inspections .inspection-finding-links a, .asset-inspections .inspection-evidence-target a { color: var(--dw-primary); font-weight: 600; overflow-wrap: anywhere; }
+.asset-inspections .inspection-finding-links span { color: var(--dw-muted); }
+.asset-inspections .inspection-evidence-target { grid-column: 1 / -1; display: grid; gap: 4px; padding: 12px; border: 1px solid var(--dw-border); border-radius: var(--dw-radius); background: var(--dw-info-bg); overflow-wrap: anywhere; }
+.asset-inspections .inspection-evidence-target > span { color: var(--dw-muted); font-size: 13px; }
+.asset-inspections .evidence-list__summary > strong { grid-column: 1 / -1; }
+.asset-inspections .evidence-upload-form { margin-bottom: 0; }
+.asset-inspections .inspection-history-tools { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 180px); gap: 16px; margin-bottom: 16px; }
+.asset-inspections .inspection-history-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--dw-border); border-radius: var(--dw-radius); }
+.asset-inspections .dw-panel__body > .inspection-history-list > li { padding: 0; border-bottom: 1px solid var(--dw-border); }
+.asset-inspections .inspection-history-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px 18px; align-items: start; padding: 14px 16px; }
+.asset-inspections .inspection-history-row > div { min-width: 0; display: grid; gap: 3px; }
+.asset-inspections .inspection-history-actor, .asset-inspections .inspection-history-row time { color: var(--dw-muted); font-size: 13px; }
+.asset-inspections .inspection-history-details { min-width: 0; }
+.asset-inspections .inspection-history-details > summary { cursor: pointer; color: var(--dw-primary); font-weight: 600; }
+.asset-inspections .inspection-history-details[open] { grid-column: 1 / -1; }
+.asset-inspections .inspection-history-details .inspection-log-details { margin: 10px 0 0; padding: 12px; border: 1px solid var(--dw-border); border-radius: var(--dw-radius); }
+.asset-inspections .inspection-history-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; }
+.asset-inspections .inspection-history-pagination > div { display: flex; gap: 8px; }
+.asset-inspections .inspection-history-tools[hidden], .asset-inspections .inspection-history-pagination[hidden], .asset-inspections .inspection-history-entry[hidden] { display: none !important; }
+@media (max-width: 760px) {
+    .asset-inspections .inspection-history-tools { grid-template-columns: minmax(0, 1fr); }
+    .asset-inspections .inspection-history-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .asset-inspections .inspection-log-details { grid-template-columns: minmax(0, 1fr); }
+    .asset-inspections .evidence-list__summary { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Stage 3.7: readable, local observation validation. */
+.asset-inspections .inspection-validation { padding: 12px 16px; margin-bottom: 12px; background: var(--dw-info-bg); border: 1px solid var(--dw-border); border-radius: var(--dw-radius); font-size: 14px; line-height: 1.6; }
+.asset-inspections .inspection-validation-error { color: var(--dw-danger); background: var(--dw-danger-bg); padding: 12px; border-radius: var(--dw-radius); }
+.asset-inspections .inspection-field-error { display: block; color: var(--dw-danger); font-size: 13px; margin-top: 6px; line-height: 1.5; }
+.asset-inspections [aria-invalid="true"] { border-color: var(--dw-danger) !important; }
+.asset-inspections tr[data-item] { scroll-margin-top: 100px; }
+
+/* Stage 5.1: local navigation and accessible inspection list controls. */
+.asset-inspections .inspection-list-tools { display: flex; flex-wrap: wrap; align-items: center; }
+.asset-inspections .inspection-list-tools .dw-toolbar__search { min-width: min(100%, 240px); }
+.asset-inspections .inspection-list-filters { margin-bottom: 16px; }
+.asset-inspections .inspection-list-filters select { max-width: 320px; }
+.asset-inspections .inspection-list-tools[hidden],
+.asset-inspections .inspection-list-tools [hidden],
+.asset-inspections .inspection-list-filters[hidden],
+.asset-inspections .inspection-list-pagination[hidden],
+.asset-inspections #inspection-no-matches[hidden] { display: none !important; }
+.asset-inspections #inspection-no-matches { margin-top: 12px; }
+.asset-inspections .inspection-section-nav a { border-color: var(--dw-border); border-radius: var(--dw-radius); }
+.asset-inspections :is(a, button, summary, input, select, textarea, [tabindex="0"]):focus-visible { outline: 2px solid var(--dw-primary); outline-offset: 2px; }
+.asset-inspections .inspection-list-wrap:focus-visible { outline-offset: -2px; }
+.asset-inspections #inspection-evidence-upload { scroll-margin-top: 100px; }
+.asset-inspections .dw-status--presidentresponded,
+.asset-inspections .dw-status--presidentclarified { color: var(--dw-primary-dark); background: var(--dw-info-bg); }
+.asset-inspections .inspection-stat-grid > div { border-color: var(--dw-border); border-radius: var(--dw-radius-lg); }
+.asset-inspections .inspection-stat-grid span { color: var(--dw-muted); }
+.asset-inspections .evidence-list__summary, .asset-inspections .finding-card__body { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+    .asset-inspections .inspection-list-tools .dw-toolbar__search { flex-basis: 100%; }
+    .asset-inspections .inspection-list-filters select { max-width: none; }
+    .asset-inspections .inspection-section-nav { gap: 8px; }
+    .asset-inspections .inspection-section-nav a { padding: 10px 12px; }
+}
+
+/* Stage 5.2c: President finding-response and follow-up evidence alignment.
+   Explicit tracks avoid empty auto-fit columns kept open by the full-span action. */
+.asset-inspections .inspection-president-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+    gap: 16px;
+    padding: 16px;
+}
+.asset-inspections .inspection-president-form > .dw-field {
+    gap: 8px;
+    min-width: 0;
+}
+.asset-inspections .inspection-president-form > .inspection-president-explanation,
+.asset-inspections .inspection-president-form > .dw-button {
+    grid-column: 1 / -1;
+}
+.asset-inspections .inspection-president-explanation textarea {
+    min-height: 120px;
+    resize: vertical;
+}
+.asset-inspections .inspection-president-form input[type="file"],
+.asset-inspections .inspection-president-form input[name="caption"] {
+    height: 46px;
+    min-height: 46px;
+    font-size: 14px;
+}
+.asset-inspections .inspection-president-form input[type="file"]::file-selector-button {
+    font: inherit;
+    margin-right: 8px;
+}
+@media (max-width: 900px) {
+    .asset-inspections .inspection-president-form {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+    }
+    .asset-inspections .inspection-president-form > .dw-button {
+        width: 100%;
+        justify-self: stretch;
+    }
+}
+
+/* Explicit tracks only within inspection forms; full-width long-text controls. */
+.asset-inspections .inspection-clarification-form, .asset-inspections .inspection-corrective-form { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.asset-inspections .inspection-form > .dw-field { min-width:0; }
+.asset-inspections .inspection-form > .inspection-clarification-targets,
+.asset-inspections .inspection-form > .inspection-full-field { grid-column:1/-1; }
+.asset-inspections .inspection-clarification-targets { border:1px solid #dbe3ef; border-radius:8px; padding:12px; min-width:0; }
+.asset-inspections .inspection-target-option { display:flex; gap:10px; align-items:flex-start; margin:8px 0; }
+.asset-inspections .inspection-target-option input { flex:0 0 auto; width:auto; min-height:0; }
+.asset-inspections .inspection-target-option span { overflow-wrap:anywhere; }
+@media(max-width:768px){ .asset-inspections .inspection-clarification-form, .asset-inspections .inspection-corrective-form { grid-template-columns:minmax(0,1fr); } }
+
+/* Stage 5.9: scoped planning and analytics, without changing shared forms. */

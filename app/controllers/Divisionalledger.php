@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . "/../core/DivisionalRequestGuard.php";
 
 class Divisionalledger extends Controller {
     private function requireTreasurer(): void {
@@ -14,11 +15,11 @@ class Divisionalledger extends Controller {
             http_response_code(403);
             exit('Your user account is not assigned to a division.');
         }
+        DivisionalRequestGuard::enforce();
     }
 
     private function verifyCsrf(): bool {
-        $token = (string) ($_POST['csrf_token'] ?? '');
-        return $token !== '' && hash_equals((string) ($_SESSION['csrf_token'] ?? ''), $token);
+        return DivisionalRequestGuard::validCsrf($_POST['csrf_token'] ?? null, $_SESSION['csrf_token'] ?? null);
     }
 
     private function setFlash(string $type, string $message): void {
