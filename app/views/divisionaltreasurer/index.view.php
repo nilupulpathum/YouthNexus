@@ -13,6 +13,9 @@ $auditLabel = static function ($audit): string {
     if ((int) $audit->open_flags > 0) return (int) $audit->open_flags . ((int) $audit->open_flags === 1 ? ' open finding' : ' open findings');
     if ($audit->audit_status === 'Overdue') return 'Audit overdue';
     if ($audit->audit_status === 'ClarificationRequested') return 'Clarification required';
+    if ($audit->audit_status === 'AwaitingReview') return 'Awaiting Coordinator review';
+    if ($audit->audit_status === 'Returned') return 'Returned for correction';
+    if ($audit->audit_status === 'Cancelled') return 'Audit cancelled; start a new audit if required';
     if ($audit->audit_status === 'InProgress') return 'Audit in progress';
     return 'Audit pending';
 };

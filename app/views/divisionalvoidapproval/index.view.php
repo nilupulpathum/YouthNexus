@@ -143,7 +143,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
         <span class="dv-tab__badge<?= count($pendingRequests) > 0 ? ' dv-tab__badge--attention' : '' ?>" data-tab-count="pending" data-tab-attention><?= count($pendingRequests) ?></span>
       </button>
       <button class="dv-tab" type="button" role="tab" id="tab-decided" data-tab="decided" aria-controls="panel-decided" aria-selected="false" tabindex="-1">
-        <span>Recently Decided</span>
+        <span>Void Approval History</span>
         <span class="dv-tab__badge" data-tab-count="decided"><?= count($decidedRequests) ?></span>
       </button>
     </div>
@@ -212,7 +212,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
       <div class="dv-tab-search-hint" data-tab-hint hidden></div>
       <section class="dw-panel" aria-labelledby="decided-void-title">
         <header class="dw-panel__header">
-          <div><h2 id="decided-void-title">Recently Decided</h2><p>Completed club void-request decisions</p></div>
+          <div><h2 id="decided-void-title">Void Approval History</h2><p>Previously approved and rejected club void requests.</p></div>
           <span class="dw-count" data-decided-count><?= count($decidedRequests) ?> <?= count($decidedRequests) === 1 ? 'request' : 'requests' ?></span>
         </header>
         <div class="dw-table-wrap">

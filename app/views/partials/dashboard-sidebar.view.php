@@ -71,6 +71,7 @@ $navigation = [
     'href' => $dashboardRoot . '/assetinspections',
     'icon' => 'clipboard',
 ],
+        ['label' => 'Review Club Audits', 'route' => 'divisionalaudits', 'href' => $dashboardRoot . '/divisionalaudits', 'icon' => 'audit'],
         ['label' => 'Monitor Club Health',  'route' => 'divisionalclubhealth', 'href' => $dashboardRoot . '/divisionalclubhealth', 'icon' => 'chart'],
         ['label' => 'Manage Reports',       'route' => 'divisionalreports', 'href' => $dashboardRoot . '/divisionalreports', 'icon' => 'reports'],
         ['label' => 'Announcements',        'route' => 'announcements',     'href' => $dashboardRoot . '/announcements',     'icon' => 'megaphone'],
