@@ -304,7 +304,12 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                             <?php if (empty($inventory)): ?>
                                 <tr>
                                     <td colspan="6" class="asset-empty-state">
-                                        No catalog assets matched your search filters.
+                                        <?php
+                                        $emptyTitle = 'No catalog assets matched your search filters.';
+                                        $emptyMessage = 'Try changing the current search or filters.';
+                                        $emptyVisible = true;
+                                        require __DIR__ . '/../partials/divisional/empty-state.view.php';
+                                        ?>
                                     </td>
                                 </tr>
                             <?php else: ?>
