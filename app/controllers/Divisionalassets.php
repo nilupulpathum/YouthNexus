@@ -66,6 +66,7 @@ class Divisionalassets extends Controller {
         $item = $itemId === null ? null : (int)$itemId;
         $this->view('divisionalassets/history', [
             'history' => $this->model('DivisionalReceiptModel')->assetHistory($division, $item),
+            'replacementHistory' => $this->model('QuantityInspectionModel')->movementHistory((int)$_SESSION['user_id'], $division, $item),
             'itemId' => $item,
             'userName' => $_SESSION['user_name'] ?? 'Divisional Treasurer',
             'userRole' => $_SESSION['user_role'],

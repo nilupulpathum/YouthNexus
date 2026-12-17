@@ -27,5 +27,12 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
       </tr><?php endforeach; ?>
     </tbody></table></div><div class="ar-empty" data-ar-no-results hidden>No matching movements.</div><nav class="yn-pagination" data-yn-pagination data-yn-page-target="ar-movement-body" data-yn-page-size="10" aria-label="Movement pages"></nav><?php endif; ?>
   </section>
+  <section class="dw-panel">
+    <header class="dw-panel__header"><div><h2>Inspection replacement distributions</h2><p>Physical replacements from divisional stock; these do not increase the club's recorded inventory.</p></div><a class="dw-button dw-button--secondary" href="<?= ROOT ?>/assetinspections">Asset Inspections</a></header>
+    <?php if(empty($replacementHistory)): ?><div class="dw-panel__body"><p>No inspection replacements for this selection.</p></div><?php else: ?>
+    <div class="dw-table-wrap"><table class="dw-table yn-table"><thead><tr><th>Reference / report</th><th>Asset</th><th>Club</th><th>Quantity</th><th>Division stock before / after</th><th>Officer / date</th></tr></thead><tbody id="qi-movement-body">
+    <?php foreach($replacementHistory as $j): ?><tr><td>QID-<?= (int)$j->distribution_id ?><small><a href="<?= ROOT ?>/assetinspections/detail/<?= (int)$j->inspection_id ?>">QI-<?= (int)$j->inspection_id ?></a></small></td><td><?= $e($j->item_name) ?><small><?= $e($j->sku) ?></small></td><td><?= $e($j->club_name) ?></td><td><?= (int)$j->quantity ?> <?= $e($j->unit) ?></td><td><?= (int)$j->stock_before ?> → <?= (int)$j->stock_after ?></td><td><?= $e($j->actor_name) ?><small><?= $e($j->distributed_at) ?></small></td></tr><?php endforeach; ?>
+    </tbody></table></div><nav class="yn-pagination" data-yn-pagination data-yn-page-target="qi-movement-body" data-yn-page-size="10" aria-label="Replacement movement pages"></nav><?php endif; ?>
+  </section>
 </section>
 <?php require __DIR__ . '/../layouts/dashboard-end.view.php'; ?>
