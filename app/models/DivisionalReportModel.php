@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . "/../core/DivisionalFinancialReporting.php";
+require_once __DIR__ . "/../core/DivisionalAssetReporting.php";
 
 class DivisionalReportModel extends Model {
     private const ROLE_TYPES = [
@@ -186,7 +188,12 @@ class DivisionalReportModel extends Model {
                 // Older or damaged snapshots fall back to a scoped database rebuild.
             }
         }
-        return $this->buildReport($divisionId, $report);
+        $data = $this->buildReport($divisionId, $report);
+        if (isset($data['basis'])) {
+            $data['rebuilt'] = true;
+            $data['basis'] .= ' Rebuilt from current records because no usable saved snapshot was available.';
+        }
+        return $data;
     }
 
     private function registrations(int $divisionId, string $start, string $end): array {
@@ -429,50 +436,15 @@ class DivisionalReportModel extends Model {
     }
 
     private function financial(int $divisionId, string $start, string $end): array {
-        $rows = $this->resultSet(
-            "SELECT COALESCE(le.category, 'Uncategorised') AS category,
-                    SUM(CASE WHEN le.type = 'Income' THEN le.amount ELSE 0 END) AS income,
-                    SUM(CASE WHEN le.type = 'Expense' THEN le.amount ELSE 0 END) AS expenses,
-                    SUM(le.reconciled = 1) AS reconciled, COUNT(*) AS entries
-             FROM Ledger l INNER JOIN LedgerEntry le ON le.ledger_id = l.ledger_id
-             WHERE l.owner_type = 'Division' AND l.owner_id = ? AND le.status = 'Approved'
-               AND le.date BETWEEN ? AND ? GROUP BY COALESCE(le.category, 'Uncategorised') ORDER BY category",
-            [$divisionId, $start, $end]
-        );
-        $data = []; $income = 0.0; $expenses = 0.0; $entries = 0; $reconciled = 0;
-        foreach ($rows as $row) {
-            $income += (float) $row->income; $expenses += (float) $row->expenses;
-            $entries += (int) $row->entries; $reconciled += (int) $row->reconciled;
-            $data[] = ['category' => $row->category, 'income' => $this->money($row->income), 'expenses' => $this->money($row->expenses), 'entries' => $row->entries, 'reconciled' => $row->reconciled];
-        }
-        return $this->pack([
-            ['label' => 'Total income', 'value' => $this->money($income)],
-            ['label' => 'Total expenses', 'value' => $this->money($expenses)],
-            ['label' => 'Net movement', 'value' => $this->money($income - $expenses)],
-            ['label' => 'Reconciled entries', 'value' => $entries ? round($reconciled * 100 / $entries) . '%' : '100%'],
-        ], ['category' => 'Category', 'income' => 'Income', 'expenses' => 'Expenses', 'entries' => 'Entries', 'reconciled' => 'Reconciled'], $data);
+        return DivisionalFinancialReporting::financial($this->resultSet(
+            DivisionalFinancialReporting::ledgerSql(), [$divisionId, $start, $end]
+        ));
     }
 
     private function allocations(int $divisionId, string $start, string $end): array {
-        $rows = $this->resultSet(
-            "SELECT fa.reference_no, c.club_name, fa.fund_category, fa.amount, fa.transfer_date, fa.status,
-                    fa.purpose_description
-             FROM FundAllocation fa INNER JOIN Club c ON c.club_id = fa.to_id AND c.division_id = ?
-             WHERE fa.from_level = 'Divisional' AND fa.from_id = ? AND fa.to_level = 'Club'
-               AND fa.transfer_date BETWEEN ? AND ? ORDER BY fa.transfer_date DESC, fa.allocation_id DESC",
-            [$divisionId, $divisionId, $start, $end]
-        );
-        $data = []; $total = 0.0; $completed = 0; $pending = 0;
-        foreach ($rows as $row) {
-            $total += (float) $row->amount; if ($row->status === 'Completed') $completed++; if ($row->status === 'PendingApproval') $pending++;
-            $data[] = ['reference' => $row->reference_no, 'club' => $row->club_name, 'category' => $row->fund_category, 'amount' => $this->money($row->amount), 'date' => $row->transfer_date, 'status' => $row->status];
-        }
-        return $this->pack([
-            ['label' => 'Allocated amount', 'value' => $this->money($total)],
-            ['label' => 'Allocation records', 'value' => count($rows)],
-            ['label' => 'Completed', 'value' => $completed],
-            ['label' => 'Pending approval', 'value' => $pending],
-        ], ['reference' => 'Reference', 'club' => 'Club', 'category' => 'Fund category', 'amount' => 'Amount', 'date' => 'Date', 'status' => 'Status'], $data);
+        return DivisionalFinancialReporting::allocations($this->resultSet(
+            DivisionalFinancialReporting::allocationSql(), [$divisionId, $divisionId, $start, $end]
+        ));
     }
 
     private function voids(int $divisionId, string $start, string $end): array {
@@ -521,24 +493,31 @@ class DivisionalReportModel extends Model {
     }
 
     private function assets(int $divisionId, string $start, string $end): array {
+        // Single statement gives one consistent read of both append-only histories.
+        // UNION ALL avoids multiplying receipt quantities by cancellation events.
         $rows = $this->resultSet(
-            "SELECT t.transfer_id, c.club_name, item.item_name, item.category, t.quantity,
-                    t.transfer_date, t.status, t.notes
+            "SELECT t.transfer_id, t.to_owner_id, c.club_name, item.item_name, item.category, item.unit,
+                    t.quantity, t.transfer_date, t.status, t.notes,
+                    e.history_kind, e.event_id, e.event_type, e.event_quantity, e.previous_received,
+                    e.related_event_id, e.reason_code, e.action, e.actor_user_id, e.receipt_version
              FROM AssetTransfer t INNER JOIN Club c ON c.club_id = t.to_owner_id AND c.division_id = ?
              INNER JOIN AssetCatalogItem item ON item.catalog_item_id = t.catalog_item_id
+             LEFT JOIN (
+                SELECT transfer_id, 'Receipt' AS history_kind, event_id, event_type,
+                       quantity AS event_quantity, previous_received, related_event_id, reason_code,
+                       NULL AS action, actor_user_id, NULL AS receipt_version
+                FROM clubassetreceiptevent
+                UNION ALL
+                SELECT transfer_id, 'Cancellation', event_id, NULL, NULL, NULL, related_event_id,
+                       NULL, action, actor_user_id, receipt_version
+                FROM clubassetcancellationevent
+             ) e ON e.transfer_id = t.transfer_id
              WHERE t.from_owner_level = 'Divisional' AND t.from_owner_id = ? AND t.to_owner_level = 'Club'
-               AND t.transfer_date BETWEEN ? AND ? ORDER BY t.transfer_date DESC",
+               AND t.transfer_date BETWEEN ? AND ?
+             ORDER BY t.transfer_date DESC, t.transfer_id DESC, e.history_kind, e.event_id",
             [$divisionId, $divisionId, $start, $end]
         );
-        $data = []; $units = 0; $clubs = [];
-        foreach ($rows as $row) {
-            $units += (int) $row->quantity; $clubs[$row->club_name] = true;
-            $data[] = ['transfer' => 'TRF-' . str_pad((string) $row->transfer_id, 4, '0', STR_PAD_LEFT), 'club' => $row->club_name, 'item' => $row->item_name, 'category' => $row->category, 'quantity' => $row->quantity, 'date' => $row->transfer_date, 'status' => $row->status, 'notes' => $row->notes ?: '-'];
-        }
-        return $this->pack([
-            ['label' => 'Transfers', 'value' => count($rows)], ['label' => 'Units transferred', 'value' => $units],
-            ['label' => 'Recipient clubs', 'value' => count($clubs)], ['label' => 'Completed', 'value' => count(array_filter($rows, fn($r) => $r->status === 'Completed'))],
-        ], ['transfer' => 'Transfer', 'club' => 'Club', 'item' => 'Item', 'category' => 'Category', 'quantity' => 'Quantity', 'date' => 'Date', 'status' => 'Status', 'notes' => 'Notes'], $data);
+        return DivisionalAssetReporting::fromJoinedRows($rows);
     }
 
     private function health(int $divisionId, string $start, string $end): array {

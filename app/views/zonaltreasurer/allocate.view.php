@@ -10,7 +10,7 @@ $transferRoute = $transferRoute ?? 'fundtransfer';
 $listRoute = $listRoute ?? $transferRoute;
 $isZonalMode = $isZonalMode ?? false;
 $currentRoute = $listRoute;
-$pageStyles = [ROOT . '/assets/css/fundtransfer.css?v=20261130'];
+$pageStyles = [ROOT . '/assets/css/divisional-workflows.css', ROOT . '/assets/css/fundtransfer.css?v=20261130'];
 
 require __DIR__ . '/../layouts/dashboard-start.view.php';
 
@@ -31,6 +31,8 @@ $activeSearch  = $filters['search'] ?? '';
 $activeZone    = (int)($filters['zone_id'] ?? 0);
 $activeStatus  = $filters['status'] ?? 'All';
 $activeQuarter = $filters['quarter'] ?? '';
+$activeDateFrom = $filters['date_from'] ?? '';
+$activeDateTo   = $filters['date_to'] ?? '';
 
 // Flash session
 $old    = $_SESSION['form_old']    ?? [];
@@ -45,7 +47,7 @@ unset($_SESSION['form_old'], $_SESSION['form_errors']);
     <div class="ft-header-bar">
         <div class="ft-header-titles">
             <h2 class="ft-section-title"><?= $isZonalMode ? 'Zonal Fund Distribution &amp; Division Ledger' : 'National Fund Disbursement &amp; Zonal Ledger' ?></h2>
-            <p class="ft-section-desc"><?= $isZonalMode ? 'Distribute zone funds received to its divisions. Allocations post to both ledgers.' : 'Manage inter-governmental grants, RTGS clearance, and zonal treasury allocations.' ?></p>
+            <p class="ft-section-desc"><?= $isZonalMode ? 'Distribute funds to divisions. The recipient ledger is credited only after verified receipt.' : 'Manage inter-governmental grants, RTGS clearance, and zonal treasury allocations.' ?></p>
         </div>
         <div class="ft-header-actions">
             <a href="<?= ROOT ?>/<?= htmlspecialchars($transferRoute) ?>/exportledger?<?= http_build_query($filters) ?>" class="ft-btn ft-btn-outline" id="btnDownloadLedger" title="Export Ledger to CSV">
@@ -59,6 +61,10 @@ unset($_SESSION['form_old'], $_SESSION['form_errors']);
         </div>
     </div>
 
+    <?php if ($isZonalMode): ?>
+    <?php if (!empty($receiptIssueFlash)): ?><p class="dw-alert dw-alert--<?= ($receiptIssueFlash['type'] ?? '') === 'success' ? 'success' : 'error' ?>"><?= htmlspecialchars($receiptIssueFlash['message'] ?? '',ENT_QUOTES,'UTF-8') ?></p><?php endif; ?>
+    <?php $receiptIssues=$receiptIssues ?? []; $issueSender=true; $issueRoute='zonaltreasurer/respondfundreceiptissue'; $issueToken=$csrf_token; require __DIR__.'/../partials/divisional/receipt-issues.view.php'; ?>
+    <?php endif; ?>
     <!-- Stat Cards (3 Cards) -->
     <div class="ft-cards-row">
         <!-- 1. Disbursed This Quarter -->
@@ -131,8 +137,11 @@ unset($_SESSION['form_old'], $_SESSION['form_errors']);
             <option value="Failed" <?= $activeStatus === 'Failed' ? 'selected' : '' ?>>Failed</option>
         </select>
 
+        <input type="date" name="date_from" class="ft-filter-select" value="<?= htmlspecialchars($activeDateFrom, ENT_QUOTES, 'UTF-8') ?>" aria-label="Transfer date from">
+        <input type="date" name="date_to" class="ft-filter-select" value="<?= htmlspecialchars($activeDateTo, ENT_QUOTES, 'UTF-8') ?>" aria-label="Transfer date to">
+
         <button type="submit" class="ft-btn ft-btn-sm ft-btn-filter">Filter</button>
-        <?php if (!empty($activeSearch) || $activeZone > 0 || $activeStatus !== 'All' || !empty($activeQuarter)): ?>
+        <?php if (!empty($activeSearch) || $activeZone > 0 || $activeStatus !== 'All' || !empty($activeQuarter) || !empty($activeDateFrom) || !empty($activeDateTo)): ?>
             <a href="<?= ROOT ?>/<?= htmlspecialchars($listRoute) ?>" class="ft-btn ft-btn-sm ft-btn-clear">Reset</a>
         <?php endif; ?>
     </form>
@@ -187,7 +196,7 @@ unset($_SESSION['form_old'], $_SESSION['form_errors']);
                         </td>
                         <td class="ft-td-status">
                             <?php if ($isProcessing): ?>
-                                <span class="ft-badge ft-badge-yellow">Processing</span>
+                                <span class="ft-badge ft-badge-yellow">Awaiting receipt</span>
                             <?php elseif ($t->status === 'Completed'): ?>
                                 <span class="ft-badge ft-badge-green">Completed</span>
                             <?php else: ?>
@@ -203,9 +212,18 @@ unset($_SESSION['form_old'], $_SESSION['form_errors']);
                                 data-datetime="<?= date('Y-m-d - h:i A', strtotime($t->created_at)) ?>"
                                 data-date="<?= date('F j, Y', strtotime($t->transfer_date)) ?>"
                                 data-zone="<?= htmlspecialchars(($t->target_zone_name ?? '') . ($hubDetail ? " ({$hubDetail})" : ''), ENT_QUOTES) ?>"
-                                data-bank="<?= htmlspecialchars($t->bank_name ?? 'Bank of Ceylon', ENT_QUOTES) ?>"
-                                data-branch="<?= htmlspecialchars($t->branch_name ?? 'Colombo Fort', ENT_QUOTES) ?>"
-                                data-account="<?= htmlspecialchars($t->account_number ?? '', ENT_QUOTES) ?>"
+                                data-bank="<?= htmlspecialchars($t->recipient_bank_name ?? $t->bank_name ?? 'Bank of Ceylon', ENT_QUOTES) ?>"
+                                data-branch="<?= htmlspecialchars($t->recipient_branch_name ?? $t->branch_name ?? 'Colombo Fort', ENT_QUOTES) ?>"
+                                data-account="<?= htmlspecialchars($t->recipient_account_number ?? $t->account_number ?? '', ENT_QUOTES) ?>"
+                                data-sender-bank="<?= htmlspecialchars($t->bank_name ?? 'Bank of Ceylon', ENT_QUOTES) ?>"
+                                data-sender-branch="<?= htmlspecialchars($t->branch_name ?? 'Colombo Fort', ENT_QUOTES) ?>"
+                                data-sender-account="<?= htmlspecialchars($t->account_number ?? '', ENT_QUOTES) ?>"
+                                data-sender-label="<?= htmlspecialchars($t->bank_label ?? '', ENT_QUOTES) ?>"
+                                data-recipient-bank="<?= htmlspecialchars($t->recipient_bank_name ?? '', ENT_QUOTES) ?>"
+                                data-recipient-branch="<?= htmlspecialchars($t->recipient_branch_name ?? '', ENT_QUOTES) ?>"
+                                data-recipient-account="<?= htmlspecialchars($t->recipient_account_number ?? '', ENT_QUOTES) ?>"
+                                data-recipient-label="<?= htmlspecialchars($t->recipient_account_label ?? '', ENT_QUOTES) ?>"
+                                data-receipt="<?= htmlspecialchars($t->receipt_url ?? '', ENT_QUOTES) ?>"
                                 data-authorized="<?= htmlspecialchars($t->authorized_by_name ? $t->authorized_by_name . ' (' . ($t->authorizer_role ?? 'NYSC Admin') . ')' : 'NYSC Administrator', ENT_QUOTES) ?>"
                                 data-purpose="<?= htmlspecialchars($t->purpose_description, ENT_QUOTES) ?>"
                                 id="btnViewAlloc<?= (int)$t->allocation_id ?>">
@@ -229,6 +247,128 @@ unset($_SESSION['form_old'], $_SESSION['form_errors']);
         </div>
     </div>
 
+    <!-- =========================================================
+         INCOMING FUNDS FROM NYSC NATIONAL (two-phase receipt)
+         ========================================================= -->
+    <div class="ft-receipt-panel-stack">
+        <section class="dw-panel" aria-labelledby="incoming-national-title">
+            <header class="dw-panel__header">
+                <div>
+                    <h2 id="incoming-national-title">Incoming Funds from NYSC National</h2>
+                    <p>Confirm the full bank-verified amount before the zonal ledger is credited.</p>
+                </div>
+                <span class="dw-count"><?= count($incomingNational ?? []) ?> awaiting receipt</span>
+            </header>
+
+            <?php if (empty($incomingNational)): ?>
+                <?php
+                $emptyTitle = 'No national disbursements awaiting receipt';
+                $emptyMessage = 'Dispatches from the national office appear here for zonal confirmation.';
+                $emptyVisible = true;
+                require __DIR__ . '/../partials/divisional/empty-state.view.php';
+                ?>
+            <?php else: ?>
+                <div class="dw-table-wrap">
+                    <table class="dw-table yn-table">
+                        <thead>
+                            <tr>
+                                <th>Reference</th>
+                                <th>From</th>
+                                <th>Amount (LKR)</th>
+                                <th>Transfer Date</th>
+                                <th>Purpose</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($incomingNational as $nf): ?>
+                                <?php
+                                $amountForInput = number_format((float) $nf->amount, 2, '.', '');
+                                ?>
+                                <tr>
+                                    <td class="dw-table__reference"><?= htmlspecialchars((string) $nf->reference_no, ENT_QUOTES, 'UTF-8') ?></td>
+                                    <td>NYSC National<?= !empty($nf->source_bank_name) ? ' — ' . htmlspecialchars((string) $nf->source_bank_name, ENT_QUOTES, 'UTF-8') : '' ?></td>
+                                    <td class="dw-money"><strong>LKR <?= number_format((float) $nf->amount, 2) ?></strong></td>
+                                    <td><?= htmlspecialchars(date('Y-m-d', strtotime((string) $nf->transfer_date)), ENT_QUOTES, 'UTF-8') ?></td>
+                                    <td title="<?= htmlspecialchars((string) $nf->purpose_description, ENT_QUOTES, 'UTF-8') ?>">
+                                        <?= htmlspecialchars(mb_strimwidth((string) $nf->purpose_description, 0, 48, '...'), ENT_QUOTES, 'UTF-8') ?>
+                                    </td>
+                                    <td>
+                                        <details class="ft-receipt-confirm">
+                                            <summary>Confirm receipt</summary>
+                                            <form method="post"
+                                                  action="<?= ROOT ?>/zonaltreasurer/confirmnationalreceipt/<?= (int) $nf->allocation_id ?>">
+                                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string) $csrf_token, ENT_QUOTES, 'UTF-8') ?>">
+                                                <div class="ft-field">
+                                                    <label for="actual_amount_<?= (int) $nf->allocation_id ?>">Verified bank amount (LKR)</label>
+                                                    <input class="ft-input" id="actual_amount_<?= (int) $nf->allocation_id ?>"
+                                                           name="actual_amount" type="number"
+                                                           min="0.01" step="0.01" value="<?= $amountForInput ?>" required>
+                                                </div>
+                                                <div class="ft-field">
+                                                    <label for="receipt_reference_<?= (int) $nf->allocation_id ?>">Receipt reference</label>
+                                                    <input class="ft-input" id="receipt_reference_<?= (int) $nf->allocation_id ?>"
+                                                           name="receipt_reference" maxlength="150" required>
+                                                </div>
+                                                <button class="ft-btn ft-btn-authorize" type="submit">Approve receipt</button>
+                                            </form>
+                                        </details>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif; ?>
+        </section>
+
+        <section class="dw-panel" aria-labelledby="national-history-title">
+            <header class="dw-panel__header">
+                <div>
+                    <h2 id="national-history-title">Received Funds History</h2>
+                    <p>Older completed transfers may not have a recorded confirmation time.</p>
+                </div>
+                <span class="dw-count"><?= count($nationalHistory ?? []) ?> received</span>
+            </header>
+
+            <?php if (empty($nationalHistory)): ?>
+                <?php
+                $emptyTitle = 'No confirmed national receipts yet';
+                $emptyMessage = 'Confirmed national disbursements appear here with their receipt timestamp.';
+                $emptyVisible = true;
+                require __DIR__ . '/../partials/divisional/empty-state.view.php';
+                ?>
+            <?php else: ?>
+                <div class="dw-table-wrap">
+                    <table class="dw-table yn-table">
+                        <thead>
+                            <tr>
+                                <th>Reference</th>
+                                <th>Amount (LKR)</th>
+                                <th>Transfer Date</th>
+                                <th>Confirmed At</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($nationalHistory as $nh): ?>
+                                <tr>
+                                    <td class="dw-table__reference"><?= htmlspecialchars((string) $nh->reference_no, ENT_QUOTES, 'UTF-8') ?></td>
+                                    <td class="dw-money"><strong>LKR <?= number_format((float) $nh->amount, 2) ?></strong></td>
+                                    <td><?= htmlspecialchars(date('Y-m-d', strtotime((string) $nh->transfer_date)), ENT_QUOTES, 'UTF-8') ?></td>
+                                    <td>
+                                        <?= !empty($nh->received_at)
+                                            ? htmlspecialchars(date('M j, Y g:i A', strtotime((string) $nh->received_at)), ENT_QUOTES, 'UTF-8')
+                                            : 'Not recorded (legacy)' ?>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif; ?>
+        </section>
+    </div>
+
 </div>
 
 <!-- =========================================================================
@@ -250,7 +390,7 @@ unset($_SESSION['form_old'], $_SESSION['form_errors']);
         </div>
 
         <!-- Popup Form Body -->
-        <form method="POST" action="<?= ROOT ?>/<?= htmlspecialchars($transferRoute) ?>/create" id="fundAllocationForm" class="ft-popup-body">
+        <form method="POST" action="<?= ROOT ?>/<?= htmlspecialchars($transferRoute) ?>/create" id="fundAllocationForm" class="ft-popup-body" enctype="multipart/form-data">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token, ENT_QUOTES) ?>">
 
             <div id="allocErrorAlert" class="ft-alert ft-alert-error" hidden></div>
@@ -283,6 +423,44 @@ unset($_SESSION['form_old'], $_SESSION['form_errors']);
                 <span class="ft-verified-badge"><?= $isZonalMode ? 'Verified Zonal Account' : 'Verified Core Account' ?></span>
             </div>
 
+            <!-- Recipient: Crediting To (Divisional Recipient) -->
+            <div class="ft-bank-box ft-bank-box-recipient ft-state-empty" id="recipientAccountBox">
+                <div class="ft-bank-label">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 16 16 12 12 8"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+                    Crediting To (Divisional Recipient)
+                </div>
+
+                <div class="ft-bank-empty" id="recipientEmptyState">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                    <span>Select a target division above to load its registered recipient account.</span>
+                </div>
+
+                <div class="ft-bank-content-row" id="recipientLoadedState">
+                    <div class="ft-bank-info">
+                        <div class="ft-bank-icon ft-bank-icon-recipient" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+                        </div>
+                        <div>
+                            <h2 id="recipientBankName">— <span class="ft-bank-sub" id="recipientBranchName">—</span></h2>
+                            <p>Account: <strong id="recipientAccountMasked" class="ft-account-code">—</strong> &nbsp;&bull;&nbsp; <span id="recipientAccountLabel">—</span></p>
+                        </div>
+                    </div>
+                    <span class="ft-verified-badge" id="recipientBadge">Verified Divisional Account</span>
+                </div>
+
+                <div class="ft-bank-warning" id="recipientWarningState">
+                    <div class="ft-warning-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3l-6.57-11.14a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                    </div>
+                    <div class="ft-warning-text">
+                        <strong>No verified bank account registered for this division.</strong>
+                        <p>A verified divisional receiving account must be registered by the Divisional Treasurer before funds can be dispatched to this division.</p>
+                    </div>
+                </div>
+
+                <input type="hidden" name="recipient_bank_account_id" id="alloc_recipient_bank_account_id" value="">
+            </div>
+
             <!-- Amount + Date Row -->
             <div class="ft-form-row">
                 <div class="ft-field">
@@ -304,6 +482,14 @@ unset($_SESSION['form_old'], $_SESSION['form_errors']);
             <div class="ft-field">
                 <label for="alloc_reference">Reference / Cheque No. <span class="ft-required">*</span></label>
                 <input type="text" class="ft-input" name="reference" id="alloc_reference" value="<?= htmlspecialchars($nextReference) ?>" required>
+            </div>
+
+            <!-- Receipt upload -->
+            <div class="ft-field">
+                <label for="alloc_receipt">Transfer Receipt <span class="ft-required">*</span></label>
+                <input type="file" class="ft-input ft-file-input" name="receipt" id="alloc_receipt"
+                       accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required>
+                <div class="ft-hint">Upload the payment receipt (PDF, JPG or PNG, up to 5 MB). This is mandatory.</div>
             </div>
 
             <!-- Purpose & Description -->
@@ -363,7 +549,7 @@ unset($_SESSION['form_old'], $_SESSION['form_errors']);
                 <h2>Recipient &amp; Account</h2>
                 <div class="ft-detail-row">
                     <span class="ft-dk"><?= $isZonalMode ? 'Target Division' : 'Target Zonal Office' ?></span>
-                    <span class="ft-dv" id="dtModalZone">Colombo Zone</span>
+                    <span class="ft-dv" id="dtModalZone">—</span>
                 </div>
                 <div class="ft-detail-row">
                     <span class="ft-dk">Bank</span>
@@ -425,6 +611,7 @@ unset($_SESSION['form_old'], $_SESSION['form_errors']);
         route: <?= json_encode($transferRoute) ?>,
         listRoute: <?= json_encode($listRoute) ?>,
         csrfToken: <?= json_encode($csrf_token) ?>,
+        zonalAccounts: <?= json_encode($divisionAccounts ?? []) ?>,
     };
 </script>
 <script src="<?= ROOT ?>/assets/js/fundtransfer.js" defer></script>

@@ -1,0 +1,4 @@
+RewriteEngine On
+# Block direct web access to internal application and database files.
+RewriteRule ^(?:app|database|storage|scripts|\.git|\.github)(?:/|$) - [F,L,NC]
+RewriteRule \.(?:sql|patch|log)$ - [F,L,NC]

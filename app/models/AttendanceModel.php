@@ -1073,6 +1073,24 @@ class AttendanceModel extends Model {
     }
 
     /**
+     * Club session list: every club event with recorded attendance counts.
+     */
+    public function getClubSessionList(int $clubId): array {
+        return $this->resultSet(
+            "SELECT e.event_id, e.title, e.start_datetime, e.status,
+                    COUNT(a.attendance_id) AS recorded,
+                    COALESCE(SUM(a.status = 'Present'), 0) AS present,
+                    COALESCE(SUM(a.status = 'Absent'), 0) AS absent
+             FROM Event e
+             LEFT JOIN Attendance a ON a.event_id = e.event_id
+             WHERE e.organizer_club_id = ?
+             GROUP BY e.event_id
+             ORDER BY e.start_datetime DESC",
+            [$clubId]
+        );
+    }
+
+    /**
      * One event if it belongs to the club and is markable, else false.
      */
     public function getClubEventInScope($clubId, $eventId) {

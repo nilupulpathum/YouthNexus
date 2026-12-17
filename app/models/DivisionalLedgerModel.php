@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . "/../core/DivisionalFinancialReporting.php";
 
 class DivisionalLedgerModel extends Model {
     public function getDivision(int $divisionId) {
@@ -37,27 +38,34 @@ class DivisionalLedgerModel extends Model {
     }
 
     public function getSummary(int $ledgerId): array {
+        $reversal = DivisionalFinancialReporting::IS_REVERSAL;
         $row = $this->single(
             "SELECT
                 l.current_balance,
                 COALESCE(SUM(CASE WHEN le.type = 'Income' AND le.status = 'Approved'
-                    AND YEAR(le.date) = YEAR(CURDATE()) THEN le.amount ELSE 0 END), 0) AS income_total,
+                    AND YEAR(le.date) = YEAR(CURDATE()) AND NOT $reversal THEN le.amount ELSE 0 END), 0) AS income_total,
+                COALESCE(SUM(CASE WHEN le.status = 'Approved' AND YEAR(le.date) = YEAR(CURDATE())
+                    AND $reversal THEN le.amount ELSE 0 END), 0) AS restored_total,
                 COALESCE(SUM(CASE WHEN le.type = 'Expense' AND le.status = 'Approved'
                     AND YEAR(le.date) = YEAR(CURDATE()) THEN le.amount ELSE 0 END), 0) AS expense_total,
                 COALESCE(SUM(CASE WHEN le.status = 'Pending'
                     OR (le.type = 'Expense' AND le.status = 'Approved' AND le.attachment_url IS NULL)
                     THEN 1 ELSE 0 END), 0) AS review_count
              FROM Ledger l
-             LEFT JOIN LedgerEntry le ON le.ledger_id = l.ledger_id
+             LEFT JOIN LedgerEntry le ON le.ledger_id = l.ledger_id " . DivisionalFinancialReporting::REVERSAL_JOINS . "
              WHERE l.ledger_id = ?
              GROUP BY l.ledger_id, l.current_balance",
             [$ledgerId]
         );
 
+        $restored = DivisionalFinancialReporting::cents($row->restored_total ?? '0');
+        $gross = DivisionalFinancialReporting::cents($row->expense_total ?? '0');
         return [
             'balance' => (float) ($row->current_balance ?? 0),
-            'income' => (float) ($row->income_total ?? 0),
-            'expenses' => (float) ($row->expense_total ?? 0),
+            'income' => DivisionalFinancialReporting::decimal(DivisionalFinancialReporting::cents($row->income_total ?? '0')),
+            'expenses' => DivisionalFinancialReporting::decimal(DivisionalFinancialReporting::add($gross, -$restored)),
+            'gross_expenses' => DivisionalFinancialReporting::decimal($gross),
+            'allocation_restored' => DivisionalFinancialReporting::decimal($restored),
             'review_count' => (int) ($row->review_count ?? 0),
         ];
     }

@@ -19,6 +19,7 @@ $execRoster    = $execRoster ?? [];
 $announcements  = $announcements ?? [];
 $upcomingEvents = $upcomingEvents ?? [];
 $socialCv       = $socialCv ?? [];
+$club_name      = trim((string) ($club_name ?? '')) ?: 'Your club';
 
 $title = 'President Overview - YouthNexus';
 $pageTitle = 'President Overview';
@@ -146,7 +147,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
     <section class="dw-panel" aria-labelledby="president-exec-heading">
         <header class="dw-panel__header">
             <div>
-                <p>Gampaha Youth Development Club</p>
+                <p><?= $e($club_name) ?></p>
                 <h2 id="president-exec-heading">Executive Roster</h2>
             </div>
             <a class="dw-button dw-button--secondary" href="<?= ROOT ?>/president/handover">Initiate handover</a>
