@@ -481,10 +481,21 @@ class DivisionalReportModel extends Model {
              GROUP BY a.audit_id, c.club_name ORDER BY COALESCE(a.period_end, DATE(a.initiated_at)) DESC",
             [$divisionId, $start, $end]
         );
+        // New two-officer audits are separate from nationally mutable legacy Audit records.
+        if ($this->single("SELECT 1 AS present FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='clubaudit'")) {
+            $rows = array_merge($rows, $this->resultSet(
+                "SELECT a.audit_id, c.club_name, 'Receipt review' AS audit_type, a.period_start, a.period_end,
+                        a.status AS audit_status, 'Book totals' AS math_check_status,
+                        (SELECT COUNT(*) FROM clubauditentryreview e WHERE e.audit_id=a.audit_id AND e.revision=a.revision AND e.entry_status='Approved' AND e.review_status IN ('Mismatch','MissingReceipt')) AS findings,
+                        (SELECT COUNT(*) FROM clubauditentryreview e WHERE e.audit_id=a.audit_id AND e.revision=a.revision AND e.entry_status='Approved' AND e.review_status IN ('Mismatch','MissingReceipt') AND a.status<>'Completed') AS open_findings, 1 AS receipt_audit
+                 FROM clubaudit a JOIN Club c ON c.club_id=a.club_id AND c.division_id=a.division_id
+                 WHERE c.division_id=? AND a.period_end BETWEEN ? AND ? ORDER BY a.period_end DESC, a.audit_id DESC", [$divisionId, $start, $end]));
+        }
+        usort($rows, static fn($a,$b)=>strcmp((string)$b->period_end,(string)$a->period_end));
         $data = []; $completed = 0; $open = 0; $findings = 0;
         foreach ($rows as $row) {
             if ($row->audit_status === 'Completed') $completed++; $open += (int) $row->open_findings; $findings += (int) $row->findings;
-            $data[] = ['audit' => 'AUD-' . str_pad((string) $row->audit_id, 4, '0', STR_PAD_LEFT), 'club' => $row->club_name, 'cycle' => $row->audit_type, 'period' => ($row->period_start ?: '-') . ' to ' . ($row->period_end ?: '-'), 'math' => $row->math_check_status, 'findings' => $row->findings, 'open' => $row->open_findings, 'status' => $row->audit_status];
+            $data[] = ['audit' => (!empty($row->receipt_audit) ? 'CA-' : 'AUD-') . str_pad((string) $row->audit_id, 4, '0', STR_PAD_LEFT), 'club' => $row->club_name, 'cycle' => $row->audit_type, 'period' => ($row->period_start ?: '-') . ' to ' . ($row->period_end ?: '-'), 'math' => $row->math_check_status, 'findings' => $row->findings, 'open' => $row->open_findings, 'status' => $row->audit_status];
         }
         return $this->pack([
             ['label' => 'Audits in period', 'value' => count($rows)], ['label' => 'Completed', 'value' => $completed],
@@ -498,6 +509,7 @@ class DivisionalReportModel extends Model {
         $rows = $this->resultSet(
             "SELECT t.transfer_id, t.to_owner_id, c.club_name, item.item_name, item.category, item.unit,
                     t.quantity, t.transfer_date, t.status, t.notes,
+                    EXISTS(SELECT 1 FROM AuditLog a WHERE a.target_entity='AssetTransfer' AND a.target_id=t.transfer_id AND a.action_type='ClubAssetTransferred') AS direct_posting,
                     e.history_kind, e.event_id, e.event_type, e.event_quantity, e.previous_received,
                     e.related_event_id, e.reason_code, e.action, e.actor_user_id, e.receipt_version
              FROM AssetTransfer t INNER JOIN Club c ON c.club_id = t.to_owner_id AND c.division_id = ?

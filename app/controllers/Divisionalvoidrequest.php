@@ -36,6 +36,11 @@ class Divisionalvoidrequest extends Controller {
 
     public function index(): void {
         $this->requireTreasurer();
+        $this->redirect('divisionalledger/sent');
+    }
+
+    public function workspace(): void {
+        $this->requireTreasurer();
         if (empty($_SESSION['csrf_token'])) {
             $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
         }
@@ -54,7 +59,6 @@ class Divisionalvoidrequest extends Controller {
             'division' => $division,
             'recipient' => $model->getRecipient($divisionId),
             'summary' => $model->getSummary($divisionId),
-            'entries' => $model->getEligibleEntries($divisionId),
             'requests' => $model->getRequests($divisionId),
             'currentUserId' => (int) $_SESSION['user_id'],
             'csrfToken' => $_SESSION['csrf_token'],
@@ -69,7 +73,7 @@ class Divisionalvoidrequest extends Controller {
         $this->requireTreasurer();
         if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !$this->verifyCsrf()) {
             $this->setFlash('error', 'The request could not be verified. Please try again.');
-            $this->redirect('divisionalvoidrequest');
+            $this->redirect('divisionalledger/sent');
         }
 
         $entryId = filter_var($_POST['entry_id'] ?? null, FILTER_VALIDATE_INT);
@@ -77,7 +81,7 @@ class Divisionalvoidrequest extends Controller {
         $reasonLength = function_exists('mb_strlen') ? mb_strlen($reason) : strlen($reason);
         if ($entryId === false || $entryId < 1 || $reasonLength < 10 || $reasonLength > 1000) {
             $this->setFlash('error', 'Select a ledger entry and provide a reason between 10 and 1000 characters.');
-            $this->redirect('divisionalvoidrequest');
+            $this->redirect('divisionalledger/sent');
         }
 
         try {
@@ -110,14 +114,14 @@ class Divisionalvoidrequest extends Controller {
             );
         }
 
-        $this->redirect('divisionalvoidrequest');
+        $this->redirect('divisionalledger/sent');
     }
 
     public function withdraw($requestId = null): void {
         $this->requireTreasurer();
         if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !$this->verifyCsrf() || (int) $requestId < 1) {
             $this->setFlash('error', 'The request could not be verified. Please try again.');
-            $this->redirect('divisionalvoidrequest');
+            $this->redirect('divisionalledger/sent');
         }
 
         try {
@@ -140,6 +144,6 @@ class Divisionalvoidrequest extends Controller {
             );
         }
 
-        $this->redirect('divisionalvoidrequest');
+        $this->redirect('divisionalledger/sent');
     }
 }

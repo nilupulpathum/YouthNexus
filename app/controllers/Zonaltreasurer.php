@@ -648,7 +648,7 @@ class Zonaltreasurer extends Controller {
                 (int)$_SESSION['user_id'], substr(trim((string)($_POST['notes'] ?? '')), 0, 500),
                 (int)($_POST['request_id'] ?? 0)
             );
-            $this->treasurerFlash('success', 'Assets dispatched. Awaiting divisional receipt confirmation.');
+            $this->treasurerFlash('success', 'Assets transferred. Divisional inventory updated.');
         } catch (Throwable $e) {
             error_log('Asset dispatch failed: ' . $e->getMessage());
             $this->treasurerFlash('error', 'Dispatch could not be saved. Check stock, division and request status.');

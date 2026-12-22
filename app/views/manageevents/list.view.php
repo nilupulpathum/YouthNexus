@@ -4,6 +4,7 @@
  *
  * Uses the shared dashboard layout shell (dashboard-start / dashboard-end).
  */
+$readOnly = !empty($read_only);
 $isNyscAdmin             = !empty($is_nysc_admin);
 $title                   = $title ?? ($isNyscAdmin ? 'National Event Management — YouthNexus' : 'Manage Events — YouthNexus');
 $pageTitle               = $isNyscAdmin ? 'National Event Management' : 'Manage Events';
@@ -20,17 +21,21 @@ $pageStyles              = [
 if ($isDivisional) {
     $pageStyles[] = ROOT . '/assets/css/divisional-workflows.css';
 }
+if (($_SESSION['user_role'] ?? '') === 'DivisionalCoordinator') $pageStyles[] = ROOT . '/assets/css/divisional-tabs.css';
 $pageScripts             = [ROOT . '/assets/js/manageevents.js?v=20261001'];
 
 require __DIR__ . '/../layouts/dashboard-start.view.php';
 ?>
-
+<?php if (($_SESSION['user_role'] ?? '') === 'DivisionalCoordinator') {
+    $workspaceLabel = 'Manage Events sections'; $workspaceLinks = ['manageevents' => 'All Events', 'manageevents/approvals' => 'Event Approvals'];
+    $workspaceActive = 'manageevents'; require __DIR__ . '/../partials/divisional/workspace-nav.view.php';
+} ?>
             <!-- Action Row -->
             <div class="me-header-row me-header-row-actions">
-                <button type="button" class="me-btn-primary db-primary-action" id="btnOpenCreateModal">
+                <?php if (!$readOnly): ?><button type="button" class="me-btn-primary db-primary-action" id="btnOpenCreateModal">
                     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                     <span class="divisional-create-icon" aria-hidden="true"><?= yn_icon('plus') ?></span> <?= $isNyscAdmin ? 'Create National Event' : 'Create Event' ?>
-                </button>
+                </button><?php endif; ?>
             </div>
 
             <!-- Stat Cards -->
@@ -258,9 +263,9 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                     </div>
                     <h3>No events found</h3>
                     <p><?= $isNyscAdmin ? 'No events match your current filter criteria or no events have been created yet.' : 'No events match your current filter criteria or no events have been scheduled yet in this division.' ?></p>
-                    <button type="button" class="me-btn-primary db-primary-action" onclick="document.getElementById('btnOpenCreateModal').click()">
+                    <?php if (!$readOnly): ?><button type="button" class="me-btn-primary db-primary-action" onclick="document.getElementById('btnOpenCreateModal').click()">
                         <span class="divisional-create-icon" aria-hidden="true"><?= yn_icon('plus') ?></span> <?= $isNyscAdmin ? 'Create National Event' : 'Create Your First Event' ?>
-                    </button>
+                    </button><?php endif; ?>
                 </div>
             <?php else: ?>
                 <div class="me-events-grid">
@@ -349,6 +354,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
             <?php endif; ?>
 
 <!-- ============ Create Event Modal (National / Divisional) ============ -->
+<?php if (!$readOnly): ?>
 <div class="me-modal-backdrop" id="createEventModal">
     <div class="me-modal">
         <div class="me-modal-header">
@@ -480,4 +486,5 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
     </div>
 </div>
 
+<?php endif; ?>
 <?php require __DIR__ . '/../layouts/dashboard-end.view.php'; ?>

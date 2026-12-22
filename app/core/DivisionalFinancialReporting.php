@@ -33,6 +33,7 @@ final class DivisionalFinancialReporting {
                 COALESCE((SELECT SUM(e.amount) FROM LedgerEntry e JOIN Ledger l ON l.ledger_id = e.ledger_id
                     WHERE e.allocation_id = fa.allocation_id AND e.status = 'Approved' AND e.type = 'Income'
                       AND e.reversal_of_entry_id IS NULL AND l.owner_type = 'Club' AND l.owner_id = fa.to_id), 0) AS club_credit,
+                EXISTS(SELECT 1 FROM AuditLog a WHERE a.target_entity='FundAllocation' AND a.target_id=fa.allocation_id AND a.action_type='ClubFundTransferred') AS direct_posting,
                 EXISTS(SELECT 1 FROM ClubFundReconciliation r WHERE r.allocation_id = fa.allocation_id AND r.event_type = 'Receipt' AND r.amount = fa.amount) AS receipt_event,
                 EXISTS(SELECT 1 FROM DivisionReceiptIssue i WHERE i.allocation_id = fa.allocation_id AND i.status <> 'Resolved') AS open_issue,
                 (SELECT x.action FROM clubfundcancellationevent x WHERE x.allocation_id = fa.allocation_id ORDER BY x.event_id DESC LIMIT 1) AS cancellation_action
@@ -108,6 +109,7 @@ final class DivisionalFinancialReporting {
     }
     private static function allocationStatus(object $r, array $v): string {
         if ($r->cancellation_action === 'Execute') return $r->status === 'Failed' && $v['committed'] > 0 && $v['net'] === 0 && $v['club_credit'] === 0 ? 'Cancelled / reversed' : 'Cancellation — review ledger';
+        if ($r->status === 'Completed' && !empty($r->direct_posting)) return $v['club_credit'] === $v['amount'] && $v['net'] === $v['amount'] ? 'Completed — direct ledger posting' : 'Completed — review ledger';
         if ($r->status === 'Completed') return (int)$r->receipt_event === 1 && $v['club_credit'] === $v['amount'] ? 'Completed — evidenced credit' : 'Completed — receipt/credit not verified here';
         if ($r->status === 'Processing') {
             $label = match ($r->cancellation_action) {

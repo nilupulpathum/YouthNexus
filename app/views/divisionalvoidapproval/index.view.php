@@ -5,9 +5,9 @@ $e = static fn($value) => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8')
 $money = static fn($value) => 'LKR ' . number_format((float) $value, 2);
 $requestReference = static fn($id) => 'VR-' . str_pad((string) $id, 4, '0', STR_PAD_LEFT);
 $title = 'Approve Void Requests - YouthNexus';
-$pageTitle = 'Approve Void Requests';
+$pageTitle = 'Manage Ledger';
 $pageDescription = 'Review club ledger-entry void requests within your division';
-$currentRoute = 'divisionalvoidapproval';
+$currentRoute = 'divisionalledger/approvals';
 $pageStyles = [
     ROOT . '/assets/css/divisional-workflows.css',
     ROOT . '/assets/css/divisional-tabs.css',
@@ -39,6 +39,7 @@ $reviewEvidenceJson = json_encode(
 
 require __DIR__ . '/../layouts/dashboard-start.view.php';
 ?>
+<?php $workspaceLabel = 'Manage Ledger sections'; $workspaceLinks = ['divisionalledger' => 'Ledger Entries', 'divisionalledger/sent' => 'Sent Void Requests', 'divisionalledger/approvals' => 'Void Approvals']; $workspaceActive = 'divisionalledger/approvals'; require __DIR__ . '/../partials/divisional/workspace-nav.view.php'; ?>
 <section class="dw-page" aria-label="Club void request approvals">
   <?php if ($flash): ?>
     <div class="dw-alert dw-alert--<?= $flash['type'] === 'success' ? 'success' : 'error' ?>" role="status">
@@ -142,7 +143,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
         <span class="dv-tab__badge<?= count($pendingRequests) > 0 ? ' dv-tab__badge--attention' : '' ?>" data-tab-count="pending" data-tab-attention><?= count($pendingRequests) ?></span>
       </button>
       <button class="dv-tab" type="button" role="tab" id="tab-decided" data-tab="decided" aria-controls="panel-decided" aria-selected="false" tabindex="-1">
-        <span>Recently Decided</span>
+        <span>Void Approval History</span>
         <span class="dv-tab__badge" data-tab-count="decided"><?= count($decidedRequests) ?></span>
       </button>
     </div>
@@ -211,7 +212,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
       <div class="dv-tab-search-hint" data-tab-hint hidden></div>
       <section class="dw-panel" aria-labelledby="decided-void-title">
         <header class="dw-panel__header">
-          <div><h2 id="decided-void-title">Recently Decided</h2><p>Completed club void-request decisions</p></div>
+          <div><h2 id="decided-void-title">Void Approval History</h2><p>Previously approved and rejected club void requests.</p></div>
           <span class="dw-count" data-decided-count><?= count($decidedRequests) ?> <?= count($decidedRequests) === 1 ? 'request' : 'requests' ?></span>
         </header>
         <div class="dw-table-wrap">

@@ -8,9 +8,9 @@ $itemsById = []; foreach ($items as $item) $itemsById[(int)$item->inspection_ite
 <title><?= $e($inspection->inspection_reference) ?> · YouthNexus inspection report</title>
 <link rel="stylesheet" href="<?= ROOT ?>/assets/css/asset-inspection-report.css"></head>
 <body><main class="inspection-report">
-<div class="report-actions"><a href="<?= ROOT ?>/assetinspections/show/<?= (int)$inspection->inspection_id ?>">Back to inspection</a><button type="button" onclick="window.print()">Print / Save as PDF</button></div>
+<div class="report-actions"><a href="<?= ROOT ?>/assetinspections/history">Back to historical inspections</a><button type="button" onclick="window.print()">Print / Save as PDF</button></div>
 <header><p class="report-brand">YouthNexus · Physical asset inspection</p><h1><?= $e($inspection->inspection_reference) ?></h1><p><?= $e($inspection->club_name) ?> · <?= $e($inspection->division_name) ?></p><p><strong>Status:</strong> <?= $e($inspection->status) ?> · <strong>Inspection date:</strong> <?= $e($inspection->inspection_date) ?></p></header>
-<p class="report-note">Report reflects the saved inspection records at generation time. Approval and corrective completion are separate. A non-final report is not a certificate of approval.</p>
+<p class="report-note">Historical inspection (read-only). The original workflow has been retired. Unfinished legacy records retain their original status; this is not a certificate of approval.</p>
 <dl class="report-meta"><dt>Divisional Treasurer</dt><dd><?= $e($inspection->treasurer_name) ?></dd><dt>Club President</dt><dd><?= $e($inspection->president_name) ?></dd><dt>Divisional Coordinator</dt><dd><?= $e($inspection->coordinator_name) ?></dd><dt>Source snapshot</dt><dd><?= $e($inspection->sources_snapshotted_at ?: 'Not completed') ?></dd><dt>Final decision date</dt><dd><?= $e($inspection->decided_at ?: 'Not decided') ?></dd><dt>President acknowledgement</dt><dd><?= $e($inspection->acknowledgement_type) ?></dd></dl>
 <section><h2>Physical asset observations</h2><p><?= count($items) ?> asset records · <?= count($findings) ?> findings</p>
 <div class="report-table"><table><thead><tr><th>Asset / source</th><th>Verification</th><th>Recorded</th><th>Physical</th><th>E / G / F / P</th><th>Location / notes</th></tr></thead><tbody>

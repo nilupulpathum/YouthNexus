@@ -52,7 +52,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
 
     <div class="dw-alert dw-alert--success" id="club-toast" role="status" hidden></div>
 
-    <div class="dw-top-actions" style="display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-bottom: 16px;">
+    <div class="dw-top-actions">
         <?php if ($can_create): ?>
             <button type="button" class="dw-button dw-button--primary db-primary-action" id="club-event-open" data-modal-open="club-event-modal"><?= yn_icon('plus') ?> Create Event</button>
         <?php endif; ?>

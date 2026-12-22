@@ -48,7 +48,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
     </div>
 
     <section class="dw-panel" aria-labelledby="dispatch-assets-title">
-      <header class="dw-panel__header"><div><h2 id="dispatch-assets-title">Dispatch Assets to Division</h2><p>Dispatch deducts zonal stock; the division must confirm receipt before its inventory increases.</p></div></header>
+      <header class="dw-panel__header"><div><h2 id="dispatch-assets-title">Dispatch Assets to Division</h2><p>Dispatch updates zonal and divisional inventory together.</p></div></header>
       <form method="post" action="<?= ROOT ?>/zonaltreasurer/dispatchasset" class="dw-filter-panel" onsubmit="return confirm('Dispatch the selected quantity to this division?');">
         <input type="hidden" name="csrf_token" value="<?= $e($csrf_token) ?>">
         <div class="dw-filter-grid">
@@ -65,7 +65,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
       </tbody></table></div><?php endif; ?>
     </section>
 
-    <section class="dw-panel"><header class="dw-panel__header"><div><h2>Dispatched assets awaiting receipt</h2><p>Monitor received batches and remaining quantities.</p></div></header>
+    <section class="dw-panel"><header class="dw-panel__header"><div><h2>Legacy dispatches awaiting receipt</h2><p>Monitor received batches and remaining quantities.</p></div></header>
     <?php if (!$outgoingDispatches): ?><p>No outstanding dispatches.</p><?php else: ?><div class="dw-table-wrap"><table class="dw-table"><thead><tr><th>Reference</th><th>Division</th><th>Asset</th><th>Dispatched</th><th>Received</th><th>Remaining</th><th>Status</th></tr></thead><tbody><?php foreach ($outgoingDispatches as $dispatch): ?><tr><td>TRF-<?= (int)$dispatch->transfer_id ?></td><td><?= $e($dispatch->division_name) ?></td><td><?= $e($dispatch->item_name) ?></td><td><?= (int)$dispatch->quantity ?></td><td><?= (int)$dispatch->received_quantity ?></td><td><?= (int)$dispatch->quantity-(int)$dispatch->received_quantity ?></td><td><?= $dispatch->held ? 'Held — receipt issue' : 'In transit' ?></td></tr><?php endforeach; ?></tbody></table></div><?php endif; ?></section>
     <?php $issueSender=true; $issueRoute='zonaltreasurer/respondreceiptissue'; $issueToken=$csrf_token; require __DIR__.'/../partials/divisional/receipt-issues.view.php'; ?>
     <form method="get" action="<?= ROOT ?>/zonaltreasurer/assets" class="dw-filter-panel" role="search" aria-label="Filter zonal assets">
