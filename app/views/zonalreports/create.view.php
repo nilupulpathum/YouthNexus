@@ -67,12 +67,12 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
 
         <div class="dw-field">
           <label for="report-start">From date</label>
-          <input id="report-start" name="date_start" type="date" value="<?= date('Y-01-01') ?>" max="<?= date('Y-m-d') ?>" required>
+          <input id="report-start" name="date_start" type="date" value="<?= date('Y-01-01') ?>" required>
         </div>
 
         <div class="dw-field">
           <label for="report-end">To date</label>
-          <input id="report-end" name="date_end" type="date" value="<?= date('Y-m-d') ?>" max="<?= date('Y-m-d') ?>" required>
+          <input id="report-end" name="date_end" type="date" value="<?= date('Y-m-d') ?>" required>
         </div>
 
         <div class="dr-period-status dr-create-grid__full" data-period-status role="status" aria-live="polite">
