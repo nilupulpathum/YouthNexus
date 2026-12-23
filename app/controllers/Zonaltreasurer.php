@@ -384,6 +384,7 @@ class Zonaltreasurer extends Controller {
             'flag_id' => (int) $f->red_flag_id,
             'division' => $f->division_name ?? '—',
             'type' => $typeLabels[$f->flag_type] ?? $f->flag_type,
+            'type_key' => (string) ($f->flag_type ?? ''),
             'reference' => $f->reference ?? '—',
             'amount' => (float) ($f->amount ?? 0),
             'reason' => $f->description ?? '',

@@ -1,6 +1,6 @@
 <?php
 $escape = static function ($value) { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); };
-$totalBalance = max(0, (float)$income - (float)$expenses);
+$totalBalance = (float)$income - (float)$expenses;
 require __DIR__ . '/../partials/icons.view.php';
 $pageStyles = [ROOT . '/assets/css/annualaudit.css'];
 $pageScripts = [ROOT . '/assets/js/divisional-workflows.js', ROOT . '/assets/js/zonal.js'];
@@ -18,7 +18,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
     <div class="audit-stats" aria-label="Zonal audit summary">
         <article class="audit-stat-card"><h3>Divisional income reviewed</h3><div class="num">LKR <?= number_format((float)$income, 0) ?></div><div class="sub green"><?= $escape($zoneName ?? 'Zone') ?> divisions</div></article>
         <article class="audit-stat-card"><h3>Reported expenses</h3><div class="num">LKR <?= number_format((float)$expenses, 0) ?></div><div class="sub gray">Across <?= count($reports) ?> divisions</div></article>
-        <article class="audit-stat-card"><h3>Reported closing balance</h3><div class="num num-amber">LKR <?= number_format($totalBalance, 0) ?></div><div class="sub amber">Subject to report review</div></article>
+        <article class="audit-stat-card"><h3>Net divisional balance</h3><div class="num num-amber">LKR <?= number_format($totalBalance, 0) ?></div><div class="sub amber">Income minus approved expenses</div></article>
         <article class="audit-stat-card audit-stat-alert"><h3>Open audit items</h3><div class="attention"><?= $escape($unresolvedCount) ?> require review</div><div class="sub red"><?= $reviewReady ? 'Zonal review can be exported' : 'Resolve or escalate each item' ?></div></article>
     </div>
 
@@ -33,8 +33,9 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
     <div class="audit-exceptions-head"><div class="left"><h2>Audit flags</h2><span class="audit-count-badge"><?= count($flags) ?> items</span></div></div>
     <?php foreach ($flags as $flag): ?>
         <?php $statusClass = $flag['status'] === 'Resolved' ? 'green' : ($flag['status'] === 'Escalated to NYSC' ? 'orange' : 'red'); ?>
+        <?php $typeClass = ['MissingReceipt' => 'red', 'FundHoarding' => 'orange', 'HighVoidRate' => 'gray'][$flag['type_key'] ?? ''] ?? 'gray'; ?>
         <article class="audit-exception" data-flag="<?= $escape($flag['id']) ?>" data-division="<?= $escape($flag['division']) ?>" data-status="<?= $escape($flag['status']) ?>">
-            <div class="audit-exception-info"><div class="top"><span class="audit-ex-tag <?= $statusClass ?>"><?= $escape($flag['status']) ?></span><span class="audit-ex-ref"><?= $escape($flag['id']) ?> · <?= $escape($flag['reference']) ?></span></div><div class="title"><?= $escape($flag['type']) ?> — <?= $escape($flag['division']) ?></div><div class="detail">Amount: <b>LKR <?= number_format((float)$flag['amount'], 0) ?></b> · Reason: <?= $escape($flag['reason']) ?><?php if ($flag['note']): ?><br>Latest note: <?= $escape($flag['note']) ?><?php endif; ?></div></div>
+            <div class="audit-exception-info"><div class="top"><span class="audit-ex-tag <?= $typeClass ?>"><?= $escape($flag['type']) ?></span><span class="audit-ex-tag <?= $statusClass ?>"><?= $escape($flag['status']) ?></span><span class="audit-ex-ref"><?= $escape($flag['id']) ?> · <?= $escape($flag['reference']) ?></span></div><div class="title"><?= $escape($flag['type']) ?> — <?= $escape($flag['division']) ?></div><div class="detail">Amount: <b>LKR <?= number_format((float)$flag['amount'], 0) ?></b> · Reason: <?= $escape($flag['reason']) ?><?php if ($flag['note']): ?><br>Latest note: <?= $escape($flag['note']) ?><?php endif; ?></div></div>
             <div class="audit-head-right">
                 <?php if (in_array($flag['status'], ['Open', 'Clarification requested'], true)): ?><button type="button" class="audit-btn-outline" data-modal-open="clarify-modal" data-flag-id="<?= (int) ($flag['flag_id'] ?? 0) ?>" data-division="<?= $escape($flag['division']) ?>">Request clarification</button><?php endif; ?>
                 <?php if (!in_array($flag['status'], ['Resolved', 'Escalated to NYSC'], true)): ?><button type="button" class="audit-btn-outline" data-modal-open="resolve-modal" data-flag-id="<?= (int) ($flag['flag_id'] ?? 0) ?>">Resolve with note</button><?php endif; ?>
