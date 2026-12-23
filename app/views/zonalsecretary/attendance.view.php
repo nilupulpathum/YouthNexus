@@ -24,7 +24,10 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
 ?>
 <section class="dw-page" aria-labelledby="zonal-attendance-heading">
     <h1 id="zonal-attendance-heading" class="visually-hidden">Zone attendance</h1>
-    <p><a class="dw-button dw-button--ghost" href="<?= ROOT ?>/zonalsecretary"><span aria-hidden="true">‹</span> Back to Secretary Overview</a></p>
+    <p>
+        <a class="dw-button dw-button--ghost" href="<?= ROOT ?>/zonalsecretary"><span aria-hidden="true">‹</span> Back to Secretary Overview</a>
+        <a class="dw-button dw-button--secondary" href="<?= ROOT ?>/attendance">Open attendance sessions</a>
+    </p>
     <div class="dw-summary-grid dw-summary-grid--three" aria-label="Zone attendance summary">
         <?php foreach ($summaryCards as $card): ?>
             <?php require __DIR__ . '/../partials/divisional/summary-card.view.php'; ?>
