@@ -172,6 +172,10 @@ class Zonaltreasurer extends Controller {
             FinanceReceiptStorage::remove($receiptUrl);
             http_response_code(422);
             echo json_encode(['success' => false, 'error' => $e->getMessage()]);
+        } catch (Throwable $e) {
+            FinanceReceiptStorage::remove($receiptUrl);
+            http_response_code(500);
+            echo json_encode(['success' => false, 'error' => 'The allocation could not be completed. Please try again.']);
         }
     }
 
@@ -374,9 +378,20 @@ class Zonaltreasurer extends Controller {
         $this->requireZonalTreasurer();
         $zonalId = (int) ($_SESSION['zonal_id'] ?? 0);
         $model = $this->model('ZoneAuditModel');
-        $reports = $model->getDivisionReports($zonalId);
+        $year = (int) ($_GET['year'] ?? date('Y'));
+        if ($year < 2000 || $year > (int) date('Y') + 1) {
+            $year = (int) date('Y');
+        }
+        $reports = $model->getDivisionReports($zonalId, $year);
+        $years = $model->getDivisionReportYears($zonalId);
+        if (!in_array($year, $years, true)) {
+            $years[] = $year;
+            rsort($years);
+        }
         $income = array_sum(array_column($reports, 'income'));
         $expenses = array_sum(array_column($reports, 'expenses'));
+        $divisionId = (int) ($_GET['division_id'] ?? 0);
+        $divisionDetail = $divisionId > 0 ? $model->getDivisionLedgerDetail($zonalId, $divisionId, $year) : null;
 
         $flags = [];
         foreach ($model->getZoneFlags($zonalId) as $f) {
@@ -396,7 +411,8 @@ class Zonaltreasurer extends Controller {
         $data += ['reports' => $reports, 'flags' => $flags, 'income' => $income, 'expenses' => $expenses,
             'unresolvedCount' => count($unresolved), 'reviewReady' => empty($unresolved), 'csrf_token' => $this->auditCsrf(),
             'flash' => $this->pullAuditFlash(), 'zoneName' => ZoneOverview::zoneName($this, $zonalId),
-            'divisionNames' => $divisionNames];
+            'divisionNames' => $divisionNames, 'year' => $year, 'years' => $years,
+            'divisionDetail' => $divisionDetail];
         $this->view('zonaltreasurer/audit', $data);
     }
 
@@ -414,6 +430,7 @@ class Zonaltreasurer extends Controller {
             'flag_id' => (int) $f->red_flag_id,
             'division' => $f->division_name ?? '—',
             'type' => $typeLabels[$f->flag_type] ?? $f->flag_type,
+            'type_key' => (string) ($f->flag_type ?? ''),
             'reference' => $f->reference ?? '—',
             'amount' => (float) ($f->amount ?? 0),
             'reason' => $f->description ?? '',
@@ -544,15 +561,19 @@ class Zonaltreasurer extends Controller {
 
         $assets = [];
         foreach ($model->getInventory($zonalId) as $s) {
+            $threshold = (int) ($s->zonal_required_threshold ?? 0);
+            $lowStock = $threshold > 0 && (int) $s->quantity < $threshold;
             $assets[] = [
                 'id' => (int) $s->catalog_item_id,
                 'name' => $s->item_name ?? '',
                 'category' => $s->category ?? '',
                 'sku' => $s->sku ?? '',
                 'quantity' => (int) $s->quantity,
+                'threshold' => $threshold,
+                'low_stock' => $lowStock,
                 'unit' => $s->unit ?? '',
-                'status' => 'Available',
-                'status_key' => 'available',
+                'status' => $lowStock ? 'Low stock' : 'Available',
+                'status_key' => $lowStock ? 'low-stock' : 'available',
             ];
         }
         $visible = array_values(array_filter($assets, static function ($asset) use ($category, $status, $search) {
@@ -656,6 +677,23 @@ class Zonaltreasurer extends Controller {
         $this->redirect('zonaltreasurer/assets');
     }
 
+    public function rejectrequest() {
+        $this->requireZonalTreasurer(); $this->validZonalPost('zonaltreasurer/assets');
+        try {
+            $this->model('ZoneTreasuryModel')->rejectDivisionRequest(
+                (int)$_SESSION['zonal_id'], (int)($_POST['request_id'] ?? 0),
+                (int)$_SESSION['user_id'], (string)($_POST['remarks'] ?? '')
+            );
+            $this->treasurerFlash('success', 'The division request was rejected with your remarks.');
+        } catch (InvalidArgumentException $e) {
+            $this->treasurerFlash('error', $e->getMessage());
+        } catch (Throwable $e) {
+            error_log('Asset request rejection failed: ' . $e->getMessage());
+            $this->treasurerFlash('error', 'The request could not be rejected. It may no longer be pending.');
+        }
+        $this->redirect('zonaltreasurer/assets');
+    }
+
     public function transferasset() {
         $this->requireZonalTreasurer(); $this->validZonalPost('zonaltreasurer/assets');
         $itemId = (int) ($_POST['catalog_item_id'] ?? 0);
@@ -722,6 +760,44 @@ class Zonaltreasurer extends Controller {
         }
 
         $this->treasurerFlash('success', 'The asset request was sent to the national warehouse.');
+        $this->redirect('zonaltreasurer/assets');
+    }
+
+    public function editasset() {
+        $this->requireZonalTreasurer(); $this->validZonalPost('zonaltreasurer/assets');
+        $itemId = (int) ($_POST['catalog_item_id'] ?? 0);
+        $quantity = (int) ($_POST['quantity'] ?? 0);
+        $note = substr(trim((string)($_POST['note'] ?? '')), 0, 500);
+        try {
+            $this->model('ZoneTreasuryModel')->updateStock((int) ($_SESSION['zonal_id'] ?? 0), $itemId, $quantity, (int) $_SESSION['user_id'], $note);
+        } catch (InvalidArgumentException $e) {
+            $this->treasurerFlash('error', $e->getMessage());
+            $this->redirect('zonaltreasurer/assets');
+        } catch (Throwable $e) {
+            error_log('Stock correction failed: ' . $e->getMessage());
+            $this->treasurerFlash('error', 'The stock correction could not be saved.');
+            $this->redirect('zonaltreasurer/assets');
+        }
+        $this->treasurerFlash('success', 'Stock corrected in the zonal inventory.');
+        $this->redirect('zonaltreasurer/assets');
+    }
+
+    public function deleteasset() {
+        $this->requireZonalTreasurer(); $this->validZonalPost('zonaltreasurer/assets');
+        $itemId = (int) ($_POST['catalog_item_id'] ?? 0);
+        $note = substr(trim((string)($_POST['note'] ?? '')), 0, 500);
+        try {
+            $result = $this->model('ZoneTreasuryModel')->deleteStock((int) ($_SESSION['zonal_id'] ?? 0), $itemId, (int) $_SESSION['user_id'], $note);
+        } catch (Throwable $e) {
+            error_log('Stock deletion failed: ' . $e->getMessage());
+            $this->treasurerFlash('error', 'The stock record could not be deleted.');
+            $this->redirect('zonaltreasurer/assets');
+        }
+        if (!$result['deleted']) {
+            $this->treasurerFlash('error', 'This stock record cannot be deleted yet: ' . implode(' ', $result['blockers']));
+            $this->redirect('zonaltreasurer/assets');
+        }
+        $this->treasurerFlash('success', 'Stock record removed from the zonal inventory.');
         $this->redirect('zonaltreasurer/assets');
     }
 

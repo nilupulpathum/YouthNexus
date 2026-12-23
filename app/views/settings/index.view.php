@@ -17,9 +17,26 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
 $settingsInitials = strtoupper(
     mb_substr($user['first_name'] ?? 'Y', 0, 1) . mb_substr($user['last_name'] ?? 'N', 0, 1)
 );
+$roleKey = strtolower((string) ($userRole ?? ''));
+$workspaceRoutes = [
+    'zonalcoordinator' => 'zonalcoordinator',
+    'zonalsecretary' => 'zonalsecretary',
+    'zonaltreasurer' => 'zonaltreasurer',
+    'nyscadministrator' => 'nationaldashboard',
+    'divisionalcoordinator' => 'divisionalcoordinator',
+    'divisionalsecretary' => 'divisionalsecretary',
+    'divisionaltreasurer' => 'divisionaltreasurer',
+    'clubpresident' => 'president',
+    'clubsecretary' => 'secretary',
+    'clubtreasurer' => 'treasurer',
+    'clubmember' => 'member',
+    'member' => 'member',
+];
+$workspaceRoute = $workspaceRoutes[$roleKey] ?? 'home';
 ?>
 
 <div class="settings-container">
+    <p><a class="dw-button dw-button--ghost" href="<?= ROOT ?>/<?= $escape($workspaceRoute) ?>"><span aria-hidden="true">‹</span> Back to workspace</a></p>
     <!-- Tabs Navigation -->
     <nav class="settings-tabs">
         <button type="button" class="tab-btn is-active" data-target="profile-settings">

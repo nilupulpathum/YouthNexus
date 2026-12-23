@@ -11,19 +11,26 @@ document.addEventListener('DOMContentLoaded', () => {
     const list = document.getElementById('coordinator-event-list');
     const search = document.getElementById('coordinator-event-search');
     const status = document.getElementById('coordinator-event-status');
+    const dateFrom = document.getElementById('coordinator-event-date-from');
+    const dateTo = document.getElementById('coordinator-event-date-to');
     const empty = document.getElementById('coordinator-event-empty');
+    const count = document.querySelector('[data-event-count]');
     const applyFilters = () => {
         if (!list) return;
         let visible = 0;
         list.querySelectorAll('.dw-record-card').forEach((item) => {
             const matchesSearch = !search || !search.value.trim() || (item.dataset.search || '').includes(search.value.trim().toLowerCase());
             const matchesStatus = !status || !status.value || (item.dataset.status || '') === status.value;
-            item.hidden = !(matchesSearch && matchesStatus);
+            const eventDate = item.dataset.date || '';
+            const matchesFrom = !dateFrom || !dateFrom.value || (eventDate !== '' && eventDate >= dateFrom.value);
+            const matchesTo = !dateTo || !dateTo.value || (eventDate !== '' && eventDate <= dateTo.value);
+            item.hidden = !(matchesSearch && matchesStatus && matchesFrom && matchesTo);
             if (!item.hidden) visible += 1;
         });
         if (empty) empty.hidden = visible !== 0;
+        if (count) count.textContent = visible + (visible === 1 ? ' event' : ' events');
     };
-    [search, status].forEach((element) => {
+    [search, status, dateFrom, dateTo].forEach((element) => {
         if (!element) return;
         element.addEventListener('input', applyFilters);
         element.addEventListener('change', applyFilters);
@@ -55,19 +62,26 @@ document.addEventListener('DOMContentLoaded', () => {
     const search = document.getElementById('zonal-event-search');
     const status = document.getElementById('zonal-event-status');
     const type = document.getElementById('zonal-event-type');
+    const dateFrom = document.getElementById('zonal-event-date-from');
+    const dateTo = document.getElementById('zonal-event-date-to');
     const empty = document.getElementById('zonal-event-empty');
+    const count = document.querySelector('[data-event-count]');
     const applyFilters = () => {
         let visible = 0;
         list.querySelectorAll('.dw-record-card').forEach((item) => {
             const matchesSearch = !search.value.trim() || item.dataset.search.includes(search.value.trim().toLowerCase());
             const matchesStatus = !status.value || item.dataset.status === status.value;
             const matchesType = !type.value || item.dataset.type.toLowerCase() === type.value.toLowerCase();
-            item.hidden = !(matchesSearch && matchesStatus && matchesType);
+            const eventDate = item.dataset.date || '';
+            const matchesFrom = !dateFrom || !dateFrom.value || (eventDate !== '' && eventDate >= dateFrom.value);
+            const matchesTo = !dateTo || !dateTo.value || (eventDate !== '' && eventDate <= dateTo.value);
+            item.hidden = !(matchesSearch && matchesStatus && matchesType && matchesFrom && matchesTo);
             if (!item.hidden) visible += 1;
         });
         empty.hidden = visible !== 0;
+        if (count) count.textContent = visible + (visible === 1 ? ' event' : ' events');
     };
-    [search, status, type].forEach((element) => {
+    [search, status, type, dateFrom, dateTo].forEach((element) => {
         element.addEventListener('input', applyFilters);
         element.addEventListener('change', applyFilters);
     });
@@ -119,6 +133,8 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('zonal-event-edit-date').value = button.dataset.date || '';
         document.getElementById('zonal-event-edit-time').value = button.dataset.time || '';
         document.getElementById('zonal-event-edit-location').value = button.dataset.location || '';
+        document.getElementById('zonal-event-edit-description').value = button.dataset.description || '';
+        document.getElementById('zonal-event-edit-max').value = button.dataset.maxAttendance || '';
         document.getElementById('zonal-event-edit-audience').value = button.dataset.audience || 'All divisions';
         editError.hidden = true;
         editModal.hidden = false;
@@ -165,6 +181,28 @@ if (document.getElementById('asset-register')) {
     document.getElementById('transfer-asset-id').value = button.dataset.transfer;
     document.getElementById('transfer-asset-name').textContent = button.dataset.name;
     document.getElementById('asset-transfer').hidden = false;
+  }));
+
+  document.querySelectorAll('[data-edit-stock]').forEach((button) => button.addEventListener('click', () => {
+    document.getElementById('edit-asset-id').value = button.dataset.editStock;
+    document.getElementById('edit-asset-name').textContent = button.dataset.name;
+    document.getElementById('asset-edit-qty').value = button.dataset.quantity;
+    document.getElementById('asset-edit').hidden = false;
+  }));
+
+  document.querySelectorAll('[data-delete-stock]').forEach((button) => button.addEventListener('click', () => {
+    document.getElementById('delete-asset-id').value = button.dataset.deleteStock;
+    document.getElementById('delete-asset-name').textContent = 'Delete the stock record for "' + (button.dataset.name || '') + '"?';
+    document.getElementById('asset-delete').hidden = false;
+  }));
+
+  document.querySelectorAll('[data-reject-request]').forEach((button) => button.addEventListener('click', () => {
+    const modal = document.getElementById('reject-asset-request');
+    if (!modal) return;
+    const id = modal.querySelector('[data-reject-id]');
+    const name = modal.querySelector('[data-reject-name]');
+    if (id) id.value = button.dataset.rejectRequest;
+    if (name) name.textContent = 'Request ' + (button.dataset.rejectRef || '') + ' will be rejected with your remarks.';
   }));
 
   const incomingForm = document.querySelector('[data-incoming-form]');

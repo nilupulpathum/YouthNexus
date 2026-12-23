@@ -28,7 +28,7 @@ class ZoneTreasuryModel extends Model {
     public function getInventory(int $zonalId): array {
         return $this->resultSet(
             "SELECT s.stock_id, s.catalog_item_id, s.quantity, s.updated_at,
-                    c.category, c.item_name, c.sku, c.unit
+                    c.category, c.item_name, c.sku, c.unit, c.zonal_required_threshold
              FROM AssetStock s
              INNER JOIN AssetCatalogItem c ON c.catalog_item_id = s.catalog_item_id
              WHERE s.owner_level = 'Zonal' AND s.owner_id = ?
@@ -232,6 +232,37 @@ class ZoneTreasuryModel extends Model {
         }
     }
 
+    /**
+     * Reject a pending division asset request with mandatory remarks.
+     * No stock moves; the division sees the decision on its request row.
+     */
+    public function rejectDivisionRequest(int $zonalId, int $requestId, int $userId, string $remarks): void {
+        $remarks = trim($remarks);
+        $length = function_exists('mb_strlen') ? mb_strlen($remarks) : strlen($remarks);
+        if ($requestId < 1) throw new InvalidArgumentException('Select a pending request.');
+        if ($remarks === '' || $length > 1000) throw new InvalidArgumentException('Provide rejection remarks of 1000 characters or fewer.');
+        $pdo = Database::getInstance()->getConnection();
+        $pdo->beginTransaction();
+        try {
+            $this->assertActiveZoneOfficer($pdo, $zonalId, $userId);
+            $request = $this->single(
+                "SELECT asset_request_id FROM AssetRequest
+                 WHERE asset_request_id = ? AND scope_direction = 'DivisionToZonal'
+                   AND requester_level = 'Divisional' AND requested_to_level = 'Zonal'
+                   AND requested_to_id = ? AND status = 'Pending' FOR UPDATE",
+                [$requestId, $zonalId]
+            );
+            if (!$request) throw new RuntimeException('The asset request is no longer pending in your zone.');
+            $pdo->prepare("UPDATE AssetRequest SET status = 'Rejected', remarks = ?, decided_by = ?, decided_at = NOW() WHERE asset_request_id = ?")
+                ->execute([$remarks, $userId, $requestId]);
+            $this->writeAudit($pdo, $userId, 'DivisionAssetRequestRejected', 'AssetRequest', $requestId, "Rejected request #{$requestId}: {$remarks}");
+            $pdo->commit();
+        } catch (Throwable $exception) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            throw $exception;
+        }
+    }
+
     private function creditZonalStock(PDO $pdo, int $catalogItemId, int $zonalId, int $quantity): void {
         $pdo->prepare(
             "INSERT INTO AssetStock (catalog_item_id, owner_level, owner_id, quantity, allocated_quantity)
@@ -273,6 +304,87 @@ class ZoneTreasuryModel extends Model {
             $this->writeAudit($pdo, $userId, 'ZonalStockAdded', 'AssetStock', $catalogItemId,
                 "Recorded {$quantity} unit(s) in zonal inventory. " . $notes);
             $pdo->commit();
+        } catch (Throwable $exception) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            throw $exception;
+        }
+    }
+
+    public function updateStock(int $zonalId, int $catalogItemId, int $quantity, int $userId, string $note): void {
+        if ($quantity < 0) {
+            throw new InvalidArgumentException('Quantity cannot be negative.');
+        }
+        $note = trim($note);
+        if ($note === '') {
+            throw new InvalidArgumentException('A correction note is required.');
+        }
+        $pdo = Database::getInstance()->getConnection();
+        $pdo->beginTransaction();
+        try {
+            $this->assertActiveZoneOfficer($pdo, $zonalId, $userId);
+            $stmt = $pdo->prepare(
+                "SELECT stock_id, quantity FROM AssetStock
+                 WHERE catalog_item_id = ? AND owner_level = 'Zonal' AND owner_id = ? LIMIT 1 FOR UPDATE"
+            );
+            $stmt->execute([$catalogItemId, $zonalId]);
+            $stock = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!$stock) {
+                throw new InvalidArgumentException('This item is not in the zonal inventory.');
+            }
+            $pdo->prepare(
+                "UPDATE AssetStock SET quantity = ?, updated_at = CURRENT_TIMESTAMP WHERE stock_id = ?"
+            )->execute([$quantity, (int) $stock['stock_id']]);
+            $this->writeAudit($pdo, $userId, 'ZonalStockEdited', 'AssetStock', $catalogItemId,
+                "Corrected stock of item {$catalogItemId} from {$stock['quantity']} to {$quantity}. {$note}");
+            $pdo->commit();
+        } catch (Throwable $exception) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            throw $exception;
+        }
+    }
+
+    /**
+     * Delete a zonal stock row. Refused while units remain on hand or custody
+     * transfers are recorded for the item, so the inventory history survives.
+     *
+     * @return array{deleted: bool, blockers: string[]}
+     */
+    public function deleteStock(int $zonalId, int $catalogItemId, int $userId, string $note): array {
+        $pdo = Database::getInstance()->getConnection();
+        $pdo->beginTransaction();
+        try {
+            $this->assertActiveZoneOfficer($pdo, $zonalId, $userId);
+            $stmt = $pdo->prepare(
+                "SELECT stock_id, quantity FROM AssetStock
+                 WHERE catalog_item_id = ? AND owner_level = 'Zonal' AND owner_id = ? LIMIT 1 FOR UPDATE"
+            );
+            $stmt->execute([$catalogItemId, $zonalId]);
+            $stock = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!$stock) {
+                $pdo->rollBack();
+                return ['deleted' => false, 'blockers' => ['This item is not in the zonal inventory.']];
+            }
+            $blockers = [];
+            if ((int) $stock['quantity'] > 0) {
+                $blockers[] = "Stock quantity is {$stock['quantity']} - correct it to 0 before deleting.";
+            }
+            $transfers = $pdo->prepare(
+                "SELECT COUNT(*) FROM AssetTransfer
+                 WHERE catalog_item_id = ? AND from_owner_level = 'Zonal' AND from_owner_id = ?"
+            );
+            $transfers->execute([$catalogItemId, $zonalId]);
+            if ((int) $transfers->fetchColumn() > 0) {
+                $blockers[] = 'Custody transfers are recorded for this item.';
+            }
+            if ($blockers) {
+                $pdo->rollBack();
+                return ['deleted' => false, 'blockers' => $blockers];
+            }
+            $pdo->prepare('DELETE FROM AssetStock WHERE stock_id = ?')->execute([(int) $stock['stock_id']]);
+            $this->writeAudit($pdo, $userId, 'ZonalStockDeleted', 'AssetStock', $catalogItemId,
+                "Removed item {$catalogItemId} from the zonal inventory. " . trim($note));
+            $pdo->commit();
+            return ['deleted' => true, 'blockers' => []];
         } catch (Throwable $exception) {
             if ($pdo->inTransaction()) $pdo->rollBack();
             throw $exception;

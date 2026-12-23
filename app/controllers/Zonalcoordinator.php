@@ -246,6 +246,7 @@ class Zonalcoordinator extends Controller {
                 'type' => $ev->event_type ?? '',
                 'date' => $start ? date('M d, Y', $start) : '—',
                 'time' => $start ? date('g:i A', $start) : '',
+                'raw_date' => $start ? date('Y-m-d', $start) : '',
                 'location' => $ev->location ?? '',
                 'audience' => $ev->target_divisions ?: 'All divisions',
                 'status' => $statusMap[$ev->status] ?? $ev->status,

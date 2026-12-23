@@ -24,7 +24,15 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
 ?>
 <section class="dw-page" aria-labelledby="zonal-attendance-heading">
     <h1 id="zonal-attendance-heading" class="visually-hidden">Zone attendance</h1>
-    <p><a class="dw-button dw-button--ghost" href="<?= ROOT ?>/zonalsecretary"><span aria-hidden="true">‹</span> Back to Secretary Overview</a></p>
+    <p>
+        <a class="dw-button dw-button--ghost" href="<?= ROOT ?>/zonalsecretary"><span aria-hidden="true">‹</span> Back to Secretary Overview</a>
+        <a class="dw-button dw-button--secondary" href="<?= ROOT ?>/attendance">Open attendance sessions</a>
+    </p>
+    <div class="dw-summary-grid dw-summary-grid--three" aria-label="Zone attendance summary">
+        <?php foreach ($summaryCards as $card): ?>
+            <?php require __DIR__ . '/../partials/divisional/summary-card.view.php'; ?>
+        <?php endforeach; ?>
+    </div>
     <section class="dw-panel" aria-labelledby="zonal-attendance-panel-heading">
         <header class="dw-panel__header"><div><p><?= $e($zoneName ?? 'Zone') ?></p><h2 id="zonal-attendance-panel-heading">Attendance statistics</h2></div></header>
         <div class="dw-panel__body">
@@ -47,14 +55,11 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
             </form>
         </div>
     </section>
-    <div class="dw-summary-grid dw-summary-grid--three" aria-label="Zone attendance summary">
-        <?php foreach ($summaryCards as $card): ?>
-            <?php require __DIR__ . '/../partials/divisional/summary-card.view.php'; ?>
-        <?php endforeach; ?>
-    </div>
     <section class="dw-panel" aria-labelledby="division-attendance-heading">
         <header class="dw-panel__header"><div><p>Division rollup</p><h2 id="division-attendance-heading">Attendance by division</h2></div><span class="dw-count"><?= count($divisionRows) ?> divisions</span></header>
+        <?php if ($divisionRows): ?>
         <div class="dw-table-wrap"><table class="dw-table"><thead><tr><th scope="col">Division</th><th scope="col">Clubs</th><th scope="col">Sessions</th><th scope="col">Present</th><th scope="col">Attendance rate</th></tr></thead><tbody><?php foreach ($divisionRows as $row): ?><tr><td><strong><?= $e($row['name']) ?></strong></td><td><?= $e($row['clubs']) ?></td><td><?= $e($row['sessions']) ?></td><td><?= $e($row['present']) ?> / <?= $e($row['possible']) ?></td><td><?php $status = ($row['rate'] ?? '') . '%'; require __DIR__ . '/../partials/divisional/status-pill.view.php'; ?></td></tr><?php endforeach; ?></tbody></table></div>
+        <?php endif; ?>
         <?php
         $emptyTitle = 'No attendance records found';
         $emptyMessage = 'Try changing the current division or period filters.';

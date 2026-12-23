@@ -11,6 +11,7 @@ $currentRoute            = 'attendance';
 $isNYSCAdmin             = !empty($isNYSCAdmin);
 $userRole                = $userRole ?? ($_SESSION['user_role'] ?? 'UnassignedUser');
 $isDivisional            = str_starts_with((string)$userRole, 'Divisional');
+$isZonal                 = str_starts_with((string)$userRole, 'Zonal');
 $pageStyles              = [
     ROOT . '/assets/css/attendance.css?v=20260929',
     ROOT . '/assets/css/divisional-summary-standard.css?v=20260924',
@@ -233,6 +234,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                 <option value="">All</option>
                 <option value="division">Division Events</option>
                 <option value="club">Club Events</option>
+                <?php if ($isZonal): ?><option value="zonal">Zonal Events</option><?php endif; ?>
             </select>
         </div>
         <div class="am-filter-actions">

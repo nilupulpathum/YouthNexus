@@ -285,7 +285,7 @@ class Announcements extends Controller
                 403,
                 [
                     'error' =>
-                        'Only an authorized Secretary or NYSC Administrator can manage announcements.',
+                        'Only an authorized club, divisional or zonal Secretary, club President, or NYSC Administrator can manage announcements.',
                 ]
             );
         }

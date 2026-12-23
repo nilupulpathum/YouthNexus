@@ -3,7 +3,6 @@
  * Official Fund Transfer Receipt View
  * Styled for printing and PDF generation.
  */
-$hubDetail = trim(($transfer->target_province ?? '') . (!empty($transfer->target_hub_name) ? ' - ' . $transfer->target_hub_name : ''));
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -98,20 +97,31 @@ $hubDetail = trim(($transfer->target_province ?? '') . (!empty($transfer->target
         <div class="receipt-body">
             <div class="grid-2">
                 <div class="info-card">
-                    <h3>Recipient &amp; Account</h3>
-                    <div class="data-row"><span class="k"><?= !empty($isZonalMode) ? 'Target Division:' : 'Target Zone:' ?></span><span class="v"><?= htmlspecialchars($transfer->target_zone_name) ?></span></div>
-                    <div class="data-row"><span class="k">Province / Hub:</span><span class="v"><?= htmlspecialchars($hubDetail ?: 'General Hub') ?></span></div>
-                    <div class="data-row"><span class="k">Bank Name:</span><span class="v"><?= htmlspecialchars($transfer->bank_name) ?></span></div>
-                    <div class="data-row"><span class="k">Branch:</span><span class="v"><?= htmlspecialchars($transfer->branch_name) ?></span></div>
-                    <div class="data-row"><span class="k">Account:</span><span class="v"><?= htmlspecialchars($transfer->account_number) ?></span></div>
+                    <h3>Paying Account (Zone Source)</h3>
+                    <div class="data-row"><span class="k">Disbursing Entity:</span><span class="v"><?= htmlspecialchars(($transfer->from_zone_name ?? 'Zonal') . ' Zonal Office') ?></span></div>
+                    <div class="data-row"><span class="k">Paying Bank:</span><span class="v"><?= htmlspecialchars($transfer->source_bank_name ?? $transfer->bank_name ?? '') ?></span></div>
+                    <div class="data-row"><span class="k">Branch:</span><span class="v"><?= htmlspecialchars($transfer->source_branch_name ?? $transfer->branch_name ?? '') ?></span></div>
+                    <div class="data-row"><span class="k">Account Number:</span><span class="v"><?= htmlspecialchars($transfer->source_account_number ?? $transfer->account_number ?? '') ?></span></div>
+                    <div class="data-row"><span class="k">Account Title:</span><span class="v"><?= htmlspecialchars($transfer->source_account_label ?? $transfer->bank_account_name ?? '') ?></span></div>
                 </div>
 
                 <div class="info-card">
-                    <h3>Payment &amp; Authorization</h3>
-                    <div class="data-row"><span class="k">Reference No:</span><span class="v"><?= htmlspecialchars($transfer->reference_no) ?></span></div>
+                    <h3>Crediting Account (Recipient)</h3>
+                    <div class="data-row"><span class="k">Target Division:</span><span class="v"><?= htmlspecialchars($transfer->target_zone_name) ?></span></div>
+                    <div class="data-row"><span class="k">Receiving Bank:</span><span class="v"><?= htmlspecialchars($transfer->recipient_bank_name ?? '') ?></span></div>
+                    <div class="data-row"><span class="k">Branch:</span><span class="v"><?= htmlspecialchars($transfer->recipient_branch_name ?? '') ?></span></div>
+                    <div class="data-row"><span class="k">Account Number:</span><span class="v"><strong><?= htmlspecialchars($transfer->recipient_account_number ?? '—') ?></strong></span></div>
+                    <div class="data-row"><span class="k">Beneficiary Title:</span><span class="v"><?= htmlspecialchars($transfer->recipient_account_label ?? '') ?></span></div>
+                </div>
+            </div>
+
+            <div class="info-card" style="margin-top: 15px;">
+                <h3>Payment Clearance &amp; Authorization</h3>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px;">
+                    <div class="data-row"><span class="k">Reference No:</span><span class="v"><strong><?= htmlspecialchars($transfer->reference_no) ?></strong></span></div>
                     <div class="data-row"><span class="k">Value Date:</span><span class="v"><?= date('F j, Y', strtotime($transfer->transfer_date)) ?></span></div>
-                    <div class="data-row"><span class="k">Authorized By:</span><span class="v"><?= htmlspecialchars($transfer->authorized_by_name ?? 'NYSC Admin') ?></span></div>
-                    <div class="data-row"><span class="k">Settlement Account:</span><span class="v"><?= htmlspecialchars($transfer->bank_account_name ?? 'NYSC Operational Fund') ?></span></div>
+                    <div class="data-row"><span class="k">Authorized By:</span><span class="v"><?= htmlspecialchars($transfer->authorized_by_name ?? 'Zonal Treasurer') ?></span></div>
+                    <div class="data-row"><span class="k">Clearance Status:</span><span class="v"><?= htmlspecialchars($transfer->status) ?></span></div>
                 </div>
             </div>
 
