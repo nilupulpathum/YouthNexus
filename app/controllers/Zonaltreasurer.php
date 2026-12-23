@@ -344,9 +344,20 @@ class Zonaltreasurer extends Controller {
         $this->requireZonalTreasurer();
         $zonalId = (int) ($_SESSION['zonal_id'] ?? 0);
         $model = $this->model('ZoneAuditModel');
-        $reports = $model->getDivisionReports($zonalId);
+        $year = (int) ($_GET['year'] ?? date('Y'));
+        if ($year < 2000 || $year > (int) date('Y') + 1) {
+            $year = (int) date('Y');
+        }
+        $reports = $model->getDivisionReports($zonalId, $year);
+        $years = $model->getDivisionReportYears($zonalId);
+        if (!in_array($year, $years, true)) {
+            $years[] = $year;
+            rsort($years);
+        }
         $income = array_sum(array_column($reports, 'income'));
         $expenses = array_sum(array_column($reports, 'expenses'));
+        $divisionId = (int) ($_GET['division_id'] ?? 0);
+        $divisionDetail = $divisionId > 0 ? $model->getDivisionLedgerDetail($zonalId, $divisionId, $year) : null;
 
         $flags = [];
         foreach ($model->getZoneFlags($zonalId) as $f) {
@@ -366,7 +377,8 @@ class Zonaltreasurer extends Controller {
         $data += ['reports' => $reports, 'flags' => $flags, 'income' => $income, 'expenses' => $expenses,
             'unresolvedCount' => count($unresolved), 'reviewReady' => empty($unresolved), 'csrf_token' => $this->auditCsrf(),
             'flash' => $this->pullAuditFlash(), 'zoneName' => ZoneOverview::zoneName($this, $zonalId),
-            'divisionNames' => $divisionNames];
+            'divisionNames' => $divisionNames, 'year' => $year, 'years' => $years,
+            'divisionDetail' => $divisionDetail];
         $this->view('zonaltreasurer/audit', $data);
     }
 

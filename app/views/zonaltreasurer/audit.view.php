@@ -10,7 +10,18 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
 <section class="audit-content" aria-labelledby="zonal-audit-heading">
     <div class="audit-page-head">
         <div><h1 id="zonal-audit-heading">Audit Divisional Finance</h1><p><?= $escape($zoneName ?? 'Zone') ?> review of divisional reports. NYSC retains final sign-off and ledger-lock authority.</p></div>
-        <div class="audit-head-right"><span class="audit-fy-badge">FY <b>2026</b></span><a class="audit-btn audit-btn-light" href="<?= ROOT ?>/zonaltreasurer/exportaudit"><?= yn_icon('download') ?> Export audit summary</a><button class="audit-btn audit-btn-blue" type="button" data-modal-open="flag-modal">Flag discrepancy</button></div>
+        <div class="audit-head-right">
+            <form class="audit-head-right" method="get" action="<?= ROOT ?>/zonaltreasurer/audit">
+                <span class="audit-fy-badge">FY <b><?= (int) $year ?></b></span>
+                <label class="visually-hidden" for="audit-year">Financial year</label>
+                <select id="audit-year" name="year" class="audit-field-box" style="width:auto;margin:0;">
+                    <?php foreach ($years as $y): ?><option value="<?= (int) $y ?>" <?= (int) $y === (int) $year ? 'selected' : '' ?>>FY <?= (int) $y ?></option><?php endforeach; ?>
+                </select>
+                <button class="audit-btn audit-btn-light" type="submit">Apply</button>
+            </form>
+            <a class="audit-btn audit-btn-light" href="<?= ROOT ?>/zonaltreasurer/exportaudit"><?= yn_icon('download') ?> Export audit summary</a>
+            <button class="audit-btn audit-btn-blue" type="button" data-modal-open="flag-modal">Flag discrepancy</button>
+        </div>
     </div>
 
     <?php if (!empty($flash)): ?><div class="audit-flash-alert <?= ($flash['type'] ?? '') === 'success' ? 'audit-flash-success' : '' ?>" role="status"><div><?= $escape($flash['message'] ?? '') ?></div></div><?php endif; ?>
@@ -25,10 +36,50 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
     <section class="audit-panel" aria-labelledby="division-report-heading">
         <h2 id="division-report-heading">Divisional financial reports</h2>
         <div class="audit-ledger-steps">
-            <?php foreach ($reports as $report): ?><article class="audit-step"><div class="step-label"><?= $escape($report['division']) ?></div><div class="step-value blue">LKR <?= number_format((float)$report['balance'], 0) ?></div><div class="step-label">Income <?= number_format((float)$report['income'], 0) ?> · Expenses <?= number_format((float)$report['expenses'], 0) ?></div></article><?php endforeach; ?>
+            <?php foreach ($reports as $report): ?><article class="audit-step"><div class="step-label"><?= $escape($report['division']) ?></div><div class="step-value blue">LKR <?= number_format((float)$report['balance'], 0) ?></div><div class="step-label">Income <?= number_format((float)$report['income'], 0) ?> · Expenses <?= number_format((float)$report['expenses'], 0) ?></div><a class="audit-btn audit-btn-light" href="<?= ROOT ?>/zonaltreasurer/audit?year=<?= (int) $year ?>&amp;division_id=<?= (int) $report['division_id'] ?>">View report</a></article><?php endforeach; ?>
         </div>
         <div class="audit-ledger-result">Review scope is limited to <?= $escape(implode(', ', $divisionNames ?? [])) ?>. The Zonal Treasurer cannot sign off or lock a division ledger.</div>
     </section>
+
+    <?php if (!empty($divisionDetail)): $detail = $divisionDetail; ?>
+    <section class="audit-panel" aria-labelledby="division-detail-heading">
+        <div class="audit-exceptions-head">
+            <div class="left"><h2 id="division-detail-heading"><?= $escape($detail['division']->division_name) ?> · FY <?= (int) $year ?></h2><span class="audit-count-badge"><?= count($detail['entries']) ?> entries</span></div>
+            <a class="audit-btn audit-btn-light" href="<?= ROOT ?>/zonaltreasurer/audit?year=<?= (int) $year ?>">Back to zone review</a>
+        </div>
+        <div class="audit-table-card">
+            <table class="audit-table">
+                <thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Description</th><th>Amount (LKR)</th><th>Status</th><th>Reconciled</th></tr></thead>
+                <tbody>
+                    <?php if (!$detail['entries']): ?><tr><td colspan="7">No ledger entries recorded for this division in FY <?= (int) $year ?>.</td></tr><?php endif; ?>
+                    <?php foreach ($detail['entries'] as $entry): ?>
+                        <tr><td><?= $escape($entry->date) ?></td><td><?= $escape($entry->type) ?></td><td><?= $escape($entry->category) ?></td><td><?= $escape($entry->description) ?></td><td><?= number_format((float) $entry->amount, 2) ?></td><td><?= $escape($entry->status) ?></td><td><?= ((int) $entry->reconciled === 1) ? 'Yes' : 'No' ?></td></tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+        <div class="audit-exceptions-head"><div class="left"><h2>Recorded audits</h2></div></div>
+        <div class="audit-table-card">
+            <table class="audit-table">
+                <thead><tr><th>Audit</th><th>Period</th><th>Status</th><th>Math check</th><th>Expected closing</th><th>Actual closing</th></tr></thead>
+                <tbody>
+                    <?php if (!$detail['audits']): ?><tr><td colspan="6">No audit records for this division.</td></tr><?php endif; ?>
+                    <?php foreach ($detail['audits'] as $auditRow): ?>
+                        <tr><td><?= $escape($auditRow->audit_type) ?> #<?= (int) $auditRow->audit_id ?></td><td><?= $escape($auditRow->period_start) ?> to <?= $escape($auditRow->period_end) ?></td><td><?= $escape($auditRow->audit_status) ?></td><td><?= $escape($auditRow->math_check_status) ?></td><td><?= number_format((float) $auditRow->expected_closing_balance, 2) ?></td><td><?= number_format((float) $auditRow->actual_closing_balance, 2) ?></td></tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+        <div class="audit-exceptions-head"><div class="left"><h2>Health flags</h2><span class="audit-count-badge"><?= count($detail['flags']) ?> items</span></div></div>
+        <?php if (!$detail['flags']): ?><p>No health flags recorded for this division.</p><?php endif; ?>
+        <?php foreach ($detail['flags'] as $detailFlag): ?>
+            <?php $detailStatus = !empty($detailFlag->escalated_at) ? 'Escalated to NYSC' : $detailFlag->status; ?>
+            <article class="audit-exception">
+                <div class="audit-exception-info"><div class="top"><span class="audit-ex-tag <?= $detailStatus === 'Resolved' ? 'green' : ($detailStatus === 'Escalated to NYSC' ? 'orange' : 'red') ?>"><?= $escape($detailStatus) ?></span><span class="audit-ex-ref">RF-<?= (int) $detailFlag->red_flag_id ?></span></div><div class="title"><?= $escape($detailFlag->flag_type) ?></div><div class="detail">Amount: <b>LKR <?= number_format((float) $detailFlag->amount, 0) ?></b> · <?= $escape($detailFlag->description) ?><?php if (!empty($detailFlag->note)): ?><br>Latest note: <?= $escape($detailFlag->note) ?><?php endif; ?></div></div>
+            </article>
+        <?php endforeach; ?>
+    </section>
+    <?php endif; ?>
 
     <div class="audit-exceptions-head"><div class="left"><h2>Audit flags</h2><span class="audit-count-badge"><?= count($flags) ?> items</span></div></div>
     <?php foreach ($flags as $flag): ?>
