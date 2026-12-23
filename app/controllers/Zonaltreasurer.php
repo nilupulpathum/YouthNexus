@@ -631,6 +631,23 @@ class Zonaltreasurer extends Controller {
         $this->redirect('zonaltreasurer/assets');
     }
 
+    public function rejectrequest() {
+        $this->requireZonalTreasurer(); $this->validZonalPost('zonaltreasurer/assets');
+        try {
+            $this->model('ZoneTreasuryModel')->rejectDivisionRequest(
+                (int)$_SESSION['zonal_id'], (int)($_POST['request_id'] ?? 0),
+                (int)$_SESSION['user_id'], (string)($_POST['remarks'] ?? '')
+            );
+            $this->treasurerFlash('success', 'The division request was rejected with your remarks.');
+        } catch (InvalidArgumentException $e) {
+            $this->treasurerFlash('error', $e->getMessage());
+        } catch (Throwable $e) {
+            error_log('Asset request rejection failed: ' . $e->getMessage());
+            $this->treasurerFlash('error', 'The request could not be rejected. It may no longer be pending.');
+        }
+        $this->redirect('zonaltreasurer/assets');
+    }
+
     public function transferasset() {
         $this->requireZonalTreasurer(); $this->validZonalPost('zonaltreasurer/assets');
         $itemId = (int) ($_POST['catalog_item_id'] ?? 0);

@@ -181,6 +181,15 @@ if (document.getElementById('asset-register')) {
     document.getElementById('asset-transfer').hidden = false;
   }));
 
+  document.querySelectorAll('[data-reject-request]').forEach((button) => button.addEventListener('click', () => {
+    const modal = document.getElementById('reject-asset-request');
+    if (!modal) return;
+    const id = modal.querySelector('[data-reject-id]');
+    const name = modal.querySelector('[data-reject-name]');
+    if (id) id.value = button.dataset.rejectRequest;
+    if (name) name.textContent = 'Request ' + (button.dataset.rejectRef || '') + ' will be rejected with your remarks.';
+  }));
+
   const incomingForm = document.querySelector('[data-incoming-form]');
   document.querySelectorAll('[data-incoming-review]').forEach((button) => button.addEventListener('click', () => {
     if (!incomingForm) return;

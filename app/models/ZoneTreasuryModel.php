@@ -232,6 +232,37 @@ class ZoneTreasuryModel extends Model {
         }
     }
 
+    /**
+     * Reject a pending division asset request with mandatory remarks.
+     * No stock moves; the division sees the decision on its request row.
+     */
+    public function rejectDivisionRequest(int $zonalId, int $requestId, int $userId, string $remarks): void {
+        $remarks = trim($remarks);
+        $length = function_exists('mb_strlen') ? mb_strlen($remarks) : strlen($remarks);
+        if ($requestId < 1) throw new InvalidArgumentException('Select a pending request.');
+        if ($remarks === '' || $length > 1000) throw new InvalidArgumentException('Provide rejection remarks of 1000 characters or fewer.');
+        $pdo = Database::getInstance()->getConnection();
+        $pdo->beginTransaction();
+        try {
+            $this->assertActiveZoneOfficer($pdo, $zonalId, $userId);
+            $request = $this->single(
+                "SELECT asset_request_id FROM AssetRequest
+                 WHERE asset_request_id = ? AND scope_direction = 'DivisionToZonal'
+                   AND requester_level = 'Divisional' AND requested_to_level = 'Zonal'
+                   AND requested_to_id = ? AND status = 'Pending' FOR UPDATE",
+                [$requestId, $zonalId]
+            );
+            if (!$request) throw new RuntimeException('The asset request is no longer pending in your zone.');
+            $pdo->prepare("UPDATE AssetRequest SET status = 'Rejected', remarks = ?, decided_by = ?, decided_at = NOW() WHERE asset_request_id = ?")
+                ->execute([$remarks, $userId, $requestId]);
+            $this->writeAudit($pdo, $userId, 'DivisionAssetRequestRejected', 'AssetRequest', $requestId, "Rejected request #{$requestId}: {$remarks}");
+            $pdo->commit();
+        } catch (Throwable $exception) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            throw $exception;
+        }
+    }
+
     private function creditZonalStock(PDO $pdo, int $catalogItemId, int $zonalId, int $quantity): void {
         $pdo->prepare(
             "INSERT INTO AssetStock (catalog_item_id, owner_level, owner_id, quantity, allocated_quantity)
