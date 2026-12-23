@@ -11,19 +11,26 @@ document.addEventListener('DOMContentLoaded', () => {
     const list = document.getElementById('coordinator-event-list');
     const search = document.getElementById('coordinator-event-search');
     const status = document.getElementById('coordinator-event-status');
+    const dateFrom = document.getElementById('coordinator-event-date-from');
+    const dateTo = document.getElementById('coordinator-event-date-to');
     const empty = document.getElementById('coordinator-event-empty');
+    const count = document.querySelector('[data-event-count]');
     const applyFilters = () => {
         if (!list) return;
         let visible = 0;
         list.querySelectorAll('.dw-record-card').forEach((item) => {
             const matchesSearch = !search || !search.value.trim() || (item.dataset.search || '').includes(search.value.trim().toLowerCase());
             const matchesStatus = !status || !status.value || (item.dataset.status || '') === status.value;
-            item.hidden = !(matchesSearch && matchesStatus);
+            const eventDate = item.dataset.date || '';
+            const matchesFrom = !dateFrom || !dateFrom.value || (eventDate !== '' && eventDate >= dateFrom.value);
+            const matchesTo = !dateTo || !dateTo.value || (eventDate !== '' && eventDate <= dateTo.value);
+            item.hidden = !(matchesSearch && matchesStatus && matchesFrom && matchesTo);
             if (!item.hidden) visible += 1;
         });
         if (empty) empty.hidden = visible !== 0;
+        if (count) count.textContent = visible + (visible === 1 ? ' event' : ' events');
     };
-    [search, status].forEach((element) => {
+    [search, status, dateFrom, dateTo].forEach((element) => {
         if (!element) return;
         element.addEventListener('input', applyFilters);
         element.addEventListener('change', applyFilters);
@@ -55,19 +62,26 @@ document.addEventListener('DOMContentLoaded', () => {
     const search = document.getElementById('zonal-event-search');
     const status = document.getElementById('zonal-event-status');
     const type = document.getElementById('zonal-event-type');
+    const dateFrom = document.getElementById('zonal-event-date-from');
+    const dateTo = document.getElementById('zonal-event-date-to');
     const empty = document.getElementById('zonal-event-empty');
+    const count = document.querySelector('[data-event-count]');
     const applyFilters = () => {
         let visible = 0;
         list.querySelectorAll('.dw-record-card').forEach((item) => {
             const matchesSearch = !search.value.trim() || item.dataset.search.includes(search.value.trim().toLowerCase());
             const matchesStatus = !status.value || item.dataset.status === status.value;
             const matchesType = !type.value || item.dataset.type.toLowerCase() === type.value.toLowerCase();
-            item.hidden = !(matchesSearch && matchesStatus && matchesType);
+            const eventDate = item.dataset.date || '';
+            const matchesFrom = !dateFrom || !dateFrom.value || (eventDate !== '' && eventDate >= dateFrom.value);
+            const matchesTo = !dateTo || !dateTo.value || (eventDate !== '' && eventDate <= dateTo.value);
+            item.hidden = !(matchesSearch && matchesStatus && matchesType && matchesFrom && matchesTo);
             if (!item.hidden) visible += 1;
         });
         empty.hidden = visible !== 0;
+        if (count) count.textContent = visible + (visible === 1 ? ' event' : ' events');
     };
-    [search, status, type].forEach((element) => {
+    [search, status, type, dateFrom, dateTo].forEach((element) => {
         element.addEventListener('input', applyFilters);
         element.addEventListener('change', applyFilters);
     });

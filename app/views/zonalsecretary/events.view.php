@@ -72,7 +72,16 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                     <option value="approved">Approved</option>
                     <option value="pending approval">Pending approval</option>
                     <option value="changes requested">Changes requested</option>
+                    <option value="completed">Completed</option>
                 </select>
+            </div>
+            <div class="dw-field">
+                <label for="zonal-event-date-from">From date</label>
+                <input id="zonal-event-date-from" type="date">
+            </div>
+            <div class="dw-field">
+                <label for="zonal-event-date-to">To date</label>
+                <input id="zonal-event-date-to" type="date">
             </div>
             <div class="dw-field">
                 <label for="zonal-event-type">Filter by type</label>
@@ -94,7 +103,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                 <p><?= $e($zoneName ?? 'Zone') ?></p>
                 <h2 id="zonal-events-list-heading">Events</h2>
             </div>
-            <span class="dw-count"><?= count($events) ?> <?= count($events) === 1 ? 'event' : 'events' ?></span>
+            <span class="dw-count" data-event-count><?= count($events) ?> <?= count($events) === 1 ? 'event' : 'events' ?></span>
         </header>
         <div class="dw-panel__body">
             <div class="dw-record-grid" id="zonal-event-list">
@@ -102,6 +111,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                     <article class="dw-record-card"
                         data-search="<?= $e(strtolower(($event['title'] ?? '') . ' ' . ($event['location'] ?? ''))) ?>"
                         data-status="<?= $e(strtolower($event['status'] ?? 'pending approval')) ?>"
+                        data-date="<?= $e($event['raw_date'] ?? '') ?>"
                         data-type="<?= $e($event['type'] ?? '') ?>">
                         <div class="dw-record-card__header">
                             <div class="dw-record-card__identity">
