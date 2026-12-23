@@ -140,6 +140,8 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                                         data-date="<?= $e($event['raw_date'] ?? '') ?>"
                                         data-time="<?= $e($event['raw_time'] ?? '') ?>"
                                         data-location="<?= $e($event['location'] ?? '') ?>"
+                                        data-description="<?= $e($event['description'] ?? '') ?>"
+                                        data-max-attendance="<?= $e($event['max_attendance'] ?? '') ?>"
                                         data-audience="<?= $e($event['audience_value'] ?? 'All divisions') ?>"
                                         data-status="<?= $e($event['status_key'] ?? '') ?>">Edit</button>
                                     <?php if (($event['status_key'] ?? '') === 'rejected'): ?>
@@ -212,6 +214,16 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                     <input id="zonal-event-location" name="location" type="text" required maxlength="255" autocomplete="off" placeholder="Venue or coordinates" value="<?= $e($old['location'] ?? '') ?>">
                     <?php if (!empty($errors['location'])): ?><p class="dw-field-error"><?= $e($errors['location']) ?></p><?php endif; ?>
                 </div>
+                <div class="dw-field dw-field--span-2">
+                    <label for="zonal-event-description">Description (optional)</label>
+                    <textarea id="zonal-event-description" name="description" rows="3" maxlength="1000"><?= $e($old['description'] ?? '') ?></textarea>
+                    <?php if (!empty($errors['description'])): ?><p class="dw-field-error"><?= $e($errors['description']) ?></p><?php endif; ?>
+                </div>
+                <div class="dw-field">
+                    <label for="zonal-event-max">Maximum attendance (optional)</label>
+                    <input id="zonal-event-max" name="max_attendance" type="number" min="1" step="1" value="<?= $e($old['max_attendance'] ?? '') ?>">
+                    <?php if (!empty($errors['max_attendance'])): ?><p class="dw-field-error"><?= $e($errors['max_attendance']) ?></p><?php endif; ?>
+                </div>
                 <div class="dw-field">
                     <label for="zonal-event-type-input">Event type</label>
                     <select id="zonal-event-type-input" name="event_type" required>
@@ -274,6 +286,14 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                 <div class="dw-field dw-field--span-2">
                     <label for="zonal-event-edit-location">Location</label>
                     <input id="zonal-event-edit-location" name="location" type="text" required maxlength="255" autocomplete="off">
+                </div>
+                <div class="dw-field dw-field--span-2">
+                    <label for="zonal-event-edit-description">Description (optional)</label>
+                    <textarea id="zonal-event-edit-description" name="description" rows="3" maxlength="1000"></textarea>
+                </div>
+                <div class="dw-field">
+                    <label for="zonal-event-edit-max">Maximum attendance (optional)</label>
+                    <input id="zonal-event-edit-max" name="max_attendance" type="number" min="1" step="1">
                 </div>
                 <div class="dw-field">
                     <label for="zonal-event-edit-type">Event type</label>
