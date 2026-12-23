@@ -181,6 +181,19 @@ if (document.getElementById('asset-register')) {
     document.getElementById('asset-transfer').hidden = false;
   }));
 
+  document.querySelectorAll('[data-edit-stock]').forEach((button) => button.addEventListener('click', () => {
+    document.getElementById('edit-asset-id').value = button.dataset.editStock;
+    document.getElementById('edit-asset-name').textContent = button.dataset.name;
+    document.getElementById('asset-edit-qty').value = button.dataset.quantity;
+    document.getElementById('asset-edit').hidden = false;
+  }));
+
+  document.querySelectorAll('[data-delete-stock]').forEach((button) => button.addEventListener('click', () => {
+    document.getElementById('delete-asset-id').value = button.dataset.deleteStock;
+    document.getElementById('delete-asset-name').textContent = 'Delete the stock record for "' + (button.dataset.name || '') + '"?';
+    document.getElementById('asset-delete').hidden = false;
+  }));
+
   document.querySelectorAll('[data-reject-request]').forEach((button) => button.addEventListener('click', () => {
     const modal = document.getElementById('reject-asset-request');
     if (!modal) return;
