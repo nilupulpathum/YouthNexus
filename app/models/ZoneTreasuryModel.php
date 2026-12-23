@@ -28,7 +28,7 @@ class ZoneTreasuryModel extends Model {
     public function getInventory(int $zonalId): array {
         return $this->resultSet(
             "SELECT s.stock_id, s.catalog_item_id, s.quantity, s.updated_at,
-                    c.category, c.item_name, c.sku, c.unit
+                    c.category, c.item_name, c.sku, c.unit, c.zonal_required_threshold
              FROM AssetStock s
              INNER JOIN AssetCatalogItem c ON c.catalog_item_id = s.catalog_item_id
              WHERE s.owner_level = 'Zonal' AND s.owner_id = ?

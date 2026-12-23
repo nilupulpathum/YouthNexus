@@ -81,7 +81,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
             </div>
             <div class="dw-field">
                 <label for="zonal-asset-status">Status</label>
-                <select id="zonal-asset-status" name="status"><option value="">All statuses</option><option value="available" <?= $status === 'available' ? 'selected' : '' ?>>Available</option></select>
+                <select id="zonal-asset-status" name="status"><option value="">All statuses</option><option value="available" <?= $status === 'available' ? 'selected' : '' ?>>Available</option><option value="low-stock" <?= $status === 'low-stock' ? 'selected' : '' ?>>Low stock</option></select>
             </div>
         </div>
         <div class="dw-filter-actions">
@@ -171,6 +171,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                         <th>Category</th>
                         <th>SKU</th>
                         <th>Qty</th>
+                        <th>Threshold</th>
                         <th>Unit</th>
                         <th>Status</th>
                         <th>Action</th>
@@ -182,7 +183,8 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                             <td><strong><?= $e($asset['name']) ?></strong></td>
                             <td><?= $e($asset['category']) ?></td>
                             <td><?= $e($asset['sku']) ?></td>
-                            <td><?= (int) $asset['quantity'] ?></td>
+                            <td><?= (int) $asset['quantity'] ?><?php if (!empty($asset['low_stock'])): ?> <span class="dw-status dw-status--at-risk" title="Below the required zonal threshold">Low</span><?php endif; ?></td>
+                            <td><?= (int) $asset['threshold'] ?></td>
                             <td><?= $e($asset['unit']) ?></td>
                             <td><?php $status = $asset['status']; require __DIR__ . '/../partials/divisional/status-pill.view.php'; ?></td>
                             <td>

@@ -514,15 +514,19 @@ class Zonaltreasurer extends Controller {
 
         $assets = [];
         foreach ($model->getInventory($zonalId) as $s) {
+            $threshold = (int) ($s->zonal_required_threshold ?? 0);
+            $lowStock = $threshold > 0 && (int) $s->quantity < $threshold;
             $assets[] = [
                 'id' => (int) $s->catalog_item_id,
                 'name' => $s->item_name ?? '',
                 'category' => $s->category ?? '',
                 'sku' => $s->sku ?? '',
                 'quantity' => (int) $s->quantity,
+                'threshold' => $threshold,
+                'low_stock' => $lowStock,
                 'unit' => $s->unit ?? '',
-                'status' => 'Available',
-                'status_key' => 'available',
+                'status' => $lowStock ? 'Low stock' : 'Available',
+                'status_key' => $lowStock ? 'low-stock' : 'available',
             ];
         }
         $visible = array_values(array_filter($assets, static function ($asset) use ($category, $status, $search) {
