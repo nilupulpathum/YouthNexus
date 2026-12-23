@@ -107,9 +107,11 @@ unset($_SESSION['form_old'], $_SESSION['form_errors']);
     </div>
 
     <!-- Filter Bar -->
-    <form method="GET" action="<?= ROOT ?>/<?= htmlspecialchars($listRoute) ?>" id="ftFilterForm" class="ft-filter-bar">
-        <div class="ft-search-box-wrap">
-            <input type="text" name="search" class="ft-filter-input" placeholder="Search recipient, reference, or purpose..." value="<?= htmlspecialchars($activeSearch ?? '', ENT_QUOTES, 'UTF-8') ?>">
+    <form method="GET" action="<?= ROOT ?>/<?= htmlspecialchars($listRoute) ?>" id="ftFilterForm" class="ft-toolbar">
+        <div class="ft-search-group">
+            <div class="ft-search-input-wrapper">
+                <input type="text" name="search" class="ft-search-input" placeholder="Search recipient, reference, or purpose..." value="<?= htmlspecialchars($activeSearch ?? '', ENT_QUOTES, 'UTF-8') ?>">
+            </div>
             <svg class="ft-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
         </div>
 
@@ -380,7 +382,7 @@ unset($_SESSION['form_old'], $_SESSION['form_errors']);
         <!-- Popup Footer -->
         <div class="ft-popup-footer">
             <div class="ft-authorizer">
-                Authorizing as: <strong><?= htmlspecialchars($userName ?? 'N. Fernando') ?></strong> (<?= htmlspecialchars($userDesignation ?? 'Div. Secretary') ?>)
+                Authorizing as: <strong><?= htmlspecialchars($userName ?? 'N. Fernando') ?></strong> (<?= htmlspecialchars($userDesignation ?? 'Zonal Treasurer') ?>)
             </div>
             <div class="ft-footer-buttons">
                 <button type="button" class="ft-btn ft-btn-cancel" id="btnCancelAllocModal">Cancel</button>
@@ -420,46 +422,67 @@ unset($_SESSION['form_old'], $_SESSION['form_errors']);
             <div class="ft-amount-band-datetime" id="dtModalDatetime">2026-10-28 - 10:42 AM</div>
         </div>
 
-        <!-- Two Info Cards Grid -->
-        <div class="ft-details-grid">
-            <!-- Recipient & Account -->
+        <!-- Three Info Cards Grid: Zone source, division recipient, payment -->
+        <div class="ft-details-grid ft-details-grid-3">
             <div class="ft-detail-info-card">
-                <h2>Recipient &amp; Account</h2>
+                <h2>Paying Account (Zone Source)</h2>
                 <div class="ft-detail-row">
-                    <span class="ft-dk"><?= $isZonalMode ? 'Target Division' : 'Target Zonal Office' ?></span>
-                    <span class="ft-dv" id="dtModalZone">—</span>
+                    <span class="ft-dk">Source Organization</span>
+                    <span class="ft-dv">Zonal Treasury Office</span>
                 </div>
                 <div class="ft-detail-row">
-                    <span class="ft-dk">Bank</span>
-                    <span class="ft-dv" id="dtModalBank">Bank of Ceylon</span>
-                </div>
-                <div class="ft-detail-row">
-                    <span class="ft-dk">Branch</span>
-                    <span class="ft-dv" id="dtModalBranch">Colombo Fort Branch (001)</span>
+                    <span class="ft-dk">Bank &amp; Branch</span>
+                    <span class="ft-dv" id="dtModalSenderBank">—</span>
                 </div>
                 <div class="ft-detail-row">
                     <span class="ft-dk">Account Number</span>
-                    <span class="ft-dv" id="dtModalAccount">
-                        8620-0012-3456-7890
-                        <span class="ft-verified-tag">(<?= $isZonalMode ? 'Verified Zonal Account' : 'Verified Core Account' ?>)</span>
+                    <span class="ft-dv">
+                        <strong id="dtModalSenderAccount">—</strong>
+                        <span class="ft-verified-tag" id="dtModalSenderBadge">(Verified Zonal Account)</span>
                     </span>
+                </div>
+                <div class="ft-detail-row">
+                    <span class="ft-dk">Account Title</span>
+                    <span class="ft-dv" id="dtModalSenderLabel">Zonal Treasury Fund</span>
                 </div>
             </div>
 
-            <!-- Payment & Authorization -->
             <div class="ft-detail-info-card">
-                <h2>Payment &amp; Authorization</h2>
+                <h2>Crediting Account (Recipient)</h2>
                 <div class="ft-detail-row">
-                    <span class="ft-dk">Reference / Cheque No.</span>
+                    <span class="ft-dk">Target Division</span>
+                    <span class="ft-dv" id="dtModalZone">—</span>
+                </div>
+                <div class="ft-detail-row">
+                    <span class="ft-dk">Receiving Bank</span>
+                    <span class="ft-dv" id="dtModalRecipientBank">—</span>
+                </div>
+                <div class="ft-detail-row">
+                    <span class="ft-dk">Account Number</span>
+                    <span class="ft-dv">
+                        <strong id="dtModalRecipientAccount">—</strong>
+                        <span class="ft-verified-tag" id="dtModalRecipientBadge">(Verified Division Account)</span>
+                    </span>
+                </div>
+                <div class="ft-detail-row">
+                    <span class="ft-dk">Beneficiary Title</span>
+                    <span class="ft-dv" id="dtModalRecipientLabel">Division Treasury Fund</span>
+                </div>
+            </div>
+
+            <div class="ft-detail-info-card">
+                <h2>Payment &amp; Clearance</h2>
+                <div class="ft-detail-row">
+                    <span class="ft-dk">Reference No.</span>
                     <span class="ft-dv" id="dtModalRef2">TRF-2026-0048</span>
                 </div>
                 <div class="ft-detail-row">
-                    <span class="ft-dk">Date of Transfer</span>
+                    <span class="ft-dk">Value Date</span>
                     <span class="ft-dv" id="dtModalDate">October 28, 2026</span>
                 </div>
                 <div class="ft-detail-row">
                     <span class="ft-dk">Authorized By</span>
-                    <span class="ft-dv" id="dtModalAuthorized">N. Fernando (Divisional Secretariat)</span>
+                    <span class="ft-dv" id="dtModalAuthorized">N. Fernando (Zonal Treasurer)</span>
                 </div>
             </div>
         </div>
@@ -477,6 +500,9 @@ unset($_SESSION['form_old'], $_SESSION['form_errors']);
             <button type="button" class="ft-btn ft-btn-close" id="btnCloseDetailsModal2">Close</button>
             <a href="#" class="ft-btn ft-btn-download" id="btnReceiptDownload" target="_blank">
                 Print Receipt / Save PDF
+            </a>
+            <a href="#" class="ft-btn ft-btn-outline" id="btnViewReceipt" target="_blank" rel="noopener" hidden>
+                View Uploaded Receipt
             </a>
         </div>
 

@@ -156,9 +156,20 @@ class ZoneFundModel extends Model {
             $like = '%' . $filters['search'] . '%';
             array_push($params, $like, $like, $like);
         }
-        if (!empty($filters['status'])) {
+        if (!empty($filters['status']) && strcasecmp((string) $filters['status'], 'All') !== 0) {
             $sql .= " AND fa.status = ?";
             $params[] = $filters['status'];
+        }
+        if (!empty($filters['zone_id'])) {
+            $sql .= " AND fa.to_level = 'Divisional' AND fa.to_id = ?";
+            $params[] = (int) $filters['zone_id'];
+        }
+        if (!empty($filters['quarter']) && preg_match('/^Q([1-4])$/i', (string) $filters['quarter'], $quarterMatch)) {
+            $quarter = (int) $quarterMatch[1];
+            $year = date('Y');
+            $sql .= " AND fa.transfer_date BETWEEN ? AND ?";
+            $params[] = sprintf('%d-%02d-01', $year, ($quarter - 1) * 3 + 1);
+            $params[] = date('Y-m-t', strtotime(sprintf('%d-%02d-01', $year, $quarter * 3)));
         }
         if (!empty($filters['date_from'])) {
             $sql .= " AND fa.transfer_date >= ?";

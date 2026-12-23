@@ -170,6 +170,10 @@ class Zonaltreasurer extends Controller {
             FinanceReceiptStorage::remove($receiptUrl);
             http_response_code(422);
             echo json_encode(['success' => false, 'error' => $e->getMessage()]);
+        } catch (Throwable $e) {
+            FinanceReceiptStorage::remove($receiptUrl);
+            http_response_code(500);
+            echo json_encode(['success' => false, 'error' => 'The allocation could not be completed. Please try again.']);
         }
     }
 
