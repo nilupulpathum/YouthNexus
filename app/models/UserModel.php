@@ -552,6 +552,15 @@ class UserModel extends Model {
         return true;
     }
 
+    /** Set/clear the forced first sign-in password change flag. */
+    public function setMustChangePassword($userId, int $flag = 0) {
+        $this->query(
+            "UPDATE User SET must_change_password = ? WHERE user_id = ?",
+            [(int) $flag, (int) $userId]
+        );
+        return true;
+    }
+
     public function findAnnouncementRecipients($targetRole, $managerLevel, $scopeId = null, $zoneId = null) {
         $sql = "SELECT u.user_id, u.first_name, u.last_name, u.email, u.role, u.club_id,
                        c.club_name,
