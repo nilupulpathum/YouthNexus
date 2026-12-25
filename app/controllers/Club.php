@@ -1270,11 +1270,12 @@ class Club extends Controller {
             $transactions[] = [
                 'id'          => (int) $entry->entry_id,
                 'date'        => $ts ? date('M d, Y', $ts) : '—',
+                'raw_date'    => $ts ? date('Y-m-d', $ts) : '',
                 'description' => $entry->description ?? '',
                 'type'        => $entry->type ?? '',
                 'type_key'    => strtolower($entry->type ?? ''),
-                'amount'      => 'Rs. ' . number_format($amountCents / 100, 2),
-                'balance'     => 'Rs. ' . number_format($entry->balance_cents / 100, 2),
+                'amount'      => 'LKR ' . number_format($amountCents / 100, 2),
+                'balance'     => 'LKR ' . number_format($entry->balance_cents / 100, 2),
                 'has_receipt' => !empty($entry->attachment_url),
                 'status'      => $presented['status'],
                 'status_key'  => $presented['status_key'],
@@ -1283,7 +1284,7 @@ class Club extends Controller {
             ];
         }
 
-        $money = static fn($v) => 'Rs. ' . number_format((float) $v, 2);
+        $money = static fn($v) => 'LKR ' . number_format((float) $v, 2);
         $data = $this->shell(
             'Club Ledger — YouthNexus Pulse',
             'Club Ledger',

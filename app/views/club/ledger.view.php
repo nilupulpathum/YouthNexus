@@ -97,6 +97,14 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                     <option value="voided">Voided</option>
                 </select>
             </div>
+            <div class="dw-field">
+                <label for="club-ledger-date-from">From date</label>
+                <input id="club-ledger-date-from" type="date">
+            </div>
+            <div class="dw-field">
+                <label for="club-ledger-date-to">To date</label>
+                <input id="club-ledger-date-to" type="date">
+            </div>
         </div>
         <div class="dw-filter-actions">
             <button class="dw-button dw-button--secondary" type="button" data-ledger-reset>Reset all</button>
@@ -133,6 +141,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                     <?php foreach ($transactions as $t): ?>
                         <tr data-filter-match="true"
                             data-search="<?= $e(strtolower($t['description'] ?? '')) ?>"
+                            data-date="<?= $e($t['raw_date'] ?? '') ?>"
                             data-type="<?= $e($t['type_key'] ?? 'income') ?>"
                             data-status="<?= $e($t['status_key'] ?? 'approved') ?>"
                             data-id="<?= (int) ($t['id'] ?? 0) ?>"
@@ -207,7 +216,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                     </div>
                     <div class="dw-field">
                         <label for="log-amount">Amount (LKR)</label>
-                        <input id="log-amount" name="amount" type="number" required min="1" step="0.01" placeholder="0.00">
+                        <input id="log-amount" name="amount" type="number" required min="0.01" step="0.01" placeholder="0.00">
                     </div>
                     <div class="dw-field">
                         <label for="log-date">Date</label>

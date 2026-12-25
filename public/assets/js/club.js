@@ -1047,6 +1047,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const search = document.getElementById('club-ledger-search');
     const typeSel = document.getElementById('club-ledger-type');
     const statusSel = document.getElementById('club-ledger-status');
+    const dateFrom = document.getElementById('club-ledger-date-from');
+    const dateTo = document.getElementById('club-ledger-date-to');
     const countEl = document.querySelector('[data-ledger-count]');
 
     const applyFilters = () => {
@@ -1054,12 +1056,17 @@ document.addEventListener('DOMContentLoaded', () => {
         const q = (search ? search.value.trim().toLowerCase() : '');
         const t = typeSel ? typeSel.value : '';
         const s = statusSel ? statusSel.value : '';
+        const from = dateFrom ? dateFrom.value : '';
+        const to = dateTo ? dateTo.value : '';
         let visible = 0;
         body.querySelectorAll('tr').forEach(row => {
+            const d = row.getAttribute('data-date') || '';
             const okQ = !q || (row.getAttribute('data-search') || '').includes(q);
             const okT = !t || (row.getAttribute('data-type') || '') === t;
             const okS = !s || (row.getAttribute('data-status') || '') === s;
-            const show = okQ && okT && okS;
+            const okFrom = !from || (d !== '' && d >= from);
+            const okTo = !to || (d !== '' && d <= to);
+            const show = okQ && okT && okS && okFrom && okTo;
             row.dataset.filterMatch = show ? 'true' : 'false';
             row.hidden = !show;
             if (show) visible += 1;
@@ -1071,7 +1078,7 @@ document.addEventListener('DOMContentLoaded', () => {
             window.ynPager.update();
         }
     };
-    [search, typeSel, statusSel].forEach(el => {
+    [search, typeSel, statusSel, dateFrom, dateTo].forEach(el => {
         if (el) el.addEventListener('input', applyFilters);
         if (el) el.addEventListener('change', applyFilters);
     });
@@ -1080,6 +1087,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (search) search.value = '';
         if (typeSel) typeSel.value = '';
         if (statusSel) statusSel.value = '';
+        if (dateFrom) dateFrom.value = '';
+        if (dateTo) dateTo.value = '';
         applyFilters();
     });
     applyFilters();
