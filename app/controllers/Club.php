@@ -1006,15 +1006,16 @@ class Club extends Controller {
 
         $assets = [];
         foreach ($assetModel->getInventory($clubId) as $s) {
+            $qty = (int) $s->quantity;
             $assets[] = [
-                'id'       => (int) $s->catalog_item_id,
-                'name'     => $s->item_name ?? '',
-                'category' => $s->category ?? '',
-                'sku'      => $s->sku ?? '',
-                'unit'     => $s->unit ?? '',
-                'quantity' => (int) $s->quantity,
-                'status'   => 'Available',
-                'status_key' => 'available',
+                'id'         => (int) $s->catalog_item_id,
+                'name'       => $s->item_name ?? '',
+                'category'   => $s->category ?? '',
+                'sku'        => $s->sku ?? '',
+                'unit'       => $s->unit ?? '',
+                'quantity'   => $qty,
+                'status'     => $qty > 0 ? 'Available' : 'Out of Stock',
+                'status_key' => $qty > 0 ? 'available' : 'outofstock',
             ];
         }
 

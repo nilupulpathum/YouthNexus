@@ -827,12 +827,20 @@ if (document.getElementById('club-asset-search')) {
 
 document.addEventListener('DOMContentLoaded', () => {
     const body = document.getElementById('club-asset-body');
+    const reqBody = document.getElementById('club-request-body');
+    const trfBody = document.getElementById('club-transfer-body');
     const search = document.getElementById('club-asset-search');
     const categorySel = document.getElementById('club-asset-category');
     const statusSel = document.getElementById('club-asset-status');
     const empty = document.querySelector('#panel-inventory [data-empty-state]');
+    const reqEmpty = document.querySelector('#panel-requests [data-empty-state]');
+    const trfEmpty = document.querySelector('#panel-transfers [data-empty-state]');
     const count = document.querySelector('[data-asset-count]');
+    const reqCount = document.querySelector('[data-request-count]');
+    const trfCount = document.querySelector('[data-transfer-count]');
     const tabBadge = document.querySelector('[data-tab-count="inventory"]');
+    const reqBadge = document.querySelector('[data-tab-count="requests"]');
+    const trfBadge = document.querySelector('[data-tab-count="transfers"]');
 
     const applyFilters = () => {
         if (!body) return;
@@ -852,6 +860,33 @@ document.addEventListener('DOMContentLoaded', () => {
         if (empty) empty.classList.toggle('is-visible', visible === 0);
         if (count) count.textContent = visible + (visible === 1 ? ' item' : ' items');
         if (tabBadge) tabBadge.textContent = String(visible);
+
+        if (reqBody) {
+            let rv = 0;
+            reqBody.querySelectorAll('tr[data-request-row]').forEach(row => {
+                const show = !q || (row.getAttribute('data-search') || '').includes(q);
+                row.dataset.filterMatch = show ? 'true' : 'false';
+                row.hidden = !show;
+                if (show) rv += 1;
+            });
+            if (reqEmpty) reqEmpty.classList.toggle('is-visible', rv === 0);
+            if (reqCount) reqCount.textContent = rv + (rv === 1 ? ' request' : ' requests');
+            if (reqBadge) reqBadge.textContent = String(rv);
+        }
+
+        if (trfBody) {
+            let tv = 0;
+            trfBody.querySelectorAll('tr[data-transfer-row]').forEach(row => {
+                const show = !q || (row.getAttribute('data-search') || '').includes(q);
+                row.dataset.filterMatch = show ? 'true' : 'false';
+                row.hidden = !show;
+                if (show) tv += 1;
+            });
+            if (trfEmpty) trfEmpty.classList.toggle('is-visible', tv === 0);
+            if (trfCount) trfCount.textContent = tv + (tv === 1 ? ' transfer' : ' transfers');
+            if (trfBadge) trfBadge.textContent = String(tv);
+        }
+
         if (window.ynPager && typeof window.ynPager.update === 'function') {
             window.ynPager.update();
         }
