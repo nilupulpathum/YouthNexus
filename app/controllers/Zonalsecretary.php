@@ -112,6 +112,8 @@ class Zonalsecretary extends Controller {
                 $title = $checked['values']['title'];
                 $type = $checked['values']['type'];
                 $location = $checked['values']['location'];
+                $description = $checked['values']['description'];
+                $maxAttendance = $checked['values']['maxAttendance'];
                 $targetDivisionId = $checked['values']['targetDivisionId'];
                 $start = $checked['values']['start'];
             }
@@ -121,6 +123,8 @@ class Zonalsecretary extends Controller {
                     'title' => substr($title, 0, 150),
                     'type' => substr($type, 0, 50),
                     'location' => $location,
+                    'description' => $description,
+                    'max_attendance' => $maxAttendance,
                     'start' => $start->format('Y-m-d H:i:s'),
                     'end' => $start->modify('+2 hours')->format('Y-m-d H:i:s'),
                 ], $targetDivisionId);
@@ -156,6 +160,8 @@ class Zonalsecretary extends Controller {
                 'raw_date' => $start ? date('Y-m-d', $start) : '',
                 'raw_time' => $start ? date('H:i', $start) : '',
                 'location' => $ev->location ?? '',
+                'description' => $ev->description ?? '',
+                'max_attendance' => $ev->max_attendance ?? '',
                 'audience' => $ev->target_divisions ?: 'All divisions',
                 'audience_value' => $ev->target_divisions ?: 'All divisions',
                 'status' => $statusMap[$ev->status] ?? $ev->status,
@@ -200,6 +206,8 @@ class Zonalsecretary extends Controller {
         $date = trim((string)($post['event_date'] ?? ''));
         $time = trim((string)($post['event_time'] ?? ''));
         $location = trim((string)($post['location'] ?? ''));
+        $description = trim((string)($post['description'] ?? ''));
+        $maxAttendance = trim((string)($post['max_attendance'] ?? ''));
         $audience = trim((string)($post['audience'] ?? 'All divisions'));
         $dateValue = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
         if ($title === '' || mb_strlen($title) > 150) $errors['title'] = 'Enter an event title of 150 characters or fewer.';
@@ -216,6 +224,10 @@ class Zonalsecretary extends Controller {
             if (!$start) $errors['event_date'] = 'Enter a valid event date.';
         }
         if ($location === '' || mb_strlen($location) > 255) $errors['location'] = 'Enter a location of 255 characters or fewer.';
+        if (mb_strlen($description) > 1000) $errors['description'] = 'Description must be 1000 characters or fewer.';
+        if ($maxAttendance !== '' && (!preg_match('/^\d+$/D', $maxAttendance) || (int) $maxAttendance < 1 || (float) $maxAttendance > 2147483647)) {
+            $errors['max_attendance'] = 'Enter a maximum attendance of 1 or more, or leave it empty.';
+        }
         $targetDivisionId = null;
         if ($audience !== 'All divisions') {
             $target = $eventModel->findZoneDivision($zonalId, $audience);
@@ -227,6 +239,7 @@ class Zonalsecretary extends Controller {
         }
         return ['errors' => $errors, 'values' => [
             'title' => $title, 'type' => $type, 'location' => $location,
+            'description' => $description, 'maxAttendance' => $maxAttendance === '' ? null : (int) $maxAttendance,
             'targetDivisionId' => $targetDivisionId, 'start' => $start,
         ]];
     }
@@ -273,6 +286,8 @@ class Zonalsecretary extends Controller {
             'title' => substr($values['title'], 0, 150),
             'type' => substr($values['type'], 0, 50),
             'location' => $values['location'],
+            'description' => $values['description'],
+            'max_attendance' => $values['maxAttendance'],
             'start' => $values['start']->format('Y-m-d H:i:s'),
             'end' => $values['start']->modify('+2 hours')->format('Y-m-d H:i:s'),
         ], $values['targetDivisionId']);

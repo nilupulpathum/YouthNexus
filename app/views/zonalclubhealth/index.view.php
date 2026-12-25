@@ -158,4 +158,24 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
     </footer>
   </form>
 </div>
+
+<script>
+// The shared health grid is not split by status, so the divisional filter
+// script cannot update the total count or empty state on its own. Mirror the
+// NYSC behaviour after every filter pass.
+(function () {
+  var count = document.querySelector('[data-health-count]');
+  var empty = document.querySelector('[data-health-empty]');
+  if (!count && !empty) return;
+  document.addEventListener('divisional:filtered', function () {
+    var cards = document.querySelectorAll('[data-health-card]');
+    var visible = 0;
+    for (var i = 0; i < cards.length; i++) {
+      if (!cards[i].hidden) visible++;
+    }
+    if (count) count.textContent = visible + (visible === 1 ? ' club' : ' clubs');
+    if (empty) empty.classList.toggle('is-visible', visible === 0);
+  });
+})();
+</script>
 <?php require __DIR__ . '/../layouts/dashboard-end.view.php'; ?>

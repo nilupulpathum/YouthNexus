@@ -2,8 +2,9 @@
 $e=static fn($v)=>htmlspecialchars((string)($v??''),ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
 $money=static fn($v)=>'LKR '.number_format((float)$v,2);
 $mc=static fn($v)=>'LKR '.number_format($v/100,2);
+$state['active'] = false; // Historical evidence only; receipt mutations are retired.
 $id=(int)$fund->allocation_id; $issue=$state['issue']; $observed=$state['observed'];
-$title='Fund reconciliation — YouthNexus'; $pageTitle='Fund reconciliation';
+$title='Fund evidence history — YouthNexus'; $pageTitle='Fund evidence history';
 $pageDescription='Evidence and decisions for '.$fund->reference_no;
 $currentRoute=$sender?'divisionalallocations':'clubfunds';
 $pageStyles=[ROOT.'/assets/css/tokens.css',ROOT.'/assets/css/divisional-workflows.css',ROOT.'/assets/css/club-funds.css?v=65',ROOT.'/assets/css/club-fund-reconciliation.css?v=65'];
@@ -35,8 +36,8 @@ require __DIR__.'/../layouts/dashboard-start.view.php';
 ?>
 <div class="dw-page cf-page cfr-page">
     <div class="cf-toolbar"><a class="dw-button dw-button--secondary" href="<?= ROOT ?>/<?= $sender?'divisionalallocations?tab=history':'clubfunds' ?>">← Back to <?= $sender?'Allocate Funds':'Club Funds' ?></a></div>
-    <?php if ($fund->status==='Processing' || !empty($state['cancellation'])): ?><div class="cf-toolbar"><a class="dw-button dw-button--secondary" href="<?= ROOT ?>/clubfundcancel/index/<?= $id ?>"><?= $sender?'Cancellation / reversal':'Review cancellation' ?></a></div><?php endif; ?>
-    <?php if (in_array($state['cancellation']??null,['Request','Confirm','Approve'],true)): ?><div class="dw-alert dw-alert--error">Receipt and payment changes held for cancellation review. Use the cancellation link above.</div><?php endif; ?>
+    <?php if (!$sender && !empty($state['cancellation'])): ?><div class="cf-toolbar"><a class="dw-button dw-button--secondary" href="<?= ROOT ?>/clubfundcancel/index/<?= $id ?>"><?= $sender?'Cancellation / reversal':'Review cancellation' ?></a></div><?php endif; ?>
+    <?php if (in_array($state['cancellation']??null,['Request','Confirm','Approve'],true)): ?><div class="dw-alert dw-alert--error">Historical unresolved cancellation; contact your administrator.</div><?php endif; ?>
     <?php if (($state['cancellation']??null)==='Execute'): ?><div class="dw-alert dw-alert--success">Allocation cancelled and ledger commitment reversed. Original evidence is preserved.</div><?php endif; ?>
     <?php if ($flash): ?><div class="dw-alert dw-alert--<?= $flash['type']==='success'?'success':'error' ?>" role="<?= $flash['type']==='success'?'status':'alert' ?>"><?= $e($flash['message']) ?></div><?php endif; ?>
     <section class="dw-panel"><header class="dw-panel__header"><div><h2><?= $e($fund->reference_no) ?></h2><p><?= $e($fund->division_name) ?> → <?= $e($fund->club_name) ?> · <?= $e($fund->fund_category) ?></p></div><span class="dw-status dw-status--<?= $e(strtolower($fund->status)) ?>"><?= $e($fund->status) ?></span></header>
@@ -45,7 +46,7 @@ require __DIR__.'/../layouts/dashboard-start.view.php';
             <div><span>Sender's recorded payments</span><strong><?= $mc($state['paid']) ?></strong></div>
             <div><span>Latest recipient-reported total</span><strong><?= $observed?$money($observed->amount):'Not recorded' ?></strong></div>
             <div><span><?= $observed && ClubFundEvidence::cents((string)$observed->amount,true)>$state['expected']?'Reported excess':'Reported shortfall' ?></span><strong><?= $observed?$mc(abs($state['expected']-ClubFundEvidence::cents((string)$observed->amount,true))):'Not yet known' ?></strong></div>
-        </div><p class="cf-hint">Payments occur outside YouthNexus. These are officer-reported amounts with evidence, not live bank balances. The division commits the approved allocation once; the club is credited only after full verified receipt. Payment records do not create additional ledger postings.</p>
+        </div><p class="cf-hint">Payments occur outside YouthNexus. These are officer-reported amounts with evidence, not live bank balances. New allocations post both ledgers when the full external payment is recorded. Historical receipt evidence is retained. Payment records do not create additional ledger postings.</p>
         <p class="cf-hint">Receiving account: <?= $e($fund->recipient_bank_name?:'Not recorded') ?><?= $fund->recipient_last4?' •••• '.$e($fund->recipient_last4):'' ?>.</p>
         <?php if ($issue): ?><p class="dw-alert dw-alert--error">Receipt held: <?= $e($issue->status) ?> issue #<?= (int)$issue->issue_id ?> — <?= $e($issue->reason) ?></p><?php endif; ?>
         <?php if (!$state['active']): ?><p class="cf-hint">Read-only historical record. Earlier completed allocations are not reposted or required to acquire new evidence.</p><?php elseif (!$state['payments']): ?><p class="cf-hint">Initial sender evidence is missing. The division must record it before the club can complete receipt confirmation.</p><?php endif; ?></div>

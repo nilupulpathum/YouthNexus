@@ -65,7 +65,17 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                     <option value="">All statuses</option>
                     <option value="pending approval">Pending approval</option>
                     <option value="approved">Approved</option>
+                    <option value="changes requested">Changes requested</option>
+                    <option value="completed">Completed</option>
                 </select>
+            </div>
+            <div class="dw-field">
+                <label for="coordinator-event-date-from">From date</label>
+                <input id="coordinator-event-date-from" type="date">
+            </div>
+            <div class="dw-field">
+                <label for="coordinator-event-date-to">To date</label>
+                <input id="coordinator-event-date-to" type="date">
             </div>
         </div>
     </section>
@@ -76,7 +86,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                 <p><?= $e($zoneName ?? 'Zone') ?></p>
                 <h2 id="event-queue-heading">Zonal event approvals</h2>
             </div>
-            <span class="dw-count"><?= count($events) ?> <?= count($events) === 1 ? 'event' : 'events' ?></span>
+            <span class="dw-count" data-event-count><?= count($events) ?> <?= count($events) === 1 ? 'event' : 'events' ?></span>
         </header>
         <div class="dw-panel__body">
             <p class="dw-muted-copy">Review events submitted by the Zonal Secretary. A decision remark is required for approval or requested changes.</p>
@@ -84,7 +94,8 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                 <?php foreach ($events as $event): ?>
                     <article class="dw-record-card"
                         data-search="<?= $e(strtolower(($event['title'] ?? '') . ' ' . ($event['location'] ?? ''))) ?>"
-                        data-status="<?= $e(strtolower($event['status'] ?? 'pending approval')) ?>">
+                        data-status="<?= $e(strtolower($event['status'] ?? 'pending approval')) ?>"
+                        data-date="<?= $e($event['raw_date'] ?? '') ?>">
                         <div class="dw-record-card__header">
                             <div class="dw-record-card__identity">
                                 <span class="dw-record-card__icon" aria-hidden="true"><?= yn_icon('calendar') ?></span>

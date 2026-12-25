@@ -8,34 +8,10 @@ $title                   = $title   ?? 'Manage Reports — YouthNexus';
 $pageTitle               = $pageTitle ?? 'National Reports Management';
 $pageDescription         = $pageDescription ?? 'Create, filter, and aggregate reports across all youth clubs, divisions, and zones';
 $currentRoute            = 'reports';
-$pageStyles              = [ROOT . '/assets/css/managereports.css?v=20260929'];
+$pageStyles              = [ROOT . '/assets/css/managereports.css?v=20261217'];
+$pageScripts             = [];
 
 require __DIR__ . '/../layouts/dashboard-start.view.php';
-
-// ── Category → icon mapping ────────────────────────────────────────
-$categoryIcons = [
-    'Financial'         => 'financial',
-    'Assets'            => 'assets',
-    'Events'            => 'events',
-    'Attendance'        => 'attendance',
-    'Club Health'       => 'health',
-    'User Interactions' => 'users',
-];
-
-$categoryColors = [
-    'Financial'         => ['bg' => '#dbeafe', 'text' => '#1d4ed8'],
-    'Assets'            => ['bg' => '#fef3c7', 'text' => '#d97706'],
-    'Events'            => ['bg' => '#ede9fe', 'text' => '#7c3aed'],
-    'Attendance'        => ['bg' => '#dcfce7', 'text' => '#16a34a'],
-    'Club Health'       => ['bg' => '#fee2e2', 'text' => '#dc2626'],
-    'User Interactions' => ['bg' => '#e0f2fe', 'text' => '#0284c7'],
-];
-
-$formatColors = [
-    'PDF'      => ['bg' => '#dbeafe', 'text' => '#1d4ed8'],
-    'CSV'      => ['bg' => '#dcfce7', 'text' => '#16a34a'],
-    'OnScreen' => ['bg' => '#ede9fe', 'text' => '#7c3aed'],
-];
 ?>
 
 <div class="rpt-content">
@@ -134,53 +110,61 @@ $formatColors = [
     <!-- ── Report cards ──────────────────────────────────────── -->
     <?php if (count($reports) === 0): ?>
         <div class="rpt-empty-box">
-            <svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1.4" style="color:#d1d5db;margin-bottom:12px"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            <span class="rpt-empty-icon">
+                <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            </span>
             <p>No reports found for the selected filters.</p>
-            <p style="font-size:13px;color:#9ca3af">Try another category, report type, or keyword.</p>
+            <p class="rpt-empty-hint">Try another category, report type, or keyword.</p>
         </div>
     <?php else: ?>
         <div class="rpt-cards" id="reports-grid">
             <?php foreach ($reports as $r):
-                $cat    = htmlspecialchars($r->category ?? '');
-                $colors = $categoryColors[$r->category ?? ''] ?? ['bg' => '#f3f4f6', 'text' => '#374151'];
-                $fmtColors = $formatColors[$r->format ?? 'PDF'] ?? ['bg' => '#dbeafe', 'text' => '#1d4ed8'];
-                $date   = !empty($r->generated_at) ? date('M j, Y', strtotime($r->generated_at)) : '-';
-                $by     = trim(($r->first_name ?? '') . ' ' . ($r->last_name ?? ''));
+                $cat        = htmlspecialchars($r->category ?? '');
+                $scope      = ucfirst(strtolower($r->scope_level ?? 'National'));
+                $scopeClass = htmlspecialchars(strtolower($r->scope_level ?? 'national'));
+                $fmt        = htmlspecialchars($r->format ?? 'PDF');
+                $fmtClass   = htmlspecialchars(strtolower($r->format ?? 'pdf'));
+                $date       = !empty($r->generated_at) ? date('M j, Y', strtotime($r->generated_at)) : '-';
+                $by         = trim(($r->first_name ?? '') . ' ' . ($r->last_name ?? ''));
                 if (empty($by)) $by = 'N. Fernando';
-                $scope  = ucfirst(strtolower($r->scope_level ?? 'National'));
             ?>
                 <div class="rpt-card">
-                    <div class="rpt-card__top">
-                        <div class="rpt-card__icon" style="background:<?= $colors['bg'] ?>;color:<?= $colors['text'] ?>">
-                            <?php
-                            // Inline SVG per category
-                            $svgs = [
-                                'Financial'         => '<path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
-                                'Assets'            => '<rect x="3" y="5" width="18" height="14" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/>',
-                                'Events'            => '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
-                                'Attendance'        => '<polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
-                                'Club Health'       => '<polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/>',
-                                'User Interactions' => '<circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/>',
-                            ];
-                            $svgPath = $svgs[$r->category ?? ''] ?? '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>';
-                            echo '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8">' . $svgPath . '</svg>';
-                            ?>
+                    <div>
+                        <div class="rpt-card__header">
+                            <div class="rpt-card__badges">
+                                <?php if ($scopeClass === 'national'): ?>
+                                    <span class="rpt-badge rpt-badge--national">
+                                        <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                                        National
+                                    </span>
+                                <?php else: ?>
+                                    <span class="rpt-badge rpt-badge--<?= $scopeClass ?>"><?= $scope ?></span>
+                                <?php endif; ?>
+                            </div>
+                            <span class="rpt-badge rpt-badge--<?= $fmtClass ?>"><?= $fmt ?></span>
                         </div>
-                        <span class="rpt-card__badge" style="background:<?= $fmtColors['bg'] ?>;color:<?= $fmtColors['text'] ?>">
-                            <?= htmlspecialchars($r->format ?? 'PDF') ?>
-                        </span>
+
+                        <div class="rpt-card__body">
+                            <h3 class="rpt-card__title"><?= htmlspecialchars($r->type_name ?? '') ?></h3>
+                            <?php if ($cat !== ''): ?>
+                                <span class="rpt-card__chip"><?= $cat ?></span>
+                            <?php endif; ?>
+
+                            <div class="rpt-card__meta">
+                                <div class="rpt-meta-item">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                                    <span>Generated <?= $date ?></span>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
-                    <div class="rpt-card__category"><?= $cat ?></div>
-                    <div class="rpt-card__title"><?= htmlspecialchars($r->type_name ?? '') ?></div>
-                    <div class="rpt-card__desc"><?= htmlspecialchars($scope) ?> Level</div>
-
-                    <div class="rpt-card__foot">
-                        <span class="rpt-card__date">Generated <?= $date ?></span>
-                        <a class="rpt-view-btn"
+                    <div class="rpt-card__footer">
+                        <span class="rpt-card__author">By <?= htmlspecialchars($by) ?></span>
+                        <a class="db-view-button"
                            href="<?= ROOT ?>/reports/preview/<?= (int)($r->report_id ?? 0) ?>"
                            id="view-report-<?= (int)($r->report_id ?? 0) ?>">
-                            View
+                            View Details
                         </a>
                     </div>
                 </div>

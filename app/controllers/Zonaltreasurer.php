@@ -92,8 +92,11 @@ class Zonaltreasurer extends Controller {
             'transferRoute' => 'zonaltreasurer', 'listRoute' => 'zonaltreasurer/allocate', 'isZonalMode' => true,
             'transfers' => $model->getTransfers($zonalId, $filters), 'stats' => $model->getStats($zonalId),
             'zones' => $divisions, 'bankAccounts' => $model->getBankAccounts($zonalId),
+            'divisionAccounts' => $model->getDivisionRecipientAccounts($zonalId),
             'filters' => $filters, 'nextReference' => $model->generateReferenceNumber(),
             'csrf_token' => $_SESSION['zonal_fund_csrf'],
+            'incomingNational' => $model->incomingNationalFunds($zonalId),
+            'nationalHistory' => $model->nationalReceiptHistory($zonalId),
             'receiptIssues' => $this->model('DivisionalReceiptModel')->receiptIssues('Fund',$zonalId,true),
             'receiptIssueFlash' => $this->pullTreasurerFlash(),
         ];
@@ -104,6 +107,11 @@ class Zonaltreasurer extends Controller {
         $filters = [];
         foreach (['search', 'zone_id', 'status', 'quarter'] as $key) {
             $filters[$key] = is_string($_GET[$key] ?? null) ? trim($_GET[$key]) : '';
+        }
+        foreach (['date_from', 'date_to'] as $key) {
+            $value = is_string($_GET[$key] ?? null) ? trim($_GET[$key]) : '';
+            $parsed = \DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+            $filters[$key] = ($value !== '' && $parsed && $parsed->format('Y-m-d') === $value) ? $value : '';
         }
         return $filters;
     }
@@ -123,28 +131,51 @@ class Zonaltreasurer extends Controller {
             echo json_encode(['success' => false, 'error' => 'Refresh the page before allocating funds.']);
             return;
         }
+        // Receipt upload is mandatory (PDF / JPG / PNG, max 5 MB), as at NYSC.
+        $receiptFile = $_FILES['receipt'] ?? null;
+        if (!is_array($receiptFile) || ($receiptFile['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+            http_response_code(422);
+            echo json_encode(['success' => false, 'errors' => ['receipt' => 'A receipt upload is mandatory.']]);
+            return;
+        }
+        $receiptUrl = null;
         try {
             foreach ($_POST as $value) {
                 if (!is_string($value)) throw new InvalidArgumentException('Invalid form input.');
             }
+            $zonalId = (int) ($_SESSION['zonal_id'] ?? 0);
             $model = $this->model('ZoneFundModel');
-            $allocationId = $model->createAllocation((int) ($_SESSION['zonal_id'] ?? 0), (int) $_SESSION['user_id'], [
+            $receiptUrl = FinanceReceiptStorage::store($receiptFile);
+            if ($receiptUrl === null) {
+                throw new InvalidArgumentException('A receipt upload is mandatory.');
+            }
+            $allocationId = $model->createAllocation($zonalId, (int) $_SESSION['user_id'], [
                 'division_id' => $_POST['zone_id'] ?? 0,
                 'bank_account_id' => $_POST['bank_account_id'] ?? 0,
                 'amount' => str_replace([',', ' '], '', trim($_POST['amount'] ?? '')),
                 'transfer_date' => $_POST['transfer_date'] ?? '',
                 'reference' => $_POST['reference'] ?? '',
                 'purpose' => $_POST['purpose'] ?? '',
+                'receipt_url' => $receiptUrl,
             ]);
             $_SESSION['zonal_fund_csrf'] = bin2hex(random_bytes(32));
+            $created = $model->find($zonalId, $allocationId);
             echo json_encode(['success' => true, 'transfer_id' => $allocationId,
+                'reference' => $created->reference_no ?? ($_POST['reference'] ?? ''),
+                'message' => 'Fund allocation authorized successfully. Awaiting verified division receipt.',
                 'redirect' => ROOT . '/zonaltreasurer/allocate']);
         } catch (InvalidArgumentException $e) {
+            FinanceReceiptStorage::remove($receiptUrl);
             http_response_code(422);
             echo json_encode(['success' => false, 'error' => $e->getMessage()]);
         } catch (RuntimeException $e) {
+            FinanceReceiptStorage::remove($receiptUrl);
             http_response_code(422);
             echo json_encode(['success' => false, 'error' => $e->getMessage()]);
+        } catch (Throwable $e) {
+            FinanceReceiptStorage::remove($receiptUrl);
+            http_response_code(500);
+            echo json_encode(['success' => false, 'error' => 'The allocation could not be completed. Please try again.']);
         }
     }
 
@@ -152,6 +183,151 @@ class Zonaltreasurer extends Controller {
         $this->requireZonalTreasurer();
         header('Content-Type: application/json');
         echo json_encode(['success' => true, 'reference' => $this->model('ZoneFundModel')->generateReferenceNumber()]);
+    }
+
+    /**
+     * Confirm receipt of a National -> Zonal fund disbursement (POST).
+     * Zonal mirror of the divisional receiving-side approval flow.
+     */
+    public function confirmnationalreceipt($id = null) {
+        $this->requireZonalTreasurer();
+
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST'
+            || empty($_SESSION['zonal_fund_csrf'])
+            || !is_string($_POST['csrf_token'] ?? null)
+            || !hash_equals($_SESSION['zonal_fund_csrf'], $_POST['csrf_token'])) {
+            $this->treasurerFlash('error', 'Refresh the page before confirming this receipt.');
+            $this->redirect('zonaltreasurer/allocate');
+        }
+
+        try {
+            $this->model('ZoneFundModel')->confirmNationalReceipt(
+                (int) ($_SESSION['zonal_id'] ?? 0),
+                (int) $id,
+                (int) $_SESSION['user_id'],
+                (string) ($_POST['actual_amount'] ?? ''),
+                (string) ($_POST['receipt_reference'] ?? '')
+            );
+            $_SESSION['zonal_fund_csrf'] = bin2hex(random_bytes(32));
+            $this->treasurerFlash('success', 'Fund receipt confirmed. The zonal ledger has been credited.');
+        } catch (Throwable $e) {
+            $this->treasurerFlash('error', $e->getMessage());
+        }
+
+        $this->redirect('zonaltreasurer/allocate');
+    }
+
+    /**
+     * Verified recipient account for a division in this zone (AJAX for the
+     * allocate modal; the shared fundtransfer.js passes the division id as
+     * zone_id for zonal mode, mirroring the NYSC getzonalaccount shape).
+     */
+    public function getzonalaccount() {
+        $this->requireZonalTreasurer();
+        $divisionId = (int) ($_GET['zone_id'] ?? 0);
+        $zonalId = (int) ($_SESSION['zonal_id'] ?? 0);
+        $acc = $this->model('ZoneFundModel')->getVerifiedAccountForDivision($zonalId, $divisionId);
+
+        header('Content-Type: application/json');
+        if (!$acc) {
+            echo json_encode([
+                'success' => true,
+                'found' => false,
+                'message' => 'No verified bank account registered for this division',
+            ]);
+            return;
+        }
+
+        $clean = preg_replace('/[^\d]/', '', (string) $acc->account_number);
+        $masked = strlen($clean) >= 4 ? '****-' . substr($clean, -4) : '****-' . substr((string) $acc->account_number, -4);
+
+        echo json_encode([
+            'success' => true,
+            'found' => true,
+            'account' => [
+                'bank_account_id' => (int) $acc->bank_account_id,
+                'bank_name' => $acc->bank_name,
+                'branch_name' => $acc->branch_name,
+                'account_number' => $acc->account_number,
+                'masked_account' => $masked,
+                'account_label' => $acc->account_label,
+                'status' => $acc->status,
+                'zone_name' => $acc->division_name,
+            ],
+        ]);
+    }
+
+    /** Transfer details as JSON, scoped to this zone (NYSC details parity). */
+    public function details($id = null) {
+        $this->requireZonalTreasurer();
+        $zonalId = (int) ($_SESSION['zonal_id'] ?? 0);
+        $transfer = $this->model('ZoneFundModel')->find($zonalId, (int) $id);
+        header('Content-Type: application/json');
+        if (!$transfer) {
+            http_response_code(404);
+            echo json_encode(['success' => false, 'error' => 'Transfer record not found in your zone.']);
+            return;
+        }
+        echo json_encode([
+            'success' => true,
+            'transfer' => [
+                'id' => (int) $transfer->allocation_id,
+                'ref' => $transfer->reference_no,
+                'status' => $transfer->status,
+                'amount' => number_format((float) $transfer->amount, 2),
+                'amount_raw' => (float) $transfer->amount,
+                'datetime' => date('Y-m-d - h:i A', strtotime($transfer->created_at)),
+                'date' => date('F j, Y', strtotime($transfer->transfer_date)),
+                'zone' => $transfer->target_zone_name,
+                'zone_name' => $transfer->target_zone_name,
+                'sender_bank' => $transfer->source_bank_name ?? 'Bank of Ceylon',
+                'sender_branch' => $transfer->source_branch_name ?? 'Colombo Fort (001)',
+                'sender_account' => $transfer->source_account_number ?? '8620-0012-3456-7890',
+                'sender_account_label' => $transfer->source_account_label ?? 'Zonal Operational Fund',
+                'recipient_bank' => $transfer->recipient_bank_name ?? '—',
+                'recipient_branch' => $transfer->recipient_branch_name ?? '—',
+                'recipient_account' => $transfer->recipient_account_number ?? '—',
+                'recipient_account_label' => $transfer->recipient_account_label ?? 'Divisional Treasury Fund',
+                'bank' => $transfer->recipient_bank_name ?? $transfer->bank_name ?? '—',
+                'branch' => $transfer->recipient_branch_name ?? $transfer->branch_name ?? '—',
+                'account' => $transfer->recipient_account_number ?? $transfer->account_number ?? '—',
+                'account_label' => $transfer->recipient_account_label ?? $transfer->bank_account_name ?? 'Divisional Treasury Fund',
+                'authorized' => $transfer->authorized_by_name ? $transfer->authorized_by_name . ' (' . ($transfer->authorizer_role ?? 'Zonal Treasurer') . ')' : 'Zonal Treasurer',
+                'purpose' => $transfer->purpose_description,
+                'subtitle' => 'Fund disbursement for ' . ($transfer->target_zone_name ?? 'Division'),
+                'receipt_url' => $transfer->receipt_url ?? null,
+            ],
+        ]);
+    }
+
+    /** Serve the receipt uploaded with this zone's allocation. */
+    public function downloadreceipt($id = null) {
+        $this->requireZonalTreasurer();
+        $zonalId = (int) ($_SESSION['zonal_id'] ?? 0);
+        $transfer = $this->model('ZoneFundModel')->find($zonalId, (int) $id);
+        if (!$transfer) {
+            http_response_code(404);
+            exit('Transfer not found in your zone.');
+        }
+        $path = FinanceReceiptStorage::resolvePath($transfer->receipt_url ?? null);
+        if (!$path) {
+            http_response_code(404);
+            exit('The receipt was not found.');
+        }
+        $mime = (new finfo(FILEINFO_MIME_TYPE))->file($path);
+        if (!in_array($mime, ['application/pdf', 'image/jpeg', 'image/png'], true)) {
+            http_response_code(415);
+            exit('The receipt file type is not supported.');
+        }
+        $extension = strtolower((string) pathinfo($path, PATHINFO_EXTENSION));
+        header('Content-Type: ' . $mime);
+        header('Content-Disposition: inline; filename="allocation-' . (int) $id . '.' . $extension . '"');
+        header('Content-Length: ' . filesize($path));
+        header('Cache-Control: private, no-store, max-age=0');
+        header('Pragma: no-cache');
+        header('X-Content-Type-Options: nosniff');
+        readfile($path);
+        exit;
     }
 
     public function exportledger() {
@@ -164,7 +340,8 @@ class Zonaltreasurer extends Controller {
         $out = fopen('php://output', 'w');
         fputcsv($out, ['Reference', 'Division', 'Date', 'Amount (LKR)', 'Status', 'Purpose']);
         foreach ($this->model('ZoneFundModel')->getTransfers($zonalId, $this->fundFilters()) as $t) {
-            fputcsv($out, [CsvSecurity::cell($t->reference_no), CsvSecurity::cell($t->target_zone_name), $t->transfer_date, number_format($t->amount, 2, '.', ''), CsvSecurity::cell($t->status), CsvSecurity::cell($t->purpose_description)]);
+            $purpose = preg_match('/^[=+@\-\t\r\n]/', $t->purpose_description) ? "'" . $t->purpose_description : $t->purpose_description;
+            fputcsv($out, [$t->reference_no, $t->target_zone_name, $t->transfer_date, number_format($t->amount, 2, '.', ''), $t->status, $purpose]);
         }
         fclose($out);
     }
@@ -201,9 +378,20 @@ class Zonaltreasurer extends Controller {
         $this->requireZonalTreasurer();
         $zonalId = (int) ($_SESSION['zonal_id'] ?? 0);
         $model = $this->model('ZoneAuditModel');
-        $reports = $model->getDivisionReports($zonalId);
+        $year = (int) ($_GET['year'] ?? date('Y'));
+        if ($year < 2000 || $year > (int) date('Y') + 1) {
+            $year = (int) date('Y');
+        }
+        $reports = $model->getDivisionReports($zonalId, $year);
+        $years = $model->getDivisionReportYears($zonalId);
+        if (!in_array($year, $years, true)) {
+            $years[] = $year;
+            rsort($years);
+        }
         $income = array_sum(array_column($reports, 'income'));
         $expenses = array_sum(array_column($reports, 'expenses'));
+        $divisionId = (int) ($_GET['division_id'] ?? 0);
+        $divisionDetail = $divisionId > 0 ? $model->getDivisionLedgerDetail($zonalId, $divisionId, $year) : null;
 
         $flags = [];
         foreach ($model->getZoneFlags($zonalId) as $f) {
@@ -223,7 +411,8 @@ class Zonaltreasurer extends Controller {
         $data += ['reports' => $reports, 'flags' => $flags, 'income' => $income, 'expenses' => $expenses,
             'unresolvedCount' => count($unresolved), 'reviewReady' => empty($unresolved), 'csrf_token' => $this->auditCsrf(),
             'flash' => $this->pullAuditFlash(), 'zoneName' => ZoneOverview::zoneName($this, $zonalId),
-            'divisionNames' => $divisionNames];
+            'divisionNames' => $divisionNames, 'year' => $year, 'years' => $years,
+            'divisionDetail' => $divisionDetail];
         $this->view('zonaltreasurer/audit', $data);
     }
 
@@ -241,6 +430,7 @@ class Zonaltreasurer extends Controller {
             'flag_id' => (int) $f->red_flag_id,
             'division' => $f->division_name ?? '—',
             'type' => $typeLabels[$f->flag_type] ?? $f->flag_type,
+            'type_key' => (string) ($f->flag_type ?? ''),
             'reference' => $f->reference ?? '—',
             'amount' => (float) ($f->amount ?? 0),
             'reason' => $f->description ?? '',
@@ -329,7 +519,7 @@ class Zonaltreasurer extends Controller {
         $out = fopen('php://output', 'w'); fputcsv($out, ['Flag', 'Division', 'Type', 'Reference', 'Amount (LKR)', 'Status', 'Reason / latest note']);
         foreach ($model->getZoneFlags($zonalId) as $f) {
             $m = $this->mapFlag($f);
-            fputcsv($out, [CsvSecurity::cell($m['id']), CsvSecurity::cell($m['division']), CsvSecurity::cell($m['type']), CsvSecurity::cell($m['reference']), number_format($m['amount'], 2, '.', ''), CsvSecurity::cell($m['status']), CsvSecurity::cell($m['note'] ?: $m['reason'])]);
+            fputcsv($out, [$m['id'], $m['division'], $m['type'], $m['reference'], number_format($m['amount'], 2, '.', ''), $m['status'], $m['note'] ?: $m['reason']]);
         }
         fclose($out);
     }
@@ -371,15 +561,19 @@ class Zonaltreasurer extends Controller {
 
         $assets = [];
         foreach ($model->getInventory($zonalId) as $s) {
+            $threshold = (int) ($s->zonal_required_threshold ?? 0);
+            $lowStock = $threshold > 0 && (int) $s->quantity < $threshold;
             $assets[] = [
                 'id' => (int) $s->catalog_item_id,
                 'name' => $s->item_name ?? '',
                 'category' => $s->category ?? '',
                 'sku' => $s->sku ?? '',
                 'quantity' => (int) $s->quantity,
+                'threshold' => $threshold,
+                'low_stock' => $lowStock,
                 'unit' => $s->unit ?? '',
-                'status' => 'Available',
-                'status_key' => 'available',
+                'status' => $lowStock ? 'Low stock' : 'Available',
+                'status_key' => $lowStock ? 'low-stock' : 'available',
             ];
         }
         $visible = array_values(array_filter($assets, static function ($asset) use ($category, $status, $search) {
@@ -475,10 +669,27 @@ class Zonaltreasurer extends Controller {
                 (int)$_SESSION['user_id'], substr(trim((string)($_POST['notes'] ?? '')), 0, 500),
                 (int)($_POST['request_id'] ?? 0)
             );
-            $this->treasurerFlash('success', 'Assets dispatched. Awaiting divisional receipt confirmation.');
+            $this->treasurerFlash('success', 'Assets transferred. Divisional inventory updated.');
         } catch (Throwable $e) {
             error_log('Asset dispatch failed: ' . $e->getMessage());
             $this->treasurerFlash('error', 'Dispatch could not be saved. Check stock, division and request status.');
+        }
+        $this->redirect('zonaltreasurer/assets');
+    }
+
+    public function rejectrequest() {
+        $this->requireZonalTreasurer(); $this->validZonalPost('zonaltreasurer/assets');
+        try {
+            $this->model('ZoneTreasuryModel')->rejectDivisionRequest(
+                (int)$_SESSION['zonal_id'], (int)($_POST['request_id'] ?? 0),
+                (int)$_SESSION['user_id'], (string)($_POST['remarks'] ?? '')
+            );
+            $this->treasurerFlash('success', 'The division request was rejected with your remarks.');
+        } catch (InvalidArgumentException $e) {
+            $this->treasurerFlash('error', $e->getMessage());
+        } catch (Throwable $e) {
+            error_log('Asset request rejection failed: ' . $e->getMessage());
+            $this->treasurerFlash('error', 'The request could not be rejected. It may no longer be pending.');
         }
         $this->redirect('zonaltreasurer/assets');
     }
@@ -562,6 +773,10 @@ class Zonaltreasurer extends Controller {
         } catch (InvalidArgumentException $e) {
             $this->treasurerFlash('error', $e->getMessage());
             $this->redirect('zonaltreasurer/assets');
+        } catch (Throwable $e) {
+            error_log('Stock correction failed: ' . $e->getMessage());
+            $this->treasurerFlash('error', 'The stock correction could not be saved.');
+            $this->redirect('zonaltreasurer/assets');
         }
         $this->treasurerFlash('success', 'Stock corrected in the zonal inventory.');
         $this->redirect('zonaltreasurer/assets');
@@ -571,7 +786,13 @@ class Zonaltreasurer extends Controller {
         $this->requireZonalTreasurer(); $this->validZonalPost('zonaltreasurer/assets');
         $itemId = (int) ($_POST['catalog_item_id'] ?? 0);
         $note = substr(trim((string)($_POST['note'] ?? '')), 0, 500);
-        $result = $this->model('ZoneTreasuryModel')->deleteStock((int) ($_SESSION['zonal_id'] ?? 0), $itemId, (int) $_SESSION['user_id'], $note);
+        try {
+            $result = $this->model('ZoneTreasuryModel')->deleteStock((int) ($_SESSION['zonal_id'] ?? 0), $itemId, (int) $_SESSION['user_id'], $note);
+        } catch (Throwable $e) {
+            error_log('Stock deletion failed: ' . $e->getMessage());
+            $this->treasurerFlash('error', 'The stock record could not be deleted.');
+            $this->redirect('zonaltreasurer/assets');
+        }
         if (!$result['deleted']) {
             $this->treasurerFlash('error', 'This stock record cannot be deleted yet: ' . implode(' ', $result['blockers']));
             $this->redirect('zonaltreasurer/assets');
@@ -588,7 +809,7 @@ class Zonaltreasurer extends Controller {
         header('Content-Type: text/csv; charset=utf-8'); header('Content-Disposition: attachment; filename="' . $zoneName . '_Assets.csv"');
         $out = fopen('php://output', 'w'); fputcsv($out, ['Asset', 'Category', 'SKU', 'Quantity', 'Unit', 'Status']);
         foreach ($this->model('ZoneTreasuryModel')->getInventory($zonalId) as $s) {
-            fputcsv($out, [CsvSecurity::cell($s->item_name), CsvSecurity::cell($s->category), CsvSecurity::cell($s->sku), $s->quantity, CsvSecurity::cell($s->unit), 'Available']);
+            fputcsv($out, [$s->item_name, $s->category, $s->sku, $s->quantity, $s->unit, 'Available']);
         }
         fclose($out);
     }
@@ -681,7 +902,7 @@ class Zonaltreasurer extends Controller {
         header('Content-Type: text/csv; charset=utf-8'); header('Content-Disposition: attachment; filename="' . $zoneName . '_Ledger.csv"');
         $out = fopen('php://output', 'w'); fputcsv($out, ['Entry', 'Date', 'Description', 'Type', 'Amount (LKR)', 'Status']);
         foreach ($model->getLedgerEntries((int) $ledger->ledger_id) as $entry) {
-            fputcsv($out, [$entry->entry_id, $entry->date, CsvSecurity::cell($entry->description), CsvSecurity::cell($entry->type), number_format($entry->amount, 2, '.', ''), CsvSecurity::cell($entry->status)]);
+            fputcsv($out, [$entry->entry_id, $entry->date, $entry->description, $entry->type, number_format($entry->amount, 2, '.', ''), $entry->status]);
         }
         fclose($out);
     }
@@ -758,7 +979,7 @@ class Zonaltreasurer extends Controller {
         $out = fopen('php://output', 'w'); fputcsv($out, ['Request', 'Division', 'Transaction reference', 'Description', 'Amount (LKR)', 'Requested on', 'Reason', 'Status', 'Decision remark']);
         foreach ($model->getVoidRequests($zonalId) as $r) {
             $ts = strtotime((string) $r->requested_at);
-            fputcsv($out, [$r->void_request_id, CsvSecurity::cell($r->division), CsvSecurity::cell($r->reference), CsvSecurity::cell($r->description), number_format($r->amount, 2, '.', ''), $ts ? date('M d, Y', $ts) : '', CsvSecurity::cell($r->reason), CsvSecurity::cell($r->status), CsvSecurity::cell($r->remarks ?? '')]);
+            fputcsv($out, [$r->void_request_id, $r->division, $r->reference, $r->description, number_format($r->amount, 2, '.', ''), $ts ? date('M d, Y', $ts) : '', $r->reason, $r->status, $r->remarks ?? '']);
         }
         fclose($out);
     }

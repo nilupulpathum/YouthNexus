@@ -144,6 +144,10 @@ class EventModel extends Model {
             'division_id_clubs' => $divisionId,
         ];
 
+        if (!empty($filters['division_only'])) {
+            $sql .= " AND (e.organizer_division_id IS NOT NULL OR e.organizer_club_id IS NOT NULL)";
+        }
+
         // Filter: Status
         if (!empty($filters['status']) && $filters['status'] !== 'All') {
             $sql .= " AND e.status = :status";
@@ -947,6 +951,8 @@ class EventModel extends Model {
                 'title'                => $data['title'],
                 'event_type'           => $data['type'],
                 'location'             => $data['location'],
+                'description'          => $data['description'] ?? null,
+                'max_attendance'       => $data['max_attendance'] ?? null,
                 'start_datetime'       => $data['start'],
                 'end_datetime'         => $data['end'],
                 'organizer_zonal_id'   => (int) $zonalId,
@@ -1001,6 +1007,7 @@ class EventModel extends Model {
         try {
             $stmt = $this->query(
                 "UPDATE Event SET title = ?, event_type = ?, location = ?,
+                        description = ?, max_attendance = ?,
                         start_datetime = ?, end_datetime = ?,
                         target_scope = ?, status = 'PendingApproval',
                         approved_by = NULL, rejection_remarks = NULL
@@ -1008,6 +1015,7 @@ class EventModel extends Model {
                    AND status IN ('PendingApproval', 'Approved', 'Rejected')",
                 [
                     $data['title'], $data['type'], $data['location'],
+                    $data['description'] ?? null, $data['max_attendance'] ?? null,
                     $data['start'], $data['end'],
                     $targetDivisionId ? 'SelectedClubs' : 'AllInScope',
                     (int) $eventId, (int) $zonalId,

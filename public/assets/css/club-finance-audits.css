@@ -1,0 +1,119 @@
+/* Audit-only refinements. Reuse the shared divisional cards, tabs, tables and dialogs. */
+.dashboard .ca-page {
+  width: 100%; max-width: 1300px; margin-inline: auto;
+  min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 18px;
+}
+.dashboard .ca-page > *, .ca-page .dv-tabs-container, .ca-page .dv-tabpanel, .ca-page .dw-panel { min-width: 0; max-width: 100%; }
+.dashboard .ca-page .dw-summary-grid { margin-bottom: 0; }
+.dashboard[data-user-role^="Divisional"] .ca-page .dw-toolbar { margin-bottom: 0; }
+.ca-page .dw-toolbar__search { min-width: 0; }
+.ca-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.ca-heading h2 { font-size: 18px; margin: 0 0 5px; color: var(--dw-text); }
+.ca-heading p { margin: 4px 0; color: var(--dw-muted); font-size: 13px; }
+.ca-heading .dw-status { margin-top: 5px; }
+.ca-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; align-items: center; }
+.ca-top-actions { margin: 0; }
+.ca-row-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+/* Match Manage Assets/Allocate Funds action contrast, including shared table overrides. */
+body.dashboard[data-user-role^="Divisional"] .ca-page table.dw-table .dw-button--primary,
+body.dashboard[data-user-role^="Divisional"] .ca-modal .dw-button--primary {
+  color: #fff !important; background: var(--dw-primary); border-color: var(--dw-primary);
+}
+body.dashboard[data-user-role^="Divisional"] .ca-page table.dw-table .dw-button--primary:hover:not(:disabled),
+body.dashboard[data-user-role^="Divisional"] .ca-modal .dw-button--primary:hover:not(:disabled) {
+  color: #fff !important; background: var(--dw-primary-dark); border-color: var(--dw-primary-dark);
+}
+.dashboard .ca-page .dw-table .dw-button { min-height: 32px; padding: 0 10px; font-size: 12px; }
+.ca-page .dw-button:focus-visible, .ca-modal .dw-button:focus-visible { outline: 2px solid var(--dw-primary); outline-offset: 2px; }
+.ca-page .ca-cancel-action { color: var(--dw-danger) !important; }
+.ca-balance { display: flex; flex-wrap: wrap; gap: 10px 24px; padding: 14px 16px; background: #fff; border: 1px solid var(--dw-border); border-radius: var(--dw-radius); font-size: 13px; color: var(--dw-text); }
+.ca-balance small { flex-basis: 100%; color: var(--dw-muted); }
+.ca-page .dw-table-wrap { overflow-x: auto; max-width: 100%; min-width: 0; }
+.ca-list-table { min-width: 600px; }
+.ca-table { min-width: 720px; }
+.ca-ledger-table { min-width: 960px; }
+.ca-page .ca-table th, .ca-page .ca-table td { padding: 10px 9px; vertical-align: middle; }
+.ca-page .dw-table td small { display: block; color: var(--dw-muted); font-size: 12px; margin-top: 4px; white-space: normal; }
+.ca-page .dw-table .ca-money { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dashboard .ca-page .dw-table .ca-difference { color: var(--dw-danger); font-weight: 700; }
+.dashboard .ca-page .dw-table .ca-matched { color: var(--dw-success); }
+.ca-page .dw-status { white-space: normal; }
+.ca-notes { white-space: pre-wrap !important; overflow-wrap: anywhere; min-width: 10rem; max-width: 25rem; }
+.ca-note-preview { max-width: 13rem; overflow-wrap: anywhere; display: -webkit-box !important; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ca-page .dw-summary-card__value { overflow-wrap: anywhere; }
+.ca-entry-dialog { width: min(720px, calc(100vw - 24px)); max-width: 720px; }
+.ca-modal-body { max-height: 70vh; overflow: auto; }
+.ca-form { display: flex; flex-direction: column; gap: .6rem; border-top: 1px solid var(--dw-border); padding-top: .8rem; }
+.ca-check { display: flex !important; align-items: flex-start; gap: .5rem; white-space: normal; }
+.ca-check input { width: auto !important; min-height: 0 !important; margin-top: .2rem; accent-color: var(--dw-primary); }
+.ca-note-line { margin: .35rem 0; padding: .45rem .6rem; background: #f8fafc; border-radius: 4px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.ca-revisions { display: flex; gap: .6rem; flex-wrap: wrap; font-size: 13px; }
+.ca-revisions a[aria-current=page] { font-weight: 700; text-decoration: underline; }
+.ca-page [hidden], .ca-modal[hidden] { display: none !important; }
+@media(max-width:750px) {
+  .ca-heading { flex-direction: column; }
+  .ca-heading .ca-actions { justify-content: flex-start; }
+  .ca-balance { flex-direction: column; }
+  .ca-page .dw-toolbar__search { flex: 1 1 100%; }
+}
+
+/* Revision navigation and readable evidence/review layout (both audit roles). */
+.ca-page .ca-revision-panel { background:#fff; border:1px solid var(--dw-border); border-radius:var(--dw-radius); padding:14px 16px; display:grid; gap:12px; }
+.ca-revision-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
+.ca-revision-heading h3 { margin:0 0 4px; font-size:14px; font-weight:600; color:var(--dw-text); }
+.ca-revision-heading p,.ca-revision-hint { margin:0; color:var(--dw-muted); font-size:12px; line-height:1.5; }
+.ca-revisions { gap:8px; }
+.ca-page .ca-revision-link { display:flex; flex-direction:column; gap:4px; min-width:108px; padding:9px 12px; border:1px solid var(--dw-border); border-radius:var(--dw-radius); color:var(--dw-text); text-decoration:none; font-size:13px; font-weight:500; }
+.ca-revision-link small { font-size:11px; font-weight:400; color:var(--dw-muted); }
+.ca-page .ca-revision-link[aria-current="page"] { background:var(--dw-info-bg); border-color:var(--dw-primary); color:var(--dw-primary); font-weight:600; text-decoration:none; }
+.ca-page .ca-revision-link:hover,.ca-page .ca-revision-link:focus-visible { border-color:var(--dw-primary); outline-offset:2px; }
+.ca-page .ca-ledger-table { min-width:1040px; }
+.dashboard .ca-page .ca-ledger-table td { padding:14px 12px; line-height:1.5; vertical-align:top; }
+.dashboard .ca-page .ca-ledger-table th { padding:12px; line-height:1.35; white-space:normal; }
+.ca-page .ca-ledger-table .dw-table__description { min-width:180px; font-weight:500; }
+.ca-page .ca-ledger-table .dw-table__description strong,.ca-page .ca-ledger-table .ca-money strong { font-weight:600; }
+.ca-page .ca-receipt-cell { min-width:120px; }
+.ca-receipt-cell > .ca-money { display:block; margin-bottom:6px; }
+.ca-receipt-cell .dw-button { white-space:nowrap; }
+.ca-page .ca-ledger-table td:nth-last-child(3) { min-width:126px; }
+.ca-page .ca-ledger-table td:nth-last-child(2) { min-width:108px; }
+.ca-retained { color:var(--dw-success)!important; font-size:12px; line-height:1.4; }
+.ca-modal .ca-entry-dialog { width:min(780px,calc(100vw - 24px)); max-width:780px; }
+.ca-modal .ca-modal-body { gap:16px; }
+.ca-entry-summary { background:#f8fafc; border:1px solid var(--dw-border); border-radius:var(--dw-radius); padding:14px; min-width:0; display:grid; gap:12px; }
+.ca-entry-title h3,.ca-entry-history h3 { font-size:14px; font-weight:600; line-height:1.5; margin:0; color:var(--dw-text); overflow-wrap:anywhere; }
+.ca-entry-title p,.ca-entry-meta { font-size:12px; margin:4px 0 0; color:var(--dw-muted); line-height:1.5; }
+.ca-entry-amounts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.ca-entry-amounts > div { display:grid; gap:6px; background:#fff; border:1px solid var(--dw-border); border-radius:var(--dw-radius); padding:10px; min-width:0; }
+.ca-entry-amounts span { color:var(--dw-muted); font-size:11px; line-height:1.4; }
+.ca-entry-amounts strong { color:var(--dw-text); font-size:16px; font-weight:600; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.ca-entry-amounts .ca-difference { color:var(--dw-danger); }
+.ca-entry-amounts .ca-matched { color:var(--dw-success); }
+.ca-evidence-row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+.ca-evidence-row small { color:var(--dw-muted); font-size:12px; }
+.ca-note-list { max-height:184px; overflow:auto; min-width:0; }
+.ca-modal .ca-note-line { line-height:1.5; font-size:13px; padding:10px 12px; margin:0 0 6px; }
+.ca-modal .ca-note-line strong { font-weight:600; }
+.ca-modal .ca-form { gap:10px; }
+.ca-modal .dw-field label.ca-check { display:flex!important; flex-direction:row!important; align-items:flex-start!important; justify-content:flex-start!important; gap:10px!important; color:var(--dw-text); font-size:13px!important; font-weight:500!important; text-transform:none!important; letter-spacing:normal!important; line-height:1.5; margin:8px 0; }
+.ca-modal .dw-field label.ca-check > input[type="checkbox"] { display:inline-block!important; position:static!important; float:none!important; order:0!important; flex:0 0 16px!important; width:16px!important; height:16px!important; min-width:16px!important; min-height:16px!important; max-width:16px!important; padding:0!important; margin:2px 0 0!important; }
+.ca-modal .dw-field label.ca-check > span { flex:1 1 auto; min-width:0; font:inherit; color:inherit; text-transform:none; letter-spacing:normal; }
+.ca-modal .ca-action-message { margin:0 0 8px; font-size:14px; line-height:1.6; color:var(--dw-text); }
+.ca-modal .ca-form > button { align-self:flex-end; width:auto; min-height:36px; }
+@media(max-width:600px){ .ca-entry-amounts {grid-template-columns:1fr;} .ca-modal .ca-form > button {width:100%;} .ca-page .ca-revision-link {min-width:100px;} }
+
+/* Financial findings use the same shared table, buttons and modal components. */
+.ca-page #panel-findings .ca-table { min-width: 940px; }
+.ca-page #panel-findings td { vertical-align: top; padding: 13px 12px; line-height: 1.5; }
+.ca-finding-entry { min-width: 170px; }
+.ca-finding-decision { min-width: 150px; }
+.ca-finding-label { display: block; margin-top: 7px; color: var(--dw-text); font-size: 13px; }
+.ca-finding-values small { margin-top: 0; }
+.ca-finding-values small:not(:first-child) { margin-top: 8px; }
+.ca-finding-followup { min-width: 160px; }
+.ca-page #panel-findings .ca-row-actions { flex-wrap: wrap; gap: 6px; }
+.ca-modal .ca-decision-help { margin: 0; color: var(--dw-muted); line-height: 1.5; font-size: 12px; }
+.ca-modal .ca-followup-title { font-size: 14px; color: var(--dw-text); font-weight: 600; margin: 0; }
+.ca-modal .ca-followup-link { align-self: flex-start; }
+.ca-modal .ca-note-line small { color: var(--dw-muted); font-size: 11px; }
+.ca-modal [hidden] { display: none !important; }

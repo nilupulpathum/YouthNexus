@@ -118,7 +118,7 @@ class DivisionalAssetModel extends Model {
     }
 
     // No direct additions or quantity overwrites are permitted for divisional stock.
-    // Incoming stock is credited by DivisionalReceiptModel::receiveAsset().
+    // Incoming stock is credited atomically by DivisionalReceiptModel::dispatchAsset().
     public function addStock(int $divisionId, int $catalogItemId, int $quantity, int $userId, string $notes): void {
         throw new LogicException('Manual additions to divisional inventory are disabled.');
     }
@@ -137,7 +137,7 @@ class DivisionalAssetModel extends Model {
             ClubAssetReceiptModel::actor($pdo, $userId, 'DivisionalTreasurer', $divisionId, true);
             $club = $this->lockClub($pdo, $divisionId, $clubId);
             $transferId = $this->dispatchClubTransfer($pdo, $divisionId, $catalogItemId, $clubId, $quantity, $userId, $notes, $token, $proof, null);
-            $this->notifyClub($pdo, $clubId, 'AssetTransfer', "{$quantity} unit(s) were dispatched to {$club->club_name}; physical receipt is required.", $transferId);
+            $this->notifyClub($pdo, $clubId, 'AssetTransfer', "{$quantity} unit(s) were dispatched to {$club->club_name}; club stock credited.", $transferId);
             $pdo->commit();
         } catch (Throwable $exception) {
             if ($pdo->inTransaction()) $pdo->rollBack();
@@ -169,7 +169,7 @@ class DivisionalAssetModel extends Model {
                 $transferId = $this->dispatchClubTransfer($pdo, $divisionId, (int) $request->catalog_item_id, (int) $request->requester_id,
                     (int) $request->quantity, $userId, 'Approved request AR-' . str_pad((string) $requestId, 4, '0', STR_PAD_LEFT), hash('sha256', 'request:' . $requestId), $proof, $requestId);
                 $this->notifyClub($pdo, (int) $request->requester_id, 'AssetTransfer',
-                    "{$request->quantity} unit(s) were dispatched to {$request->club_name}; physical receipt is required.", $transferId);
+                    "{$request->quantity} unit(s) were dispatched to {$request->club_name}; club stock credited.", $transferId);
             }
             $status = $decision === 'approve' ? 'Approved' : 'Rejected';
             $update = $pdo->prepare("UPDATE AssetRequest SET status = ?, remarks = ?, decided_by = ?, decided_at = NOW() WHERE asset_request_id = ? AND status = 'Pending'");
@@ -233,12 +233,13 @@ class DivisionalAssetModel extends Model {
         $pdo->prepare("UPDATE AssetStock SET quantity = quantity - ? WHERE stock_id = ?")->execute([$quantity, $stock->stock_id]);
         $pdo->prepare(
             "INSERT INTO AssetTransfer (catalog_item_id, from_owner_level, from_owner_id, to_owner_level, to_owner_id, quantity, transfer_date, transferred_by, status, notes)
-             VALUES (?, 'Divisional', ?, 'Club', ?, ?, ?, ?, 'In-Transit', ?)"
+             VALUES (?, 'Divisional', ?, 'Club', ?, ?, ?, ?, 'Completed', ?)"
         )->execute([$catalogItemId, $divisionId, $clubId, $quantity, date('Y-m-d'), $userId, $notes]);
         $transferId = (int) $pdo->lastInsertId();
         ClubAssetReceiptModel::recordDispatch($pdo, $transferId, $userId, $quantity, $requestId, $token, $notes, $proof);
-        $this->writeAudit($pdo, $userId, 'ClubAssetDispatched', 'AssetTransfer', $transferId,
-            "Dispatched {$quantity} unit(s) from division {$divisionId} to club {$clubId}; awaiting receipt.");
+        $pdo->prepare("INSERT INTO AssetStock (catalog_item_id,owner_level,owner_id,quantity,allocated_quantity) VALUES (?,'Club',?,?,?) ON DUPLICATE KEY UPDATE quantity=quantity+VALUES(quantity),allocated_quantity=allocated_quantity+VALUES(allocated_quantity)")->execute([$catalogItemId,$clubId,$quantity,$quantity]);
+        $this->writeAudit($pdo, $userId, 'ClubAssetTransferred', 'AssetTransfer', $transferId,
+            "Dispatched {$quantity} unit(s) from division {$divisionId} to club {$clubId}; club stock credited.");
         return $transferId;
     }
 

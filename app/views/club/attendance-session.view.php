@@ -41,7 +41,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
         </div>
     <?php endif; ?>
 
-    <div class="dw-top-actions" style="display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-bottom: 16px;">
+    <div class="dw-top-actions">
         <a class="dw-button dw-button--secondary" href="<?= ROOT ?>/club/attendanceSessions">All Sessions</a>
         <a class="dw-button dw-button--secondary" href="<?= ROOT ?>/club/exportAttendanceSession/<?= (int) ($session['id'] ?? 0) ?>"><?= yn_icon('download') ?> Export CSV</a>
         <a class="dw-button dw-button--primary" href="<?= ROOT ?>/club/attendance"><?= yn_icon('upload') ?> Mark Attendance</a>

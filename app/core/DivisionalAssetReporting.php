@@ -3,7 +3,7 @@ require_once __DIR__.'/ClubAssetCancellationRules.php';
 
 /** Read-only reporting. Never posts stock, changes events, or infers legacy receipts. */
 final class DivisionalAssetReporting {
-    public const BASIS = 'Selected by original transfer date; lifecycle state and catalog labels at report generation, not at period end. Managed quantities only in totals; legacy/invalid rows are excluded and show recorded quantity only. Disputed and held are subsets of outstanding (open qty). Recv qty is verified receipt; restored means stock returned; net dispatch = gross less restored. Totals and breakdowns repeat detail quantities; do not sum across row types. Not a current stock report.';
+    public const BASIS = 'Selected by original transfer date; lifecycle state and catalog labels at report generation, not at period end. Managed quantities only in totals; legacy/invalid rows are excluded and show recorded quantity only. Disputed and held are subsets of outstanding (open qty). Recv qty is historical verified receipt only; direct postings have zero outstanding and no receipt event; restored means stock returned; net dispatch = gross less restored. Totals and breakdowns repeat detail quantities; do not sum across row types. Not a current stock report.';
     private const AMOUNTS = ['quantity','received','outstanding','restored','net','disputed','held'];
 
     /** A single scoped query returns one row per event (not a receipt x cancellation join). */
@@ -43,16 +43,18 @@ final class DivisionalAssetReporting {
                 }
                 $executed=$c['action']==='Execute'; $hold=ClubAssetCancellationRules::held($c['action']);
                 if (($executed || $hold) && (count($events)!==1 || $s['received']!==0)) throw new RuntimeException('Receipt conflicts with cancellation.');
-                $expected=$executed?'Cancelled':($s['remaining']===0?'Completed':'In-Transit');
+                $direct = !empty($t->direct_posting);
+                if ($direct && ($t->status !== 'Completed' || count($events) !== 1 || $cancels || $s['received'] !== 0)) throw new RuntimeException('Direct transfer history inconsistent.');
+                $expected=$direct?'Completed':($executed?'Cancelled':($s['remaining']===0?'Completed':'In-Transit'));
                 if ($t->status!==$expected) throw new RuntimeException('Stored transfer status conflicts with events.');
                 if (trim((string)$t->unit)==='') throw new RuntimeException('Catalog unit missing.');
                 $row['received']=$s['received']; $row['restored']=$executed?$q:0;
-                $row['outstanding']=$executed?0:$s['remaining'];
+                $row['outstanding']=($executed || $direct)?0:$s['remaining'];
                 $row['net']=$q-$row['restored'];
                 $row['disputed']=in_array($s['issue'],['Open','Responded'],true)?$row['outstanding']:0;
                 $row['held']=$hold?$row['outstanding']:0;
                 $row['status']=match(true) {
-                    $executed=>'Cancelled / restored', $hold && $c['action']==='Approve'=>'Deletion approved', $hold=>'Deletion pending',
+                    $direct=>'Completed / direct posting', $executed=>'Cancelled / restored', $hold && $c['action']==='Approve'=>'Deletion approved', $hold=>'Deletion pending',
                     $s['issue']==='Open'=>'Discrepancy open', $s['issue']==='Responded'=>'Response awaiting review',
                     $s['issue']==='Accepted'=>'Resolution accepted; receipt pending', $s['remaining']===0=>'Completed / verified',
                     $s['received']>0=>'Partially received', default=>'Awaiting receipt',

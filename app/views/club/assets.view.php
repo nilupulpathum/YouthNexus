@@ -66,7 +66,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
         </div>
     <?php endif; ?>
 
-    <div class="dw-top-actions" style="display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-bottom: 16px;">
+    <div class="dw-top-actions">
         <?php if ($can_request): ?>
             <button type="button" class="dw-button dw-button--secondary" id="club-request-open" data-modal-open="club-request-modal"><?= yn_icon('upload') ?> Request from Division</button>
         <?php endif; ?>
@@ -75,7 +75,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
         <?php endif; ?>
     </div>
 
-    <section class="dw-panel"><header class="dw-panel__header"><div><h2>Incoming assets and receipt history</h2><p>Verify deliveries before adding them to club inventory. Do not register a divisional delivery as an independent acquisition.</p></div><a class="dw-button dw-button--secondary" href="<?= ROOT ?>/clubassetreceipt">View deliveries</a></header></section>
+    <section class="dw-panel"><header class="dw-panel__header"><div><h2>Incoming assets and receipt history</h2><p>New divisional transfers update inventory when recorded. Historical receipt records remain viewable. Do not register a divisional delivery as an independent acquisition.</p></div><a class="dw-button dw-button--secondary" href="<?= ROOT ?>/clubassetreceipt">View deliveries</a></header></section>
 
     <div class="dw-summary-grid dw-summary-grid--three" aria-label="Asset summary">
         <?php foreach ($summaryCards as $card): ?>

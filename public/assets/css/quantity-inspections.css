@@ -1,0 +1,34 @@
+/* Match the divisional Manage Assets components; only inspection-specific adjustments here. */
+.qi-page { min-width: 0; width: 100%; }
+.qi-actions { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 10px; }
+.qi-detail-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.qi-detail-heading h2 { margin: 0 0 5px; font-size: 18px; color: var(--dw-text); }
+.qi-detail-heading p { margin: 4px 0; font-size: 13px; color: var(--dw-muted); }
+.qi-detail-heading .dw-status { margin-top: 5px; }
+.qi-status--awaitingdistribution,.qi-status--partiallydistributed { background: var(--dw-warning-bg); color: var(--dw-warning); }
+.qi-status--completed { background: var(--dw-success-bg); color: var(--dw-success); }
+.qi-status--cancelled { background: #f1f5f9; color: #64748b; }
+.qi-table { min-width: 720px; }
+.qi-table td { vertical-align: middle; }
+.qi-table td small { display: block; color: var(--dw-muted); }
+.qi-table .qi-notes { min-width: 150px; max-width: 260px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.qi-table .qi-shortage { color: var(--dw-danger); font-weight: 700; }
+.qi-panel-footer { padding: 16px 20px; border-top: 1px solid var(--dw-border); }
+.qi-submit { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 14px; }
+.qi-check { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 1.5; color: var(--dw-text); }
+.qi-check input { flex: 0 0 auto; margin-top: 3px; accent-color: var(--dw-primary); }
+.qi-cancel-action { color: var(--dw-danger) !important; }
+.qi-hint { color: var(--dw-muted); font-size: 13px; }
+.qi-hint a { color: var(--dw-primary); text-decoration: underline; }
+.qi-page [hidden] { display: none !important; }
+@media(max-width:720px) { .qi-actions,.qi-submit { justify-content: flex-start; } .qi-panel-footer { padding: 12px 15px; } }
+/* Prevent the wider Treasurer report from expanding the whole dashboard. */
+.qi-page { grid-template-columns: minmax(0, 1fr); }
+.qi-page > *, .qi-page .dv-tabs-container, .qi-page .dv-tabpanel, .qi-page .dw-panel { min-width: 0; }
+.dashboard .qi-page table.dw-table .dw-button--primary { color: #fff !important; background: var(--dw-primary); }
+.dashboard .qi-page table.dw-table .dw-button--primary:hover { color: #fff !important; background: var(--dw-primary-dark); }
+.dashboard .qi-page .qi-table .qi-shortage { color: var(--dw-danger); }
+.qi-page .dw-summary-grid { margin-bottom: 0; }
+
+.qi-page .qi-table th, .qi-page .qi-table td { padding: 10px 9px; }
+.qi-page .qi-table .dw-status { white-space: normal; }

@@ -1,0 +1,61 @@
+<?php
+if(PHP_SAPI!=='cli'){http_response_code(403);exit(1);}
+require __DIR__.'/../app/core/QuantityInspectionRules.php';
+require __DIR__.'/../app/core/Controller.php';
+require __DIR__.'/../app/core/App.php';
+require __DIR__.'/../app/controllers/Assetinspections.php';
+require __DIR__.'/../database/migrate_quantity_inspections.php';
+$n=0;
+function qiOk(bool $ok,string $name):void { global $n;if(!$ok)throw new RuntimeException('FAIL '.$name);echo 'PASS '.$name.PHP_EOL;$n++; }
+function qiBad(callable $f,string $name):void {try{$f();}catch(InvalidArgumentException|RuntimeException $e){qiOk(true,$name);return;}throw new RuntimeException('Expected rejection: '.$name);}
+foreach([0,'0','1',12,'2147483647'] as $x) qiOk(QuantityInspectionRules::quantity($x)===(int)$x,'integer quantity '.var_export($x,true));
+foreach([null,'',-1,'-1','0.5','1e2','1.0',' 1','01','2147483648',[],true,1.5] as $x) qiBad(fn()=>QuantityInspectionRules::quantity($x),'invalid quantity '.var_export($x,true));
+qiBad(fn()=>QuantityInspectionRules::id('0'),'zero ID rejected');
+qiBad(fn()=>QuantityInspectionRules::date('2026-02-30'),'impossible date rejected');
+qiBad(fn()=>QuantityInspectionRules::date('9999-12-31'),'future date rejected');
+qiOk(QuantityInspectionRules::date(date('Y-m-d'))===date('Y-m-d'),'today accepted');
+qiOk(QuantityInspectionRules::shortage(10,7)===3,'shortage 10 minus 7');
+qiOk(QuantityInspectionRules::shortage(10,10)===0,'matched');
+qiOk(QuantityInspectionRules::shortage(10,11)===0,'surplus not replenished');
+qiOk(QuantityInspectionRules::shortage(10,0)===10,'zero physical quantity');
+qiOk(QuantityInspectionRules::remaining(10,7,2)===1,'remaining partial');
+qiOk(QuantityInspectionRules::remaining(10,7,3)===0,'remaining complete');
+qiBad(fn()=>QuantityInspectionRules::remaining(10,7,4),'over-distribution refused');
+qiBad(fn()=>QuantityInspectionRules::remaining(10,7,-1),'negative distribution refused');
+qiOk(QuantityInspectionRules::supply(3,2)===2,'partial stock');
+qiOk(QuantityInspectionRules::supply(3,20)===3,'cap at gap');
+qiOk(QuantityInspectionRules::supply(3,0)===0,'no stock');
+qiOk(QuantityInspectionRules::status(3,0)==='AwaitingDistribution','awaiting');
+qiOk(QuantityInspectionRules::status(1,2)==='PartiallyDistributed','partial');
+qiOk(QuantityInspectionRules::status(0,3)==='Completed','completed');
+qiOk(QuantityInspectionRules::status(0,0)==='Completed','no shortage completes');
+$a=(object)['catalog_item_id'=>1,'stock_id'=>4,'book_quantity'=>10,'stock_revision'=>'5'];
+$b=(object)['catalog_item_id'=>1,'stock_id'=>4,'quantity'=>10,'inspection_revision'=>'5'];
+qiOk(QuantityInspectionRules::sameInventory([$a],[$b]),'identical source snapshot');
+$b->inspection_revision='6';qiOk(!QuantityInspectionRules::sameInventory([$a],[$b]),'change and return detected');
+$b->inspection_revision='5';$b->stock_id=9;qiOk(!QuantityInspectionRules::sameInventory([$a],[$b]),'deleted/reinserted stock detected');
+$b->stock_id=4; $b->quantity=11;qiOk(!QuantityInspectionRules::sameInventory([$a],[$b]),'changed quantity detected');
+qiOk(!QuantityInspectionRules::sameInventory([$a],[]),'removed inventory detected');
+qiOk(!QuantityInspectionRules::sameInventory([],[$b]),'added inventory detected');
+qiOk(QuantityInspectionRules::sameInventory([],[]),'empty inventory supported');
+foreach(['create','snapshot','cancel','saveobservations','submit','discover','findings','decide','finalize','zonalreview','resolveescalation','reconcilepropose','reconcileddecide','evidence','replaceevidence','removeevidence','correctiveaction','registeracquisition','post','modelQ'] as $route) qiOk(!App::routeAction(Assetinspections::class,$route,1),'retired/private route '.$route);
+foreach(['index','detail','quantityreport','quantitycreate','quantityvalidate','quantitysubmit','quantitydistribute','quantitycancel','history','show','report','download'] as $route) qiOk(App::routeAction(Assetinspections::class,$route,1),'supported route '.$route);
+$r=json_decode(file_get_contents(__DIR__.'/../database/stage71_schema_reference.json'),true,512,JSON_THROW_ON_ERROR);
+$keep=array_values(array_diff(array_keys($r['tables']),$r['retired']));$triggers=array_values(array_diff($r['pre_triggers'],$r['retired_triggers']));$shapes=array_map('s71shape',$r['tables']);foreach($r['post_tables'] as $name=>$ddl)$shapes[$name]=s71shape($ddl);
+$base=array_merge($keep,array_keys($r['workflow']));$new=qiReference();$r['workflow']+=$new;$target=array_merge($keep,array_keys($r['workflow']));
+qiOk(count($target)===66&&count($triggers)===35,'extended profile counts');
+qiOk(s71classify($target,$triggers,$shapes,$r)==='stage71','additive profile recognized');
+qiBad(fn()=>s71classify(array_merge($base,['quantityinspection']),$triggers,$shapes,$r),'partial install refused');
+foreach($new as $name=>$definition){qiOk(str_starts_with($definition['ddl'],'CREATE TABLE `'.$name.'`')&&!preg_match('/\b(DROP|TRUNCATE|DELETE|UPDATE|ALTER)\b/i',$definition['ddl']),'additive only '.$name);foreach($definition['checks'] as $label=>$expr)qiOk(is_array(s71checkExpr($expr)),'CHECK grammar '.$label);}
+qiOk($new['quantityinspection']['keys']['uq_qi_active_club']['unique'],'one open inspection key');
+qiOk($new['quantityinspectiondistribution']['keys']['uq_qid_version']['unique'],'unique distribution version key');
+qiOk(QuantityInspectionRules::notes(null)===null,'optional notes');
+qiOk(QuantityInspectionRules::notes('   ')===null,'blank notes');
+qiOk(QuantityInspectionRules::notes("  Observed count only\nසටහන  ")==="Observed count only\nසටහන",'multiline Unicode notes');
+qiOk(QuantityInspectionRules::notes(str_repeat('අ',1000))===str_repeat('අ',1000),'1000 Unicode characters accepted');
+qiBad(fn()=>QuantityInspectionRules::notes(str_repeat('a',1001)),'overlength notes refused');
+qiBad(fn()=>QuantityInspectionRules::notes(['bad']),'array notes refused');
+qiBad(fn()=>QuantityInspectionRules::notes("\xff"),'invalid UTF-8 notes refused');
+qiOk(!isset(qiReference(false)['quantityinspectionitem']['columns']['additional_notes']),'previous schema manifest retained');
+qiOk(qiReference()['quantityinspectionitem']['columns']['additional_notes']['type']==='varchar(1000)'&&qiReference()['quantityinspectionitem']['columns']['additional_notes']['nullable'],'nullable notes column in new schema');
+echo "$n quantity inspection rule/route/schema-plan checks passed. No live database used.\n";

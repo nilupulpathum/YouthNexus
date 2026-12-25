@@ -5,9 +5,9 @@ $e = static fn($value) => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8')
 $money = static fn($value) => 'LKR ' . number_format((float) $value, 2);
 $requestReference = static fn($id) => 'VR-' . str_pad((string) $id, 4, '0', STR_PAD_LEFT);
 $title = 'Request Void - YouthNexus';
-$pageTitle = 'Request Void';
+$pageTitle = 'Manage Ledger';
 $pageDescription = 'Request Zonal review of division ledger entries';
-$currentRoute = 'divisionalvoidrequest';
+$currentRoute = 'divisionalledger/sent';
 $pageStyles = [
     ROOT . '/assets/css/divisional-workflows.css',
     ROOT . '/assets/css/divisional-tabs.css',
@@ -26,6 +26,7 @@ $summaryCards = [
 
 require __DIR__ . '/../layouts/dashboard-start.view.php';
 ?>
+<?php $workspaceLabel = 'Manage Ledger sections'; $workspaceLinks = ['divisionalledger' => 'Ledger Entries', 'divisionalledger/sent' => 'Sent Void Requests', 'divisionalledger/approvals' => 'Void Approvals']; $workspaceActive = 'divisionalledger/sent'; require __DIR__ . '/../partials/divisional/workspace-nav.view.php'; ?>
 <section class="dw-page" aria-label="Division void requests"<?= !empty($flash['finance_changed']) ? ' data-finance-state-changed' : '' ?>>
   <?php if ($flash): ?>
     <div class="dw-alert dw-alert--<?= $flash['type'] === 'success' ? 'success' : 'error' ?>" role="status">
@@ -42,7 +43,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
   <?php endif; ?>
 
   <div class="dw-top-actions" style="display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-bottom: 16px;">
-    <button class="dw-button dw-button--primary db-primary-action" type="button" data-modal-open="new-void-request"<?= (!$recipient || !$entries) ? ' disabled' : '' ?>><?= yn_icon('plus') ?> New Void Request</button>
+    <a class="dw-button dw-button--primary" href="<?= ROOT ?>/divisionalledger">Back to ledger entries</a>
   </div>
 
   <div class="dw-summary-grid dw-summary-grid--three" aria-label="Void request summary">
@@ -119,62 +120,12 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
     </div>
   </section>
 
-  <div class="dv-tabs-container" data-tab-container data-default-tab="eligible">
+  <div class="dv-tabs-container" data-tab-container data-default-tab="requests">
     <div class="dv-tablist" role="tablist" aria-label="Void request sections">
-      <button class="dv-tab" type="button" role="tab" id="tab-eligible" data-tab="eligible" aria-controls="panel-eligible" aria-selected="true" tabindex="0">
-        <span>Eligible Entries</span>
-        <span class="dv-tab__badge" data-tab-count="eligible"><?= count($entries) ?></span>
-      </button>
-      <button class="dv-tab" type="button" role="tab" id="tab-requests" data-tab="requests" aria-controls="panel-requests" aria-selected="false" tabindex="-1">
+      <button class="dv-tab" type="button" role="tab" id="tab-requests" data-tab="requests" aria-controls="panel-requests" aria-selected="true" tabindex="0">
         <span>Sent Void Requests</span>
         <span class="dv-tab__badge" data-tab-count="requests"><?= count($requests) ?></span>
       </button>
-    </div>
-
-    <div class="dv-tabpanel" role="tabpanel" id="panel-eligible" aria-labelledby="tab-eligible" data-tab="eligible">
-      <div class="dv-tab-search-hint" data-tab-hint hidden></div>
-      <section class="dw-panel" aria-labelledby="eligible-entries-title">
-        <header class="dw-panel__header">
-          <div>
-            <h2 id="eligible-entries-title">Division Ledger - Eligible Entries</h2>
-            <p>Approved entries without a pending void request</p>
-          </div>
-          <span class="dw-count" data-eligible-count><?= count($entries) ?> <?= count($entries) === 1 ? 'entry' : 'entries' ?></span>
-        </header>
-        <div class="dw-table-wrap">
-          <table class="dw-table">
-            <thead><tr><th>Entry ID</th><th>Date</th><th>Description</th><th>Amount</th><th>Type</th><th>Action</th></tr></thead>
-            <tbody id="void-eligible-tbody" data-eligible-body>
-              <?php foreach ($entries as $entry): ?>
-                <?php $searchText = strtolower(implode(' ', [$entry->reference_no, $entry->description, $entry->category, $entry->type])); ?>
-                <tr data-eligible-row
-                    data-filter-match="true"
-                    data-search="<?= $e($searchText) ?>"
-                    data-type="<?= $e(strtolower($entry->type)) ?>"
-                    data-amount="<?= $e($entry->amount) ?>"
-                    data-date="<?= $e($entry->date) ?>">
-                  <td class="dw-table__reference"><?= $e($entry->reference_no) ?></td>
-                  <td><?= $e(date('d M Y', strtotime($entry->date))) ?></td>
-                  <td class="dw-table__description"><?= $e($entry->description) ?></td>
-                  <td class="dw-money"><?= $e($money($entry->amount)) ?></td>
-                  <td><?php $status = $entry->type; require __DIR__ . '/../partials/divisional/status-pill.view.php'; ?></td>
-                  <td>
-                    <button class="dw-button dw-button--ghost" type="button"
-                            data-request-entry="<?= (int) $entry->entry_id ?>"
-                            data-modal-open="new-void-request"<?= !$recipient ? ' disabled' : '' ?>>Request Void</button>
-                  </td>
-                </tr>
-              <?php endforeach; ?>
-            </tbody>
-          </table>
-        </div>
-        <nav class="yn-pagination" data-yn-pagination data-yn-page-target="void-eligible-tbody" data-yn-page-size="10"></nav>
-        <div class="dw-empty-state<?= !$entries ? ' is-visible' : '' ?>" data-eligible-empty data-empty-state>
-          <span class="dw-empty-state__icon" aria-hidden="true"><?= yn_icon('file') ?></span>
-          <strong>No eligible entries found</strong>
-          <p>Approved entries appear here when they do not have a pending void request.</p>
-        </div>
-      </section>
     </div>
 
     <div class="dv-tabpanel" role="tabpanel" id="panel-requests" aria-labelledby="tab-requests" data-tab="requests">
@@ -248,45 +199,6 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
     </div>
   </div>
 </section>
-
-<div class="dw-modal" id="new-void-request" role="dialog" aria-modal="true" aria-labelledby="new-void-request-title" aria-hidden="true" hidden>
-  <div class="dw-modal__backdrop" data-modal-close></div>
-  <form class="dw-modal__dialog" action="<?= ROOT ?>/divisionalvoidrequest/create" method="post">
-    <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>">
-    <header class="dw-modal__header">
-      <h2 id="new-void-request-title">New Void Request to Zonal Treasurer</h2>
-      <button class="dw-modal__close" type="button" data-modal-close aria-label="Close"><?= yn_icon('close') ?></button>
-    </header>
-    <div class="dw-modal__body">
-      <div class="dw-field dw-field--span-2">
-        <label for="void-entry">Ledger entry</label>
-        <select id="void-entry" name="entry_id" required data-void-entry-select>
-          <option value="">Select an approved ledger entry</option>
-          <?php foreach ($entries as $entry): ?>
-            <option value="<?= (int) $entry->entry_id ?>"><?= $e($entry->reference_no . ' - ' . $entry->description . ' - ' . $money($entry->amount)) ?></option>
-          <?php endforeach; ?>
-        </select>
-      </div>
-      <div class="dw-detail-box dw-field--span-2">
-        <span>Sent to</span>
-        <strong><?= $e($recipient ? $recipient->zonal_name . ' Zonal Treasurer' : 'No active Zonal Treasurer assigned') ?></strong>
-      </div>
-      <div class="dw-field dw-field--span-2">
-        <label for="void-reason">Reason for void</label>
-        <textarea id="void-reason" name="reason" minlength="10" maxlength="1000" required placeholder="Explain why this ledger entry should be voided"></textarea>
-        <small>Provide enough detail for the Zonal Treasurer to review the request.</small>
-      </div>
-      <div class="dw-alert dw-alert--warning dw-field--span-2">
-        <?= yn_icon('lock') ?>
-        <span>The ledger entry cannot be edited while this request is pending.</span>
-      </div>
-    </div>
-    <footer class="dw-modal__footer">
-      <button class="dw-button dw-button--secondary" type="button" data-modal-close>Cancel</button>
-      <button class="dw-button dw-button--primary" type="submit"<?= !$recipient ? ' disabled' : '' ?>>Submit to Zonal</button>
-    </footer>
-  </form>
-</div>
 
 <div class="dw-modal" id="void-request-status" role="dialog" aria-modal="true" aria-labelledby="void-request-status-title" aria-hidden="true" hidden>
   <div class="dw-modal__backdrop" data-modal-close></div>

@@ -4,7 +4,7 @@ $money = static fn($v) => 'LKR ' . number_format((float) $v, 2);
 $dateLabel = static fn($v) => $v ? date('d M Y', strtotime((string) $v)) : '—';
 $title = 'Club Funds - YouthNexus';
 $pageTitle = 'Club Funds';
-$pageDescription = 'Request divisional funds and verify actual receipts.';
+$pageDescription = 'Request divisional funds and view allocation history.';
 $currentRoute = 'clubfunds';
 $pageStyles = [ROOT . '/assets/css/tokens.css', ROOT . '/assets/css/divisional-workflows.css', ROOT . '/assets/css/club-funds.css?v=64a'];
 $pageScripts = [ROOT . '/assets/js/club-funds.js'];
@@ -24,7 +24,7 @@ $categories = ['Sports Development', 'Digital Skills', 'Cultural Arts', 'Leaders
     <?php endif; ?>
     <div class="cf-toolbar cf-actions"><a class="dw-button dw-button--secondary" href="<?= ROOT ?>/clubfundcancel"><?= yn_icon('file') ?> Cancellation requests &amp; history</a><a class="dw-button dw-button--secondary" href="<?= ROOT ?>/club/ledger"><?= yn_icon('file') ?> View club ledger</a></div>
     <section class="dw-panel">
-        <header class="dw-panel__header"><div><h2>Request funds</h2><p>Submit a request to your division. Your club ledger is credited only after receipt confirmation.</p></div></header>
+        <header class="dw-panel__header"><div><h2>Request funds</h2><p>Submit a request to your division. New completed allocations credit your club ledger when the division records the full disbursement.</p></div></header>
         <div class="dw-panel__body">
             <form class="cf-form" method="post" action="<?= ROOT ?>/clubfunds/request">
                 <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>">
@@ -38,9 +38,9 @@ $categories = ['Sports Development', 'Digital Skills', 'Cultural Arts', 'Leaders
         </div>
     </section>
     <section class="dw-panel cf-records">
-        <header class="dw-panel__header"><div><h2>Incoming funds</h2><p>Confirm only the full amount actually received. Report a discrepancy if it differs.</p></div><span class="dw-status dw-status--processing"><?= count($incoming) ?> awaiting receipt</span></header>
+        <header class="dw-panel__header"><div><h2>Incoming funds</h2><p>Legacy pending transfers only; settle these before deploying the direct-posting workflow.</p></div><span class="dw-status dw-status--processing"><?= count($incoming) ?> awaiting receipt</span></header>
         <?php if (!$incoming): ?>
-            <?php $emptyTitle = 'No funds awaiting receipt'; $emptyMessage = 'Dispatched allocations will appear here for confirmation.'; $emptyVisible = true; $emptyIcon = 'file'; $emptyClass = 'cf-empty'; require __DIR__ . '/../partials/empty-state.view.php'; ?>
+            <?php $emptyTitle = 'No funds awaiting receipt'; $emptyMessage = 'New allocations appear in history as completed transfers.'; $emptyVisible = true; $emptyIcon = 'file'; $emptyClass = 'cf-empty'; require __DIR__ . '/../partials/empty-state.view.php'; ?>
         <?php else: ?>
             <div class="dw-table-wrap"><table class="dw-table yn-table cf-table"><thead><tr><th>Reference / date</th><th>Purpose</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead><tbody>
             <?php foreach ($incoming as $r): $id = (int) $r->allocation_id; $issue = $open[$id] ?? null; $held=in_array($r->cancellation_action??null,['Request','Confirm','Approve'],true); ?>
@@ -49,7 +49,7 @@ $categories = ['Sports Development', 'Digital Skills', 'Cultural Arts', 'Leaders
                     <td><strong><?= $e($r->fund_category ?: 'General') ?></strong><span class="cf-muted"><?= $e($r->purpose_description) ?></span></td>
                     <td class="cf-amount"><?= $money($r->amount) ?></td>
                     <td><span class="dw-status dw-status--<?= $issue ? 'open' : 'processing' ?>"><?= $held ? 'Cancellation review' : ($issue ? 'Receipt held' : 'Awaiting receipt') ?></span><?php if ($issue): ?><span class="cf-muted"><?= $e($issue->status) ?></span><?php endif; ?></td>
-                    <td><div class="cf-actions"><a class="dw-button dw-button--primary" href="<?= ROOT ?>/<?= $held?'clubfundcancel':'clubfundreconcile' ?>/index/<?= $id ?>"><?= $held?'Review cancellation':($issue?'Review issue':'Verify receipt / report issue') ?></a></div></td>
+                    <td><div class="cf-actions"><a class="dw-button dw-button--secondary" href="<?= ROOT ?>/clubfundreconcile/index/<?= $id ?>">View historical evidence</a></div></td>
                 </tr>
             <?php endforeach; ?>
             </tbody></table></div>
@@ -65,7 +65,7 @@ $categories = ['Sports Development', 'Digital Skills', 'Cultural Arts', 'Leaders
                 <tr><td><strong class="cf-reference"><?= $e($r->reference_no) ?></strong><span class="cf-muted"><?= $e($dateLabel($r->transfer_date)) ?></span></td><td><strong><?= $e($r->fund_category ?: 'General') ?></strong><span class="cf-muted"><?= $e($r->purpose_description) ?></span></td><td class="cf-amount"><?= $money($r->amount) ?></td><td><span class="dw-status dw-status--<?= $e(strtolower($r->status)) ?>"><?= $e(($r->cancellation_action??null)==='Execute'?'Cancelled / reversed':($statusLabels[$r->status] ?? $r->status)) ?></span></td><td>
                     <?php if ($r->status === 'Rejected'): ?><span class="cf-muted"><?= $e($r->rejection_reason ?: 'Reason not recorded') ?></span>
                     <?php elseif ($r->status === 'Processing'): ?><span class="cf-muted">Legacy transfer; contact the division for reconciliation.</span>
-                    <?php elseif ($r->status === 'Completed'): ?><span class="cf-muted"><?= $r->managed_dispatch ? 'Receipt confirmed' : 'Historical completed transfer' ?></span>
+                    <?php elseif ($r->status === 'Completed'): ?><span class="cf-muted"><?= $r->managed_dispatch ? 'Completed allocation' : 'Historical completed transfer' ?></span>
                     <?php elseif (($r->cancellation_action??null)==='Execute'): ?><a class="dw-button dw-button--secondary" href="<?= ROOT ?>/clubfundcancel/index/<?= (int)$r->allocation_id ?>">Cancellation history</a><?php elseif ($r->status === 'PendingApproval'): ?><span class="cf-muted">Awaiting division review</span>
                     <?php else: ?>—<?php endif; ?>
                     <?php if ($r->status==='Completed' || (in_array($r->status,['Processing','Failed'],true) && $r->managed_dispatch)): ?><a class="dw-button dw-button--secondary" href="<?= ROOT ?>/clubfundreconcile/index/<?= (int)$r->allocation_id ?>">Evidence &amp; history</a><?php endif; ?>

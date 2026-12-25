@@ -32,6 +32,11 @@ class Divisionalvoidapproval extends Controller {
 
     public function index(): void {
         $this->requireTreasurer();
+        $this->redirect('divisionalledger/approvals');
+    }
+
+    public function workspace(): void {
+        $this->requireTreasurer();
         if (empty($_SESSION['csrf_token'])) {
             $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
         }
@@ -64,7 +69,7 @@ class Divisionalvoidapproval extends Controller {
         $this->requireTreasurer();
         if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !$this->verifyCsrf() || (int) $requestId < 1) {
             $this->setFlash('error', 'The request could not be verified. Please try again.');
-            $this->redirect('divisionalvoidapproval');
+            $this->redirect('divisionalledger/approvals');
         }
 
         $decision = (string) ($_POST['decision'] ?? '');
@@ -74,7 +79,7 @@ class Divisionalvoidapproval extends Controller {
             || $remarksLength > 1000
             || ($decision === 'reject' && $remarksLength < 5)) {
             $this->setFlash('error', 'Select a decision and provide remarks when rejecting a request.');
-            $this->redirect('divisionalvoidapproval');
+            $this->redirect('divisionalledger/approvals');
         }
 
         try {
@@ -104,7 +109,7 @@ class Divisionalvoidapproval extends Controller {
             );
         }
 
-        $this->redirect('divisionalvoidapproval');
+        $this->redirect('divisionalledger/approvals');
     }
 
     public function export(): void {

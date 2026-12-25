@@ -37,7 +37,7 @@ class ZoneAuditModel extends Model {
         return $this->single("SELECT * FROM Audit WHERE audit_id = ? LIMIT 1", [$id]);
     }
 
-    public function getDivisionReports(int $zonalId): array {
+    public function getDivisionReports(int $zonalId, ?int $year = null): array {
         $rows = $this->resultSet(
             "SELECT d.division_id, d.division_name,
                     COALESCE(SUM(CASE WHEN le.type = 'Income' AND le.status = 'Approved' THEN le.amount ELSE 0 END), 0) AS income,
@@ -45,13 +45,13 @@ class ZoneAuditModel extends Model {
                     COALESCE(SUM(CASE WHEN rf.status IN ('Open', 'ClarificationRequested') AND rf.escalated_at IS NULL THEN 1 ELSE 0 END), 0) AS open_flags
              FROM Division d
              LEFT JOIN Ledger l ON l.owner_type = 'Division' AND l.owner_id = d.division_id
-             LEFT JOIN LedgerEntry le ON le.ledger_id = l.ledger_id
+             LEFT JOIN LedgerEntry le ON le.ledger_id = l.ledger_id AND (? IS NULL OR YEAR(le.date) = ?)
              LEFT JOIN Audit a ON a.scope_level = 'Divisional' AND a.scope_id = d.division_id
              LEFT JOIN RedFlag rf ON rf.audit_id = a.audit_id
              WHERE d.zonal_id = ?
              GROUP BY d.division_id
              ORDER BY d.division_name",
-            [$zonalId]
+            [$year, $year, $zonalId]
         );
         $reports = [];
         foreach ($rows as $r) {
@@ -67,6 +67,59 @@ class ZoneAuditModel extends Model {
             ];
         }
         return $reports;
+    }
+
+    /**
+     * Financial years that have division ledger entries in this zone.
+     *
+     * @return list<int>
+     */
+    public function getDivisionReportYears(int $zonalId): array {
+        $rows = $this->resultSet(
+            "SELECT DISTINCT YEAR(le.date) AS year
+             FROM Ledger l
+             INNER JOIN LedgerEntry le ON le.ledger_id = l.ledger_id
+             INNER JOIN Division d ON d.division_id = l.owner_id
+             WHERE l.owner_type = 'Division' AND d.zonal_id = ? AND le.date IS NOT NULL
+             ORDER BY year DESC",
+            [$zonalId]
+        );
+        return array_map(static fn($r) => (int) $r->year, $rows);
+    }
+
+    /**
+     * Read-only per-division drilldown for one financial year: ledger entries,
+     * recorded audits and health flags. Null when the division is not in the zone.
+     */
+    public function getDivisionLedgerDetail(int $zonalId, int $divisionId, int $year): ?array {
+        $division = $this->single(
+            "SELECT division_id, division_name FROM Division WHERE division_id = ? AND zonal_id = ?",
+            [$divisionId, $zonalId]
+        );
+        if (!$division) {
+            return null;
+        }
+        $entries = $this->resultSet(
+            "SELECT le.entry_id, le.date, le.type, le.category, le.description, le.amount,
+                    le.status, le.reconciled, le.attachment_url
+             FROM Ledger l
+             INNER JOIN LedgerEntry le ON le.ledger_id = l.ledger_id
+             WHERE l.owner_type = 'Division' AND l.owner_id = ? AND YEAR(le.date) = ?
+             ORDER BY le.date DESC, le.entry_id DESC LIMIT 100",
+            [$divisionId, $year]
+        );
+        $audits = $this->resultSet(
+            "SELECT audit_id, audit_type, period_start, period_end, audit_status, math_check_status,
+                    expected_closing_balance, actual_closing_balance, auditor_notes
+             FROM Audit WHERE scope_level = 'Divisional' AND scope_id = ?
+             ORDER BY period_end DESC, audit_id DESC LIMIT 6",
+            [$divisionId]
+        );
+        $flags = array_values(array_filter(
+            $this->getZoneFlags($zonalId),
+            static fn($flag) => (int) ($flag->division_id ?? 0) === $divisionId
+        ));
+        return ['division' => $division, 'entries' => $entries, 'audits' => $audits, 'flags' => $flags];
     }
 
     public function getZoneFlags(int $zonalId): array {

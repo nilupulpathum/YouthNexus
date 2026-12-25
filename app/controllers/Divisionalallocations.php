@@ -58,9 +58,6 @@ class Divisionalallocations extends Controller {
             'pendingRequests' => $allocationModel->getPendingRequests($divisionId),
             'history' => $allocationModel->getHistory($divisionId),
             'incomingHistory' => $allocationModel->incomingHistory($divisionId),
-            'clubReceiptIssues' => $this->model('ClubFundAllocationModel')->issues($divisionId,true),
-            'incomingFunds' => $this->model('DivisionalReceiptModel')->incomingFunds($divisionId),
-            'receiptIssues' => $this->model('DivisionalReceiptModel')->receiptIssues('Fund',$divisionId,false),
             'categories' => $allocationModel->getCategories($divisionId),
             'clubAccounts' => $allocationModel->getAllClubVerifiedAccounts($divisionId),
             'nextReference' => ($_SESSION['divisional_dispatch_reference'] = $allocationModel->generateReference()),
@@ -72,39 +69,8 @@ class Divisionalallocations extends Controller {
         ]);
     }
 
-    public function receive($id = null): void {
-        $this->requireTreasurer();
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !$this->verifyCsrf()) {
-            $this->setFlash('error', 'The request could not be verified.');
-            $this->redirect('divisionalallocations');
-        }
-        try {
-            $this->model('DivisionalReceiptModel')->receiveFund((int)$_SESSION['division_id'], (int)$id, (int)$_SESSION['user_id'], ($_POST['actual_amount'] ?? ''), ($_POST['receipt_reference'] ?? ''));
-            $this->setFlash('success', 'Receipt confirmed. Divisional ledger has been credited.');
-        } catch (Throwable $e) {
-            error_log('Fund receipt failed: ' . $e->getMessage());
-            $this->setFlash('error', 'Receipt could not be confirmed. Check the exact bank amount, reference and unresolved issues. Report a discrepancy if needed.');
-        }
-        $this->redirect('divisionalallocations?tab=incoming');
-    }
 
-    public function reportreceiptissue($id = null): void {
-        $this->requireTreasurer(); if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !$this->verifyCsrf()) $this->redirect('divisionalallocations');
-        try { $this->model('DivisionalReceiptModel')->openReceiptIssue('Fund',(int)$_SESSION['division_id'],(int)$id,(int)$_SESSION['user_id'],($_POST['notes'] ?? '')); $this->setFlash('success','Receipt discrepancy recorded. The allocation remains uncredited.'); }
-        catch (Throwable $e) { $this->setFlash('error','Unable to record the receipt issue.'); }
-        $this->redirect('divisionalallocations?tab=incoming');
-    }
-    public function resolvereceiptissue($id = null): void {
-        $this->requireTreasurer(); if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !$this->verifyCsrf()) $this->redirect('divisionalallocations');
-        try { $this->model('DivisionalReceiptModel')->progressReceiptIssue('Fund',(int)$_SESSION['division_id'],(int)$id,(int)$_SESSION['user_id'],false,($_POST['notes'] ?? '')); $this->setFlash('success','Issue resolved. Verify the full bank receipt before approval.'); }
-        catch (Throwable $e) { $this->setFlash('error','Unable to resolve the receipt issue.'); }
-        $this->redirect('divisionalallocations?tab=issues');
-    }
 
-    public function respondclubissue($id=null): void {
-        $this->requireTreasurer();
-        $this->redirect('clubfundreconcile/index/'.(int)$id);
-    }
 
     public function create(): void {
         $this->requireTreasurer();
@@ -127,7 +93,7 @@ class Divisionalallocations extends Controller {
 
         try {
             $data['payment'] = ClubFundEvidence::payment($_POST,$_FILES,$data['transfer_date']);
-            if (ClubFundEvidence::cents($data['payment']['amount'])>ClubFundEvidence::cents($data['amount'])) throw new InvalidArgumentException('Initial recorded payment exceeds the allocation.');
+            if (ClubFundEvidence::cents($data['payment']['amount'])!==ClubFundEvidence::cents($data['amount'])) throw new InvalidArgumentException('Recorded payment must equal the allocation.');
             $divisionId = (int) $_SESSION['division_id'];
             $ledger = $this->model('DivisionalLedgerModel')->ensureDivisionLedger($divisionId);
             $model = $this->model('DivisionalAllocationModel');
@@ -144,7 +110,7 @@ class Divisionalallocations extends Controller {
                 $data
             );
             unset($_SESSION['divisional_dispatch_reference']);
-            $this->setFlash('success', 'Disbursement recorded; approved amount committed. Awaiting club receipt.');
+            $this->setFlash('success', 'Disbursement recorded; both ledgers updated.');
         } catch (Throwable $exception) {
             $allowed = [
                 'The division ledger does not have enough funds for this allocation.',
@@ -190,7 +156,7 @@ class Divisionalallocations extends Controller {
                     (int)($_POST['recipient_bank_account_id'] ?? 0),
                     $payment
                 );
-                $this->setFlash('success', 'Request approved; disbursement recorded. Awaiting club receipt.');
+                $this->setFlash('success', 'Request approved; both ledgers updated.');
             } else {
                 $reason = $_POST['rejection_reason'] ?? '';
                 if (!is_string($reason)) throw new InvalidArgumentException('Enter a rejection reason (maximum 500 bytes).');

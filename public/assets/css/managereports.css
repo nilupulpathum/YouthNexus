@@ -118,97 +118,148 @@
 .rpt-clear-link { font-size: 13px; color: #1e5eff; font-weight: 600; text-decoration: none; }
 .rpt-clear-link:hover { text-decoration: underline; }
 
-/* ── Report cards grid ─────────────────────────────────────── */
+/* ── Report cards grid (family pattern: auto-fill, like .me-events-grid) ── */
 .rpt-cards {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
     gap: 20px;
 }
-@media (max-width: 1100px) { .rpt-cards { grid-template-columns: repeat(2, 1fr); } }
-@media (max-width: 680px)  { .rpt-cards { grid-template-columns: 1fr; } }
 
+/* ── Report card — mirrors .me-event-card (manageevents.css 428-449) ── */
 .rpt-card {
     background: #fff;
-    border: 1px solid #e9eaee;
-    border-radius: 14px;
+    border: 1px solid var(--db-border);
+    border-radius: var(--db-radius-lg);
     padding: 20px;
-    box-shadow: 0 1px 3px rgba(15,23,42,.05);
-    transition: box-shadow .15s, transform .15s;
-}
-.rpt-card:hover { box-shadow: 0 4px 16px rgba(15,23,42,.10); transform: translateY(-2px); }
-
-.rpt-card__top {
     display: flex;
+    flex-direction: column;
     justify-content: space-between;
-    align-items: flex-start;
+    box-shadow: 0 2px 8px rgba(18, 20, 26, 0.03);
+    transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    position: relative;
+    min-width: 0;
 }
-.rpt-card__icon {
-    width: 42px;
-    height: 42px;
-    border-radius: 10px;
+
+.rpt-card:hover {
+    transform: translateY(-2px);
+    border-color: #cbd5e1;
+    box-shadow: 0 6px 16px rgba(18, 20, 26, 0.06);
+}
+
+/* Header: badge group left + format badge right (mirrors .me-card-header) */
+.rpt-card__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.rpt-card__badges {
     display: flex;
     align-items: center;
-    justify-content: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+/* Badges (mirrors .me-badge + variants; base = neutral grey fallback) */
+.rpt-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 9px;
+    border-radius: 9999px;
+    line-height: 1;
+    letter-spacing: 0.2px;
+    background: #f3f4f6;
+    color: #374151;
+    border: 1px solid #e5e7eb;
+}
+
+.rpt-badge--national {
+    background: linear-gradient(135deg, #4338ca 0%, #6d28d9 100%);
+    color: #ffffff;
+    border: 1px solid rgba(109, 40, 217, 0.3);
+    box-shadow: 0 1px 3px rgba(79, 70, 229, 0.25);
+}
+
+.rpt-badge--zonal      { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+.rpt-badge--divisional { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+
+/* Format badges — palette lifted from me-badge-status-* / me-badge-* variants */
+.rpt-badge--pdf      { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+.rpt-badge--csv      { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+.rpt-badge--onscreen { background: #f5f3ff; color: #6d28d9; border: 1px solid #ddd6fe; }
+
+.rpt-card__body { flex: 1; }
+
+.rpt-card__title {
+    margin: 0 0 8px;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--db-text-dark);
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.rpt-card__chip {
+    display: inline-block;
+    background: #f1f5f9;
+    color: #475569;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 6px;
+    margin-bottom: 12px;
+}
+
+.rpt-card__meta {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.rpt-meta-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    color: var(--db-text-grey);
+}
+
+.rpt-meta-item svg {
+    width: 15px;
+    height: 15px;
+    color: #94a3b8;
     flex-shrink: 0;
 }
-.rpt-card__badge {
-    font-size: 10.5px;
-    font-weight: 700;
-    letter-spacing: .5px;
-    padding: 4px 11px;
-    border-radius: 999px;
-    text-transform: uppercase;
-}
-.rpt-card__category {
-    margin-top: 14px;
-    font-size: 10.5px;
-    font-weight: 700;
-    letter-spacing: .9px;
-    color: #94a3b8;
-    text-transform: uppercase;
-}
-.rpt-card__title {
-    margin-top: 3px;
-    font-size: 15px;
-    font-weight: 700;
-    color: #0f172a;
-    line-height: 1.35;
-}
-.rpt-card__desc {
-    margin-top: 3px;
-    font-size: 12.5px;
-    color: #64748b;
-}
-.rpt-card__foot {
-    margin-top: 16px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-}
-.rpt-card__date {
-    font-size: 12.5px;
-    color: #94a3b8;
-}
-.rpt-view-btn {
-    border: 1px solid #e2e8f0;
-    border-radius: 7px;
-    padding: 6px 16px;
-    font-size: 13px;
-    font-weight: 600;
-    background: #fff;
-    color: #0f172a;
-    cursor: pointer;
-    text-decoration: none;
-    transition: background .12s;
-}
-.rpt-view-btn:hover { background: #f4f5f7; }
 
-/* ── Empty state ───────────────────────────────────────────── */
+.rpt-card__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 14px;
+    border-top: 1px solid var(--db-border);
+    margin-top: 6px;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.rpt-card__author { font-size: 11.5px; color: var(--db-text-grey); }
+
+/* View button: the shared .db-view-button (dashboard.css 723-770) supplies
+   the complete family style, including the "→" arrow and hover lift. No
+   rpt-* button rules are declared here on purpose. */
+
+/* ── Empty state (family pattern: .me-empty-state) ─────────── */
 .rpt-empty-box {
     background: #fff;
-    border: 1.5px dashed #d1d5db;
-    border-radius: 14px;
-    padding: 48px 40px;
+    border: 1px dashed #cbd5e1;
+    border-radius: var(--db-radius-lg);
+    padding: 50px 24px;
     text-align: center;
     color: #6b7280;
     font-size: 14px;
@@ -216,7 +267,22 @@
     display: flex;
     flex-direction: column;
     align-items: center;
+    margin: 20px 0;
 }
+
+.rpt-empty-icon {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: #f1f5f9;
+    color: #94a3b8;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 16px;
+}
+
+.rpt-empty-hint { font-size: 13px; color: #9ca3af; }
 
 /* ============================================================
    CREATE FORM (Phase 1 modal card style)

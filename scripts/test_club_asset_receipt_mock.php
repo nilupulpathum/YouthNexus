@@ -38,7 +38,7 @@ class MockAssetPDO66 extends PDO {
         if(str_starts_with($sql,'UPDATE AssetStock SET quantity = quantity +')){$this->divisionStock+=$p[0];return [[],1];}
         if(str_starts_with($sql,'SELECT stock_id, quantity FROM AssetStock'))return [$p===[5,1]?[(object)['stock_id'=>1,'quantity'=>$this->divisionStock]]:[],0];
         if(str_starts_with($sql,'UPDATE AssetStock SET quantity = quantity -')){$this->divisionStock-=$p[0];return [[],1];}
-        if(str_starts_with($sql,'INSERT INTO AssetTransfer')){[$item,$from,$to,$q,$date,$user,$notes]=$p;$this->last=count($this->transfers)+1;$this->transfers[$this->last]=(object)['transfer_id'=>$this->last,'catalog_item_id'=>$item,'from_owner_id'=>$from,'to_owner_id'=>$to,'quantity'=>$q,'transfer_date'=>$date,'transferred_by'=>$user,'status'=>'In-Transit','club_status'=>'Active','notes'=>$notes];return [[],1];}
+        if(str_starts_with($sql,'INSERT INTO AssetTransfer')){[$item,$from,$to,$q,$date,$user,$notes]=$p;$this->last=count($this->transfers)+1;$this->transfers[$this->last]=(object)['transfer_id'=>$this->last,'catalog_item_id'=>$item,'from_owner_id'=>$from,'to_owner_id'=>$to,'quantity'=>$q,'transfer_date'=>$date,'transferred_by'=>$user,'status'=>str_contains($sql,"'Completed'")?'Completed':'In-Transit','club_status'=>'Active','notes'=>$notes];return [[],1];}
         if(str_starts_with($sql,'INSERT INTO clubassetreceiptevent')){
             $keys=['transfer_id','actor_user_id','event_type','quantity','previous_received','related_event_id','request_id','dispatch_token','dispatch_marker','reason_code','verified_date','notes','evidence_mime','evidence_hash','evidence_size','evidence_data'];
             $row=(object)array_combine($keys,$p);foreach($this->events as $e){foreach(['dispatch_token','dispatch_marker','request_id','related_event_id'] as $key)if($row->$key!==null&&$row->$key===$e->$key)throw new PDOException('Duplicate event');if($row->previous_received!==null&&$row->transfer_id===$e->transfer_id&&$row->previous_received===$e->previous_received)throw new PDOException('Duplicate batch');}
@@ -70,8 +70,23 @@ $n=0;function ok($v,$label){global $n;if(!$v)throw new RuntimeException('FAIL '.
 function denied($fn,$label){try{$fn();}catch(InvalidArgumentException|RuntimeException|PDOException $e){ok(true,$label);return;}throw new RuntimeException('FAIL allowed '.$label);}
 function state66($id=1){global $m;return $m->details($id,9,2,'ClubTreasurer')['state'];}
 function action66($type,$qty=null,$reason='',$id=1,$version=null){global $m,$proof;$sender=$type==='Response';$m->update($id,$sender?23:9,$sender?1:2,$sender?'DivisionalTreasurer':'ClubTreasurer',$version??state66($id)['version'],$type,$qty,$reason,date('Y-m-d'),'Synthetic physical evidence',$proof);}
+// Seed an already-dispatched historical record. New application dispatches no
+// longer create In-Transit transfers, so those are not valid setup for this suite.
+function seedLegacyDispatch66(int $qty,string $token,?int $request=null): int {
+    global $p,$proof;
+    $p->beginTransaction();
+    try {
+        if($qty<1||$p->divisionStock<$qty)throw new LogicException('Invalid historical fixture');
+        $p->divisionStock-=$qty;
+        $id=count($p->transfers)+1;
+        $p->transfers[$id]=(object)['transfer_id'=>$id,'catalog_item_id'=>5,'from_owner_id'=>1,'to_owner_id'=>2,'quantity'=>$qty,'transfer_date'=>date('Y-m-d'),'transferred_by'=>23,'status'=>'In-Transit','club_status'=>'Active','notes'=>'Synthetic historical dispatch'];
+        ClubAssetReceiptModel::recordDispatch($p,$id,23,$qty,$request,$token,'Synthetic historical dispatch',$proof);
+        if($request!==null)$p->requests[$request]->status='Approved';
+        $p->commit();return $id;
+    } catch(Throwable $e) {if($p->inTransaction())$p->rollBack();throw $e;}
+}
 $token=str_repeat('a',64);
-$d->transferToClub(1,5,2,20,23,'Synthetic dispatch',$token,$proof);ok($p->divisionStock===80&&$p->clubStock===10&&$p->transfers[1]->status==='In-Transit'&&count($p->events)===1,'dispatch deducts sender only');
+seedLegacyDispatch66(20,$token);ok($p->divisionStock===80&&$p->clubStock===10&&$p->transfers[1]->status==='In-Transit'&&count($p->events)===1,'historical sender-only dispatch fixture');
 denied(fn()=>$d->transferToClub(1,5,2,20,23,'Duplicate',$token,$proof),'duplicate dispatch blocked');ok($p->divisionStock===80&&count($p->transfers)===1,'duplicate rollback intact');
 denied(fn()=>$d->transferToClub(1,5,2,81,23,'Too much',str_repeat('b',64),$proof),'insufficient stock');
 denied(fn()=>$d->transferToClub(1,5,2,1,24,'Wrong actor',str_repeat('b',64),$proof),'invalid sender assignment');
@@ -92,10 +107,10 @@ denied(fn()=>action66('Receipt',5,'',1,$v),'completed receipt cannot replay');
 ok($m->evidence(1,1,9,2,'ClubTreasurer')->evidence_hash===$proof['hash'],'evidence integrity and scope');
 denied(fn()=>$m->evidence(1,1,19,99,'ClubTreasurer'),'cross-scope evidence denied');
 $p->requests[10]=(object)['status'=>'Pending','catalog_item_id'=>5,'requester_id'=>2,'quantity'=>3,'club_name'=>'Synthetic Club','requested_by'=>9];
-$d->decideClubRequest(1,10,23,'approve','Synthetic request',$proof);ok($p->requests[10]->status==='Approved'&&$p->divisionStock===77&&$p->clubStock===30&&state66(2)['remaining']===3,'approved request dispatches without credit');
+seedLegacyDispatch66(3,hash('sha256','request:10'),10);ok($p->requests[10]->status==='Approved'&&$p->divisionStock===77&&$p->clubStock===30&&state66(2)['remaining']===3,'historical approved request awaiting receipt');
 denied(fn()=>$d->decideClubRequest(1,10,23,'approve','Retry',$proof),'request replay denied');
 action66('Receipt',3,'',2);ok($p->clubStock===33&&$p->transfers[2]->status==='Completed','approved request receipt works');
 $p->requests[11]=(object)['status'=>'Pending','catalog_item_id'=>5,'requester_id'=>2,'quantity'=>4,'club_name'=>'Synthetic Club','requested_by'=>9];
 $d->decideClubRequest(1,11,23,'reject','Synthetic rejection');ok($p->requests[11]->status==='Rejected'&&$p->divisionStock===77&&count($p->transfers)===2,'rejected request moves no stock');
-$p->failAudit=true;denied(fn()=>$d->transferToClub(1,5,2,2,23,'Failure',str_repeat('c',64),$proof),'dispatch audit failure');$p->failAudit=false;ok($p->divisionStock===77&&count($p->transfers)===2,'dispatch rollback intact');
-echo "$n mock model tests passed. No MariaDB or email accessed.\n";
+$p->failAudit=true;denied(fn()=>$d->transferToClub(1,5,2,2,23,'Failure',str_repeat('c',64),$proof),'dispatch audit failure');$p->failAudit=false;ok($p->divisionStock===77&&count($p->transfers)===2,'current dispatch rollback intact');
+echo "$n historical receipt and shared dispatch mock checks passed. No MariaDB or email accessed.\n";

@@ -3,6 +3,7 @@ require_once __DIR__.'/../core/ClubAssetCancellationRules.php';
 class Clubassetcancel extends Controller {
     private function actor(): array {
         if (empty($_SESSION['user_id'])) $this->redirect('auth/signin');
+        if (str_starts_with($_SESSION['user_role'] ?? '', 'Divisional')) { http_response_code(410); exit('Cancellation workflow retired.'); }
         $role=$_SESSION['user_role']??''; $division=(int)($_SESSION['division_id']??0);
         if (!in_array($role,['DivisionalTreasurer','DivisionalCoordinator'],true) || $division<1) { http_response_code(403); exit('Access denied.'); }
         return [(int)$_SESSION['user_id'],$division,$role];
@@ -20,17 +21,8 @@ class Clubassetcancel extends Controller {
         $this->view('clubassetcancel/index',$data+compact('role','flash','user')+['csrfToken'=>$_SESSION['csrf_token']]);
     }
     public function update($id=null): void {
-        [$user,$division,$role]=$this->actor(); $token=$_POST['csrf_token']??null; $expected=$_SESSION['csrf_token']??null;
-        if (($_SERVER['REQUEST_METHOD']??'')!=='POST' || !is_string($token) || $token==='' || !is_string($expected) || !hash_equals($expected,$token)) { http_response_code(403); exit('Invalid request.'); }
-        try { $id=$this->number($id); } catch(Throwable $e) { http_response_code(404); exit('Transfer not found.'); }
-        try {
-            $in=static fn($k)=>ClubFundEvidence::input($_POST,$k); $action=$in('action');
-            if (!in_array($action,$role==='DivisionalCoordinator'?['Approve','Reject']:['Request','Withdraw','Execute'],true)) throw new RuntimeException('Action not allowed for your role.');
-            $proof=in_array($action,['Request','Execute'],true)?ClubFundEvidence::upload($_FILES['evidence']??null):null;
-            $this->model('ClubAssetCancellationModel')->update($id,$user,$division,$role,$this->number($in('version'),0),$this->number($in('receipt_version')),$action,$in('notes'),$proof,$in('attested')==='1');
-            $_SESSION['asset_cancellation_flash']=['type'=>'success','message'=>$action==='Execute'?'Transfer cancelled. Divisional stock restored once; original history retained.':ClubAssetCancellationRules::label($action).'. No stock changed.'];
-        } catch(Throwable $e) { error_log('Asset cancellation update: '.$e->getMessage()); $_SESSION['asset_cancellation_flash']=['type'=>'error','message'=>$e instanceof InvalidArgumentException || ($e instanceof RuntimeException && !($e instanceof PDOException))?$e->getMessage():'Unable to save deletion action. No partial transaction was committed.']; }
-        $this->redirect('clubassetcancel/index/'.$id);
+        $this->actor();
+        http_response_code(410); exit('Cancellation workflow retired. Historical records are retained.');
     }
     public function evidence($id=null,$event=null,$kind=null): void {
         [$user,$division,$role]=$this->actor();

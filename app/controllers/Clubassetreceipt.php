@@ -26,26 +26,8 @@ class Clubassetreceipt extends Controller {
         $this->view('clubassetreceipt/index',$data+compact('role','flash')+['csrfToken'=>$_SESSION['csrf_token']]);
     }
     public function update($id=null): void {
-        [$user,$scope,$role]=$this->actor(); $id=$this->id($id);
-        $token=$_POST['csrf_token']??null; $expected=$_SESSION['csrf_token']??null;
-        if (($_SERVER['REQUEST_METHOD']??'')!=='POST' || !is_string($token) || $token==='' || !is_string($expected) || !hash_equals($expected,$token)) { http_response_code(403); exit('Invalid request. Refresh the form and check evidence size.'); }
-        try {
-            $in=static fn($key)=>ClubFundEvidence::input($_POST,$key);
-            $type=$in('action');
-            if (($role==='DivisionalTreasurer' && $type!=='Response') || ($role==='ClubTreasurer' && !in_array($type,['Observation','Reject','Accept','Receipt'],true)) || !in_array($role,['DivisionalTreasurer','ClubTreasurer'],true)) throw new RuntimeException('Action not allowed for your role.');
-            $m=$this->receiptModel(); $data=$m->details($id,$user,$scope,$role);
-            if (!$data['state'] || $data['transfer']->status!=='In-Transit') throw new RuntimeException('This delivery is not awaiting receipt.');
-            $version=filter_var($in('version'),FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
-            if ($version===false) throw new InvalidArgumentException('Refresh this delivery.');
-            if ($in('attested')!=='1') throw new InvalidArgumentException('Confirm that the evidence and physical verification are accurate.');
-            $qty=$type==='Response'?null:ClubAssetReceiptRules::quantity($in('quantity'),in_array($type,['Observation','Reject'],true));
-            $m->update($id,$user,$scope,$role,$version,$type,$qty,$in('reason'),$in('verified_date'),$in('notes'),ClubFundEvidence::upload($_FILES['evidence']??null));
-            $_SESSION['club_asset_receipt_flash']=['type'=>'success','message'=>$type==='Receipt'?'Receipt confirmed. Only this verified batch was credited.':'Evidence and decision saved. No inventory credit was made.'];
-        } catch (Throwable $e) {
-            error_log('Club asset receipt update: '.$e->getMessage());
-            $_SESSION['club_asset_receipt_flash']=['type'=>'error','message'=>$e instanceof InvalidArgumentException || ($e instanceof RuntimeException && !($e instanceof PDOException))?$e->getMessage():'Unable to save delivery. No partial transaction was committed.'];
-        }
-        $this->redirect('clubassetreceipt/index/'.$id);
+        $this->actor();
+        http_response_code(410); exit('Receipt workflow retired for divisional transfers. Historical evidence is retained.');
     }
     public function evidence($id=null,$event=null): void {
         [$user,$scope,$role]=$this->actor(); $id=$this->id($id); $event=$this->id($event);

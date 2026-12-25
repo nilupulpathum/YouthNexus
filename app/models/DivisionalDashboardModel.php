@@ -247,6 +247,13 @@ class DivisionalDashboardModel extends Model {
     }
 
     public function getAuditReminders(int $divisionId): array {
+        if ($this->single("SELECT 1 AS present FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='clubaudit'")) {
+            return $this->resultSet("SELECT c.club_id,c.club_name,a.audit_id,'Receipt review' AS audit_type,a.status AS audit_status,a.period_end,a.created_at AS initiated_at,0 AS open_flags
+                FROM Club c JOIN Ledger l ON l.owner_type='Club' AND l.owner_id=c.club_id AND l.status='Active'
+                LEFT JOIN clubaudit a ON a.audit_id=(SELECT x.audit_id FROM clubaudit x WHERE x.club_id=c.club_id AND x.division_id=c.division_id ORDER BY x.audit_id DESC LIMIT 1)
+                WHERE c.division_id=? AND c.status IN ('Active','Flagged') AND (a.audit_id IS NULL OR a.status IN ('InProgress','Returned','AwaitingReview','Cancelled'))
+                ORDER BY CASE a.status WHEN 'Returned' THEN 0 WHEN 'InProgress' THEN 1 WHEN 'AwaitingReview' THEN 2 ELSE 3 END,c.club_name LIMIT 5",[$divisionId]);
+        }
         return $this->resultSet(
             "SELECT c.club_id, c.club_name, latest.audit_id, latest.audit_type,
                     latest.audit_status, latest.period_end, latest.initiated_at,

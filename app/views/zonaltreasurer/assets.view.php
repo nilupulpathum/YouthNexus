@@ -48,7 +48,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
     </div>
 
     <section class="dw-panel" aria-labelledby="dispatch-assets-title">
-      <header class="dw-panel__header"><div><h2 id="dispatch-assets-title">Dispatch Assets to Division</h2><p>Dispatch deducts zonal stock; the division must confirm receipt before its inventory increases.</p></div></header>
+      <header class="dw-panel__header"><div><h2 id="dispatch-assets-title">Dispatch Assets to Division</h2><p>Dispatch updates zonal and divisional inventory together.</p></div></header>
       <form method="post" action="<?= ROOT ?>/zonaltreasurer/dispatchasset" class="dw-filter-panel" onsubmit="return confirm('Dispatch the selected quantity to this division?');">
         <input type="hidden" name="csrf_token" value="<?= $e($csrf_token) ?>">
         <div class="dw-filter-grid">
@@ -61,11 +61,11 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
       <header class="dw-panel__header"><div><h2>Pending Division Requests</h2><p>Approve and dispatch the requested quantity.</p></div></header>
       <?php if (!$divisionRequests): ?><p>No pending requests.</p><?php else: ?>
       <div class="dw-table-wrap"><table class="dw-table"><thead><tr><th>Request</th><th>Division</th><th>Asset</th><th>Quantity</th><th>Reason</th><th>Action</th></tr></thead><tbody>
-      <?php foreach ($divisionRequests as $r): ?><tr><td>AR-<?= (int)$r->asset_request_id ?></td><td><?= $e($r->division_name) ?></td><td><?= $e($r->item_name) ?></td><td><?= (int)$r->quantity ?></td><td><?= $e($r->reason) ?></td><td><form method="post" action="<?= ROOT ?>/zonaltreasurer/dispatchasset" onsubmit="return confirm('Approve this request and dispatch its full quantity?');"><input type="hidden" name="csrf_token" value="<?= $e($csrf_token) ?>"><input type="hidden" name="request_id" value="<?= (int)$r->asset_request_id ?>"><input type="hidden" name="division_id" value="<?= (int)$r->requester_id ?>"><input type="hidden" name="catalog_item_id" value="<?= (int)$r->catalog_item_id ?>"><input type="hidden" name="quantity" value="<?= (int)$r->quantity ?>"><button class="dw-button dw-button--primary" type="submit">Approve &amp; dispatch</button></form></td></tr><?php endforeach; ?>
+      <?php foreach ($divisionRequests as $r): ?><tr><td>AR-<?= (int)$r->asset_request_id ?></td><td><?= $e($r->division_name) ?></td><td><?= $e($r->item_name) ?></td><td><?= (int)$r->quantity ?></td><td><?= $e($r->reason) ?></td><td><form method="post" action="<?= ROOT ?>/zonaltreasurer/dispatchasset" onsubmit="return confirm('Approve this request and dispatch its full quantity?');"><input type="hidden" name="csrf_token" value="<?= $e($csrf_token) ?>"><input type="hidden" name="request_id" value="<?= (int)$r->asset_request_id ?>"><input type="hidden" name="division_id" value="<?= (int)$r->requester_id ?>"><input type="hidden" name="catalog_item_id" value="<?= (int)$r->catalog_item_id ?>"><input type="hidden" name="quantity" value="<?= (int)$r->quantity ?>"><button class="dw-button dw-button--primary" type="submit">Approve &amp; dispatch</button></form><button class="dw-button dw-button--secondary" type="button" data-reject-request="<?= (int)$r->asset_request_id ?>" data-reject-ref="AR-<?= (int)$r->asset_request_id ?>" data-modal-open="reject-asset-request">Reject</button></td></tr><?php endforeach; ?>
       </tbody></table></div><?php endif; ?>
     </section>
 
-    <section class="dw-panel"><header class="dw-panel__header"><div><h2>Dispatched assets awaiting receipt</h2><p>Monitor received batches and remaining quantities.</p></div></header>
+    <section class="dw-panel"><header class="dw-panel__header"><div><h2>Legacy dispatches awaiting receipt</h2><p>Monitor received batches and remaining quantities.</p></div></header>
     <?php if (!$outgoingDispatches): ?><p>No outstanding dispatches.</p><?php else: ?><div class="dw-table-wrap"><table class="dw-table"><thead><tr><th>Reference</th><th>Division</th><th>Asset</th><th>Dispatched</th><th>Received</th><th>Remaining</th><th>Status</th></tr></thead><tbody><?php foreach ($outgoingDispatches as $dispatch): ?><tr><td>TRF-<?= (int)$dispatch->transfer_id ?></td><td><?= $e($dispatch->division_name) ?></td><td><?= $e($dispatch->item_name) ?></td><td><?= (int)$dispatch->quantity ?></td><td><?= (int)$dispatch->received_quantity ?></td><td><?= (int)$dispatch->quantity-(int)$dispatch->received_quantity ?></td><td><?= $dispatch->held ? 'Held — receipt issue' : 'In transit' ?></td></tr><?php endforeach; ?></tbody></table></div><?php endif; ?></section>
     <?php $issueSender=true; $issueRoute='zonaltreasurer/respondreceiptissue'; $issueToken=$csrf_token; require __DIR__.'/../partials/divisional/receipt-issues.view.php'; ?>
     <form method="get" action="<?= ROOT ?>/zonaltreasurer/assets" class="dw-filter-panel" role="search" aria-label="Filter zonal assets">
@@ -81,7 +81,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
             </div>
             <div class="dw-field">
                 <label for="zonal-asset-status">Status</label>
-                <select id="zonal-asset-status" name="status"><option value="">All statuses</option><option value="available" <?= $status === 'available' ? 'selected' : '' ?>>Available</option></select>
+                <select id="zonal-asset-status" name="status"><option value="">All statuses</option><option value="available" <?= $status === 'available' ? 'selected' : '' ?>>Available</option><option value="low-stock" <?= $status === 'low-stock' ? 'selected' : '' ?>>Low stock</option></select>
             </div>
         </div>
         <div class="dw-filter-actions">
@@ -171,6 +171,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                         <th>Category</th>
                         <th>SKU</th>
                         <th>Qty</th>
+                        <th>Threshold</th>
                         <th>Unit</th>
                         <th>Status</th>
                         <th>Action</th>
@@ -182,7 +183,8 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                             <td><strong><?= $e($asset['name']) ?></strong></td>
                             <td><?= $e($asset['category']) ?></td>
                             <td><?= $e($asset['sku']) ?></td>
-                            <td><?= (int) $asset['quantity'] ?></td>
+                            <td><?= (int) $asset['quantity'] ?><?php if (!empty($asset['low_stock'])): ?> <span class="dw-status dw-status--at-risk" title="Below the required zonal threshold">Low</span><?php endif; ?></td>
+                            <td><?= (int) $asset['threshold'] ?></td>
                             <td><?= $e($asset['unit']) ?></td>
                             <td><?php $status = $asset['status']; require __DIR__ . '/../partials/divisional/status-pill.view.php'; ?></td>
                             <td>
@@ -413,6 +415,30 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
             <button type="submit" class="dw-button dw-button--primary" form="asset-delete-form">Delete stock record</button>
         </footer>
     </div>
+</div>
+
+<div id="reject-asset-request" class="dw-modal" role="dialog" aria-modal="true" aria-labelledby="reject-request-title" aria-hidden="true" hidden>
+    <div class="dw-modal__backdrop" data-modal-close></div>
+    <form class="dw-modal__dialog" method="post" action="<?= ROOT ?>/zonaltreasurer/rejectrequest">
+        <input type="hidden" name="csrf_token" value="<?= $e($csrf_token) ?>">
+        <input type="hidden" name="request_id" data-reject-id>
+        <header class="dw-modal__header">
+            <div><p>Zonal Treasurer action</p><h2 id="reject-request-title">Reject division request</h2></div>
+            <button type="button" class="dw-modal__close" data-modal-close aria-label="Close"><?= yn_icon('close') ?></button>
+        </header>
+        <div class="dw-modal__body">
+            <p class="dw-field--span-2 dw-muted-copy" data-reject-name></p>
+            <div class="dw-field dw-field--span-2">
+                <label for="reject-request-remarks">Remarks (required)</label>
+                <textarea id="reject-request-remarks" name="remarks" rows="4" maxlength="1000" required></textarea>
+            </div>
+            <div class="dw-alert dw-alert--warning dw-field--span-2"><?= yn_icon('info') ?><span>The division sees the rejection and your remarks on the request. No stock is moved.</span></div>
+        </div>
+        <footer class="dw-modal__footer">
+            <button type="button" class="dw-button dw-button--secondary" data-modal-close>Cancel</button>
+            <button type="submit" class="dw-button dw-button--primary">Reject request</button>
+        </footer>
+    </form>
 </div>
 
 <?php require __DIR__ . '/../layouts/dashboard-end.view.php'; ?>
