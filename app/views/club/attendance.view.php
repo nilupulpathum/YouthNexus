@@ -63,6 +63,14 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
             </header>
 
             <div class="dw-panel__body">
+                <?php if (empty($attendanceEvents)): ?>
+                    <?php
+                    $emptyTitle = 'No markable events yet';
+                    $emptyMessage = 'Approved or completed club events will appear here for attendance marking.';
+                    $emptyVisible = true;
+                    require __DIR__ . '/../partials/divisional/empty-state.view.php';
+                    ?>
+                <?php else: ?>
                 <div class="dw-field">
                     <label for="att-event">Event</label>
                     <select id="att-event">
@@ -71,6 +79,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                         <?php endforeach; ?>
                     </select>
                 </div>
+                <?php endif; ?>
             </div>
 
             <hr aria-hidden="true">
@@ -212,6 +221,12 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                     </article>
                 <?php endforeach; ?>
             </div>
+            <?php
+            $emptyTitle = 'No attendance recorded yet';
+            $emptyMessage = 'Your attendance records for club events will appear here once marked by the secretary.';
+            $emptyVisible = count($mySummary['history'] ?? []) === 0;
+            require __DIR__ . '/../partials/divisional/empty-state.view.php';
+            ?>
         </section>
     <?php endif; ?>
 </section>

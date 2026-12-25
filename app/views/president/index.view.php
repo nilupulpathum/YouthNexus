@@ -295,13 +295,6 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                     <input type="hidden" name="csrf_token" value="<?= $e($csrf_token ?? '') ?>">
                     <input type="hidden" id="mr-member-id" name="member_id" value="">
                     <div class="dw-field">
-                        <label for="mr-result">Review result</label>
-                        <select id="mr-result" name="result">
-                            <option value="approve">Approve member</option>
-                            <option value="reject">Reject application</option>
-                        </select>
-                    </div>
-                    <div class="dw-field">
                         <label for="mr-remarks">Decision note (required if rejecting)</label>
                         <textarea id="mr-remarks" name="remarks" rows="3" placeholder="Reason for this decision..."></textarea>
                     </div>
@@ -309,12 +302,13 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                 </form>
                 <div role="note">
                     <strong>What happens next</strong>
-                    <p>Approving adds them as a General Member of the club. Rejecting discards the application with your note.</p>
+                    <p id="mr-impact">Approving adds them as a General Member of the club. Rejecting discards the application with your note.</p>
                 </div>
             </div>
             <footer class="dw-modal__footer">
                 <button type="button" class="dw-button dw-button--secondary" data-modal-close>Cancel</button>
-                <button type="submit" class="dw-button dw-button--primary" form="president-review-form">Confirm &amp; submit decision</button>
+                <button type="submit" class="dw-button dw-button--secondary" form="president-review-form" name="result" value="reject" data-review-action="reject">Reject application</button>
+                <button type="submit" class="dw-button dw-button--primary" form="president-review-form" name="result" value="approve" data-review-action="approve">Approve member</button>
             </footer>
         </div>
     </div>

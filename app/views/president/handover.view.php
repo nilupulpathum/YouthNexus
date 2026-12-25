@@ -116,6 +116,12 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                 </tbody>
             </table>
         </div>
+        <?php
+        $emptyTitle = 'No club assets on record';
+        $emptyMessage = 'Your club has no inventory items to verify before handover.';
+        $emptyVisible = count($freezeAssets) === 0;
+        require __DIR__ . '/../partials/divisional/empty-state.view.php';
+        ?>
 
         <div class="dw-panel__body">
             <div class="dw-alert dw-alert--error" id="handover-error" role="alert" hidden></div>

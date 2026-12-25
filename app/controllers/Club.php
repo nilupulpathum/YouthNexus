@@ -736,6 +736,7 @@ class Club extends Controller {
         $remark = substr(trim($_POST['remark'] ?? ''), 0, 500);
 
         $entries = [];
+        $csvSkipped = 0;
         if (!empty($_FILES['csv']['tmp_name']) && $_FILES['csv']['error'] === UPLOAD_ERR_OK) {
             if ((int) ($_FILES['csv']['size'] ?? 0) > 5242880) {
                 $this->setFlash('error', 'The attendance sheet must be no larger than 5 MB.');
@@ -748,11 +749,13 @@ class Club extends Controller {
                 $this->setFlash('error', 'Upload a CSV file for the attendance sheet.');
                 $this->redirect('club/attendance');
             }
-            $entries = $this->parseAttendanceCsv($_FILES['csv']['tmp_name'], $clubId);
-            if ($entries === null) {
+            $parsed = $this->parseAttendanceCsv($_FILES['csv']['tmp_name'], $clubId);
+            if ($parsed === null) {
                 $this->setFlash('error', 'Could not read the CSV file.');
                 $this->redirect('club/attendance');
             }
+            $entries = $parsed['entries'];
+            $csvSkipped = (int) ($parsed['skipped'] ?? 0);
         } else {
             $memberId = (int) ($_POST['single_member'] ?? 0);
             $status = $_POST['single_status'] ?? '';
@@ -764,7 +767,7 @@ class Club extends Controller {
         }
 
         $saved = 0;
-        $skipped = 0;
+        $skipped = $csvSkipped;
         foreach ($entries as $entry) {
             if ($attModel->saveClubAttendance($clubId, $eventId, (int) $entry['id'], $entry['status'], $in, $out, $remark ?: null, (int) $_SESSION['user_id'])) {
                 $saved++;
@@ -776,7 +779,7 @@ class Club extends Controller {
         $this->model('AuditLogModel')->log($_SESSION['user_id'], 'SAVE_ATTENDANCE', 'Event', $eventId, "Saved {$saved} record(s), skipped {$skipped}");
         $msg = "Saved {$saved} attendance record(s).";
         if ($skipped > 0) {
-            $msg .= " {$skipped} unmatched.";
+            $msg .= " {$skipped} unmatched or invalid row(s) skipped.";
         }
         $this->setFlash($saved > 0 ? 'success' : 'error', $msg);
         $this->redirect('club/attendance');
@@ -853,6 +856,8 @@ class Club extends Controller {
 
         $roster = [];
         $present = 0;
+        $absent = 0;
+        $unmarked = 0;
         $recorded = 0;
         foreach ($attModel->getClubEventRoster($clubId, (int) $event->event_id) as $r) {
             $st = $r->att_status ?? 'Unmarked';
@@ -861,14 +866,19 @@ class Club extends Controller {
                 $recorded++;
                 if ($isPresent) {
                     $present++;
+                } else {
+                    $absent++;
                 }
+            } else {
+                $unmarked++;
             }
             $roster[] = [
-                'name'      => trim(($r->first_name ?? '') . ' ' . ($r->last_name ?? '')),
-                'status'    => $st,
-                'check_in'  => $st === 'Unmarked' ? '—' : (string) ($r->check_in_time ?? '—'),
-                'check_out' => $st === 'Unmarked' ? '—' : (string) ($r->check_out_time ?? '—'),
-                'remark'    => (string) ($r->remark ?? '—'),
+                'name'       => trim(($r->first_name ?? '') . ' ' . ($r->last_name ?? '')),
+                'status'     => $st,
+                'status_key' => strtolower($st),
+                'check_in'   => $st === 'Unmarked' ? '—' : (string) ($r->check_in_time ?? '—'),
+                'check_out'  => $st === 'Unmarked' ? '—' : (string) ($r->check_out_time ?? '—'),
+                'remark'     => (string) ($r->remark ?? '—'),
             ];
         }
         $start = strtotime((string) ($event->start_datetime ?? ''));
@@ -878,6 +888,8 @@ class Club extends Controller {
             'date'     => $start ? date('M d, Y', $start) : '—',
             'status'   => $event->status ?? '',
             'present'  => $present,
+            'absent'   => $absent,
+            'unmarked' => $unmarked,
             'recorded' => $recorded,
             'rate'     => $recorded > 0 ? (int) round($present * 100 / $recorded) . '%' : '—',
         ];
@@ -939,18 +951,28 @@ class Club extends Controller {
             $roster[strtolower(trim($u->email ?? ''))] = (int) $u->user_id;
         }
         $entries = [];
+        $skipped = 0;
         $first = true;
         while (($row = fgetcsv($handle)) !== false) {
+            $allEmpty = true;
+            foreach ($row as $cell) {
+                if (trim((string) $cell) !== '') {
+                    $allEmpty = false;
+                    break;
+                }
+            }
+            if ($allEmpty) {
+                continue;
+            }
             $name = strtolower(trim($row[0] ?? ''));
             $statusRaw = strtolower(trim($row[1] ?? ''));
-            if ($first && ($name === 'name' || $name === 'email' || $name === '')) {
+            if ($first && in_array($name, ['name', 'member', 'email', 'member name'], true)) {
                 $first = false;
-                if ($name === 'name' || $name === 'email') {
-                    continue;
-                }
+                continue;
             }
             $first = false;
             if ($name === '' || !isset($roster[$name])) {
+                $skipped++;
                 continue;
             }
             if (in_array($statusRaw, ['present', 'p'], true)) {
@@ -958,12 +980,13 @@ class Club extends Controller {
             } elseif (in_array($statusRaw, ['absent', 'a'], true)) {
                 $status = 'Absent';
             } else {
+                $skipped++;
                 continue;
             }
             $entries[] = ['id' => $roster[$name], 'status' => $status];
         }
         fclose($handle);
-        return $entries;
+        return ['entries' => $entries, 'skipped' => $skipped];
     }
 
     /**

@@ -400,19 +400,57 @@ class UserModel extends Model {
 
     /**
      * Assign an executive role to an active roster member.
+     * Enforces executive uniqueness (P0.5): assigning ClubSecretary or
+     * ClubTreasurer atomically demotes any prior active holder in the same club
+     * to ClubMember.
      */
     public function assignClubRole($clubId, $userId, $role) {
         $allowed = ['ClubSecretary', 'ClubTreasurer', 'ClubMember'];
         if (!in_array($role, $allowed, true)) {
             return 0;
         }
-        $stmt = $this->query(
-            "UPDATE User SET role = ?
+        $clubId = (int) $clubId;
+        $userId = (int) $userId;
+        $target = $this->single(
+            "SELECT user_id, role FROM User
              WHERE user_id = ? AND club_id = ? AND status = 'Active'
-               AND COALESCE(membership_status, 'Active') = 'Active' AND role <> 'ClubPresident'",
-            [$role, (int) $userId, (int) $clubId]
+               AND COALESCE(membership_status, 'Active') = 'Active' AND role <> 'ClubPresident'
+             LIMIT 1",
+            [$userId, $clubId]
         );
-        return $stmt->rowCount();
+        if (!$target) {
+            return 0;
+        }
+
+        $pdo = Database::getInstance()->getConnection();
+        $startedTx = !$pdo->inTransaction();
+        if ($startedTx) {
+            $pdo->beginTransaction();
+        }
+        try {
+            if ($role !== 'ClubMember') {
+                $demote = $pdo->prepare(
+                    "UPDATE User SET role = 'ClubMember'
+                     WHERE club_id = ? AND role = ? AND user_id <> ? AND status = 'Active'"
+                );
+                $demote->execute([$clubId, $role, $userId]);
+            }
+            $promote = $pdo->prepare(
+                "UPDATE User SET role = ?
+                 WHERE user_id = ? AND club_id = ? AND status = 'Active'
+                   AND COALESCE(membership_status, 'Active') = 'Active' AND role <> 'ClubPresident'"
+            );
+            $promote->execute([$role, $userId, $clubId]);
+            if ($startedTx) {
+                $pdo->commit();
+            }
+            return 1;
+        } catch (Throwable $exception) {
+            if ($startedTx && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $exception;
+        }
     }
 
     /**

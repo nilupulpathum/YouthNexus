@@ -89,15 +89,20 @@ document.addEventListener('DOMContentLoaded', () => {
         const memberIdInput = document.getElementById('assign-member-id');
 
         const roleLabel = (value) => value.replace(/^Club/, '') === 'Member' ? 'Member' : value.replace(/^Club/, '');
-        const occupantOf = (label) => {
+        const occupantOf = (label, excludeId) => {
             const rows = Array.from(body.querySelectorAll('tr'));
-            const hit = rows.find((r) => (r.getAttribute('data-role') || '').toLowerCase() === label.toLowerCase());
+            const hit = rows.find((r) => (r.getAttribute('data-role') || '').toLowerCase() === label.toLowerCase()
+                && String(r.getAttribute('data-id') || '') !== String(excludeId || ''));
             return hit ? hit.getAttribute('data-name') : '';
         };
 
         const refreshWarning = () => {
+            if (assignRoleSel.value === 'ClubMember') {
+                warning.hidden = true;
+                return;
+            }
             const label = roleLabel(assignRoleSel.value);
-            const holder = occupantOf(label);
+            const holder = occupantOf(label, memberIdInput ? memberIdInput.value : '');
             if (holder) {
                 warning.textContent = `${label} is held by ${holder} — confirming revokes them to General Member first.`;
                 warning.hidden = false;
@@ -122,15 +127,31 @@ document.addEventListener('DOMContentLoaded', () => {
         if (mrModal) {
             const mrTitle = document.getElementById('mr-title');
             const mrDetails = document.getElementById('mr-details');
-            const mrResult = document.getElementById('mr-result');
             const mrRemarks = document.getElementById('mr-remarks');
             const mrErr = document.getElementById('mr-error');
+            const mrImpact = document.getElementById('mr-impact');
             const mrMemberId = document.getElementById('mr-member-id');
             const mrForm = document.getElementById('member-review-form');
+            const MR_NEUTRAL = 'Approving adds them as a General Member of the club. Rejecting discards the application with your note.';
+            let activeReviewAction = 'approve';
             const MR_FIELDS = [
                 ['Email', 'email'], ['Phone', 'phone'], ['Address', 'address'],
                 ['NIC', 'nic'], ['Role', 'role'], ['Joined', 'joined'],
             ];
+
+            mrModal.querySelectorAll('[data-review-action]').forEach((btn) => {
+                const preview = () => {
+                    activeReviewAction = btn.getAttribute('data-review-action') || 'approve';
+                    if (mrImpact) {
+                        mrImpact.textContent = activeReviewAction === 'reject'
+                            ? 'Rejecting moves this registration to Rejected Registrations with your decision note.'
+                            : 'Approving activates this applicant as a General Member of the club.';
+                    }
+                };
+                btn.addEventListener('mouseenter', preview);
+                btn.addEventListener('focus', preview);
+                btn.addEventListener('click', preview);
+            });
 
             body.querySelectorAll('[data-action="member-review"]').forEach((btn) => {
                 btn.addEventListener('click', () => {
@@ -149,7 +170,8 @@ document.addEventListener('DOMContentLoaded', () => {
                         row.appendChild(val);
                         mrDetails.appendChild(row);
                     });
-                    mrResult.value = 'approve';
+                    activeReviewAction = 'approve';
+                    if (mrImpact) mrImpact.textContent = MR_NEUTRAL;
                     mrRemarks.value = '';
                     mrErr.hidden = true;
                 });
@@ -157,7 +179,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (mrForm) {
                 mrForm.addEventListener('submit', (e) => {
-                    if (mrResult.value === 'reject' && !mrRemarks.value.trim()) {
+                    const decision = e.submitter?.value || activeReviewAction;
+                    if (decision === 'reject' && !mrRemarks.value.trim()) {
                         e.preventDefault();
                         mrErr.textContent = 'Please add a note explaining the rejection.';
                         mrErr.hidden = false;
@@ -713,6 +736,92 @@ document.addEventListener('DOMContentLoaded', () => {
 
 }
 
+/* ---- club/attendanceSessions ---- */
+if (document.getElementById('club-sessions-body')) {
+
+document.addEventListener('DOMContentLoaded', () => {
+    const body = document.getElementById('club-sessions-body');
+    const search = document.getElementById('club-sessions-search');
+    const statusSel = document.getElementById('club-sessions-status');
+    const countEl = document.querySelector('[data-sessions-count]');
+    const emptyState = document.querySelector('[data-empty-state]');
+
+    const applyFilters = () => {
+        if (!body) return;
+        const q = search ? search.value.trim().toLowerCase() : '';
+        const s = statusSel ? statusSel.value.toLowerCase() : '';
+        let visible = 0;
+        body.querySelectorAll('tr').forEach((row) => {
+            const okQ = !q || (row.getAttribute('data-search') || '').includes(q);
+            const okS = !s || (row.getAttribute('data-status') || '') === s;
+            const show = okQ && okS;
+            row.dataset.filterMatch = show ? 'true' : 'false';
+            row.hidden = !show;
+            if (show) visible += 1;
+        });
+        if (emptyState) emptyState.classList.toggle('is-visible', visible === 0);
+        if (countEl) countEl.textContent = visible + (visible === 1 ? ' session' : ' sessions');
+        if (window.ynPager && typeof window.ynPager.update === 'function') {
+            window.ynPager.update();
+        }
+    };
+
+    if (search) search.addEventListener('input', applyFilters);
+    if (statusSel) statusSel.addEventListener('change', applyFilters);
+    document.querySelector('[data-sessions-apply]')?.addEventListener('click', applyFilters);
+    document.querySelector('[data-sessions-reset]')?.addEventListener('click', () => {
+        if (search) search.value = '';
+        if (statusSel) statusSel.value = '';
+        applyFilters();
+    });
+    applyFilters();
+});
+
+}
+
+/* ---- club/attendanceSession ---- */
+if (document.getElementById('club-session-body')) {
+
+document.addEventListener('DOMContentLoaded', () => {
+    const body = document.getElementById('club-session-body');
+    const search = document.getElementById('club-session-search');
+    const statusSel = document.getElementById('club-session-status');
+    const countEl = document.querySelector('[data-session-roster-count]');
+    const emptyState = document.querySelector('[data-empty-state]');
+
+    const applyFilters = () => {
+        if (!body) return;
+        const q = search ? search.value.trim().toLowerCase() : '';
+        const s = statusSel ? statusSel.value.toLowerCase() : '';
+        let visible = 0;
+        body.querySelectorAll('tr').forEach((row) => {
+            const okQ = !q || (row.getAttribute('data-search') || '').includes(q);
+            const okS = !s || (row.getAttribute('data-status') || '') === s;
+            const show = okQ && okS;
+            row.dataset.filterMatch = show ? 'true' : 'false';
+            row.hidden = !show;
+            if (show) visible += 1;
+        });
+        if (emptyState) emptyState.classList.toggle('is-visible', visible === 0);
+        if (countEl) countEl.textContent = visible + (visible === 1 ? ' member' : ' members');
+        if (window.ynPager && typeof window.ynPager.update === 'function') {
+            window.ynPager.update();
+        }
+    };
+
+    if (search) search.addEventListener('input', applyFilters);
+    if (statusSel) statusSel.addEventListener('change', applyFilters);
+    document.querySelector('[data-session-apply]')?.addEventListener('click', applyFilters);
+    document.querySelector('[data-session-reset]')?.addEventListener('click', () => {
+        if (search) search.value = '';
+        if (statusSel) statusSel.value = '';
+        applyFilters();
+    });
+    applyFilters();
+});
+
+}
+
 /* ---- club/assets ---- */
 if (document.getElementById('club-asset-search')) {
 
@@ -1039,7 +1148,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (list && modal) {
         const titleEl = document.getElementById('mr-title');
         const detailsEl = document.getElementById('mr-details');
-        const resultSel = document.getElementById('mr-result');
         const remarks = document.getElementById('mr-remarks');
         const err = document.getElementById('mr-error');
         const memberIdInput = document.getElementById('mr-member-id');
@@ -1070,7 +1178,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     row.appendChild(val);
                     detailsEl.appendChild(row);
                 });
-                resultSel.value = 'approve';
+                const mrImpact = document.getElementById('mr-impact');
+                if (mrImpact) mrImpact.textContent = 'Approving adds them as a General Member of the club. Rejecting discards the application with your note.';
                 remarks.value = '';
                 err.hidden = true;
                 modal.hidden = false;
@@ -1078,6 +1187,22 @@ document.addEventListener('DOMContentLoaded', () => {
                 document.body.classList.add('dw-modal-open');
                 document.body.style.overflow = 'hidden';
             });
+        });
+
+        let activeOverviewAction = 'approve';
+        modal.querySelectorAll('[data-review-action]').forEach(btn => {
+            const preview = () => {
+                activeOverviewAction = btn.getAttribute('data-review-action') || 'approve';
+                const mrImpact = document.getElementById('mr-impact');
+                if (mrImpact) {
+                    mrImpact.textContent = activeOverviewAction === 'reject'
+                        ? 'Rejecting moves this registration to Rejected Registrations with your decision note.'
+                        : 'Approving activates this applicant as a General Member of the club.';
+                }
+            };
+            btn.addEventListener('mouseenter', preview);
+            btn.addEventListener('focus', preview);
+            btn.addEventListener('click', preview);
         });
 
         // Real POST to president/review; the server re-validates and reloads
@@ -1090,7 +1215,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     err.hidden = false;
                     return;
                 }
-                if (resultSel.value === 'reject' && !remarks.value.trim()) {
+                const decision = e.submitter?.value || activeOverviewAction;
+                if (decision === 'reject' && !remarks.value.trim()) {
                     e.preventDefault();
                     err.textContent = 'Please add a note explaining the rejection.';
                     err.hidden = false;
@@ -1158,7 +1284,7 @@ document.addEventListener('DOMContentLoaded', () => {
             document.getElementById('handover-verified-name').textContent = hit.name + ' (' + hit.id + ')';
             document.getElementById('handover-verified-meta').textContent = hit.role + ' · ' + hit.status + ' member';
             verifiedCard.hidden = false;
-            showToast(hit.name + ' verified as successor (demo).');
+            showToast(hit.name + ' verified as successor.');
         });
     }
 
@@ -1211,7 +1337,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const allChecked = () => {
             const boxes = Array.from(document.querySelectorAll('#handover-checklist .club-check'));
-            return boxes.length > 0 && boxes.every(b => b.checked);
+            return boxes.every(b => b.checked);
         };
 
         openBtn.addEventListener('click', () => {
