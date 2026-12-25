@@ -15,6 +15,8 @@ require __DIR__ . '/../partials/icons.view.php';
 $health        = $health ?? [];
 $pendingEvents = $pendingEvents ?? [];
 $pendingMembers = $pendingMembers ?? [];
+$pending_member_total = (int) ($pending_member_total ?? count($pendingMembers));
+$pending_event_total = (int) ($pending_event_total ?? count($pendingEvents));
 $execRoster    = $execRoster ?? [];
 $announcements  = $announcements ?? [];
 $upcomingEvents = $upcomingEvents ?? [];
@@ -42,6 +44,11 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
     <h1 id="president-overview-heading" class="visually-hidden">President overview</h1>
 
     <div class="dw-alert dw-alert--success" id="club-toast" role="status" hidden></div>
+    <?php if (!empty($flash)): ?>
+        <div class="dw-alert dw-alert--<?= ($flash['type'] ?? '') === 'success' ? 'success' : 'error' ?>" role="status">
+            <?= yn_icon(($flash['type'] ?? '') === 'success' ? 'check' : 'info') ?><span><?= $e($flash['message'] ?? '') ?></span>
+        </div>
+    <?php endif; ?>
 
     <p><a class="dw-button dw-button--ghost" href="<?= ROOT ?>/member"><span aria-hidden="true">‹</span> My Dashboard</a></p>
 
@@ -55,9 +62,9 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
         <header class="dw-panel__header">
             <div>
                 <p>Awaiting your review</p>
-                <h2 id="president-pending-heading">Pending Club Events (<?= count($pendingEvents) ?>)</h2>
+                <h2 id="president-pending-heading">Pending Club Events (<?= $pending_event_total ?>)</h2>
             </div>
-            <span class="dw-count"><?= count($pendingEvents) ?> pending</span>
+            <a class="dw-button dw-button--ghost" href="<?= ROOT ?>/club/events">View all <span aria-hidden="true">›</span></a>
         </header>
         <div class="dw-panel__body">
             <div class="dw-record-grid">
@@ -97,14 +104,15 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
         <header class="dw-panel__header">
             <div>
                 <p>Awaiting your approval</p>
-                <h2 id="president-members-heading">Pending Member Approvals (<?= count($pendingMembers) ?>)</h2>
+                <h2 id="president-members-heading">Pending Member Approvals (<?= $pending_member_total ?>)</h2>
             </div>
-            <span class="dw-count"><?= count($pendingMembers) ?> pending</span>
+            <a class="dw-button dw-button--ghost" href="<?= ROOT ?>/club/members">View all <span aria-hidden="true">›</span></a>
         </header>
         <div class="dw-panel__body">
             <div class="dw-record-grid" id="president-members-list">
                 <?php foreach ($pendingMembers as $m): ?>
                     <article class="dw-record-card"
+                        data-id="<?= (int) ($m['id'] ?? 0) ?>"
                         data-name="<?= $e($m['name'] ?? '') ?>"
                         data-email="<?= $e($m['email'] ?? '') ?>"
                         data-phone="<?= $e($m['phone'] ?? '') ?>"
@@ -283,18 +291,22 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
             </header>
             <div class="dw-modal__body">
                 <div id="mr-details" class="dw-metric-list"></div>
-                <div class="dw-field">
-                    <label for="mr-result">Review result</label>
-                    <select id="mr-result">
-                        <option value="approve">Approve member</option>
-                        <option value="reject">Reject application</option>
-                    </select>
-                </div>
-                <div class="dw-field">
-                    <label for="mr-remarks">Decision note (required if rejecting)</label>
-                    <textarea id="mr-remarks" rows="3" placeholder="Reason for this decision..."></textarea>
-                </div>
-                <div class="dw-alert dw-alert--error" id="mr-error" role="alert" hidden></div>
+                <form id="president-review-form" action="<?= ROOT ?>/president/review" method="post" novalidate>
+                    <input type="hidden" name="csrf_token" value="<?= $e($csrf_token ?? '') ?>">
+                    <input type="hidden" id="mr-member-id" name="member_id" value="">
+                    <div class="dw-field">
+                        <label for="mr-result">Review result</label>
+                        <select id="mr-result" name="result">
+                            <option value="approve">Approve member</option>
+                            <option value="reject">Reject application</option>
+                        </select>
+                    </div>
+                    <div class="dw-field">
+                        <label for="mr-remarks">Decision note (required if rejecting)</label>
+                        <textarea id="mr-remarks" name="remarks" rows="3" placeholder="Reason for this decision..."></textarea>
+                    </div>
+                    <div class="dw-alert dw-alert--error" id="mr-error" role="alert" hidden></div>
+                </form>
                 <div role="note">
                     <strong>What happens next</strong>
                     <p>Approving adds them as a General Member of the club. Rejecting discards the application with your note.</p>
@@ -302,7 +314,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
             </div>
             <footer class="dw-modal__footer">
                 <button type="button" class="dw-button dw-button--secondary" data-modal-close>Cancel</button>
-                <button type="button" class="dw-button dw-button--primary" id="mr-confirm">Confirm &amp; submit decision</button>
+                <button type="submit" class="dw-button dw-button--primary" form="president-review-form">Confirm &amp; submit decision</button>
             </footer>
         </div>
     </div>

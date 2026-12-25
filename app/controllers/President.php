@@ -66,12 +66,19 @@ class President extends Controller {
     public function index() {
         $this->requirePresident();
 
+        if (empty($_SESSION['csrf_token'])) {
+            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+        }
+
         $clubId = (int) ($_SESSION['club_id'] ?? 0);
         $userId = (int) ($_SESSION['user_id'] ?? 0);
         $userModel = $this->model('UserModel');
         $eventModel = $this->model('EventModel');
         $club = $this->model('ClubModel')->findById($clubId);
         $clubName = trim((string) ($club->club_name ?? '')) ?: 'Your club';
+
+        $memberCounts = $userModel->countClubRoster($clubId);
+        $eventCounts = $eventModel->countClubEventsByStatus($clubId);
 
         $score = $this->model('DivisionalClubHealthModel')->scoreClub($clubId);
         $health = [
@@ -106,6 +113,7 @@ class President extends Controller {
         $pendingMembers = [];
         foreach ($userModel->getClubPending($clubId) as $u) {
             $pendingMembers[] = [
+                'id' => (int) $u->user_id,
                 'name' => trim(($u->first_name ?? '') . ' ' . ($u->last_name ?? '')),
                 'email' => $u->email ?? '',
                 'phone' => $u->phone_number ?? '—',
@@ -153,11 +161,15 @@ class President extends Controller {
         $data['health'] = $health;
         $data['pendingEvents'] = $pendingEvents;
         $data['pendingMembers'] = $pendingMembers;
+        $data['pending_member_total'] = (int) ($memberCounts['pending'] ?? 0);
+        $data['pending_event_total'] = (int) ($eventCounts['PendingApproval'] ?? 0);
         $data['execRoster'] = $execRoster;
         $data['announcements'] = $announcements;
         $data['upcomingEvents'] = $upcomingEvents;
         $data['socialCv'] = $socialCv;
         $data['club_name'] = $clubName;
+        $data['csrf_token'] = $_SESSION['csrf_token'];
+        $data['flash'] = $this->pullFlash();
 
         $this->view('president/index', $data);
     }
@@ -226,9 +238,13 @@ class President extends Controller {
         }
 
         $ids = array_unique(array_filter(array_map('intval', (array) ($_POST['member_ids'] ?? [])), static fn($id) => $id > 0));
-        $ids = array_slice(array_values($ids), 0, 100);
         $result = $_POST['result'] ?? '';
         $remarks = trim($_POST['remarks'] ?? '');
+        if (count($ids) > 100) {
+            $this->setFlash('error', 'Select at most 100 members at a time.');
+            $this->redirect('club/members');
+        }
+        $ids = array_values($ids);
         if ($ids === [] || !in_array($result, ['approve', 'reject'], true)) {
             $this->setFlash('error', 'Select at least one pending member and a decision.');
             $this->redirect('club/members');

@@ -397,6 +397,7 @@ class Club extends Controller {
                 'submitted_by' => trim(($ev->creator_name ?? '') . ' (' . ($ev->creator_role ?? '') . ')'),
                 'status'       => $label,
                 'status_key'   => $key,
+                'remark'       => trim((string) ($ev->rejection_remarks ?? '')),
             ];
         }
 

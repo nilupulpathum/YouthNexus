@@ -84,8 +84,17 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                     <option value="">All statuses</option>
                     <option value="pending">Pending approval</option>
                     <option value="approved">Approved</option>
+                    <option value="rejected">Changes requested</option>
                     <option value="completed">Completed</option>
                 </select>
+            </div>
+            <div class="dw-field">
+                <label for="club-event-date-from">From date</label>
+                <input id="club-event-date-from" type="date">
+            </div>
+            <div class="dw-field">
+                <label for="club-event-date-to">To date</label>
+                <input id="club-event-date-to" type="date">
             </div>
             <div class="dw-field">
                 <label for="club-event-type">Filter by type</label>
@@ -118,6 +127,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                     data-id="<?= (int) ($ev['id'] ?? 0) ?>"
                     data-search="<?= $e(strtolower(($ev['title'] ?? '') . ' ' . ($ev['location'] ?? ''))) ?>"
                     data-status="<?= $e($ev['status_key'] ?? 'pending') ?>"
+                    data-date="<?= $e($ev['raw_date'] ?? '') ?>"
                     data-type="<?= $e(strtolower($ev['type'] ?? '')) ?>"
                     data-title="<?= $e($ev['title'] ?? '') ?>"
                     data-meta="<?= $e(($ev['date'] ?? '') . ' · ' . ($ev['location'] ?? '')) ?>"
@@ -160,7 +170,9 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                                 <button type="button" class="dw-button dw-button--ghost" data-action="complete" data-modal-open="club-complete-modal">Mark complete</button>
                             <?php endif; ?>
                         </div>
-                        <?php if ($can_create && (($ev['status_key'] ?? '') === 'approved')): ?>
+                        <?php if (($ev['status_key'] ?? '') === 'rejected' && trim((string) ($ev['remark'] ?? '')) !== ''): ?>
+                            <span class="dw-record-card__reference">President remark: <?= $e($ev['remark']) ?></span>
+                        <?php elseif ($can_create && (($ev['status_key'] ?? '') === 'approved')): ?>
                             <span class="dw-record-card__reference">Editing an approved event sends it back for president approval.</span>
                         <?php endif; ?>
                     </div>
@@ -376,26 +388,20 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                     <input type="hidden" name="csrf_token" value="<?= $e($csrf_token ?? '') ?>">
                     <input type="hidden" id="ed-event-id" name="event_id" value="">
                     <div class="dw-field">
-                        <label for="ed-result">Review result</label>
-                        <select id="ed-result" name="decision">
-                            <option value="approve">Approve event</option>
-                            <option value="request-changes">Request changes</option>
-                        </select>
-                    </div>
-                    <div class="dw-field">
                         <label for="ed-remarks">Official review remarks (required if requesting changes)</label>
                         <textarea id="ed-remarks" name="remarks" rows="3" placeholder="Provide the reason for this decision..."></textarea>
                     </div>
                 </form>
                 <div class="dw-alert dw-alert--error" id="ed-error" role="alert" hidden></div>
                 <div id="ed-impact" role="note">
-                    <strong>Impact of approval</strong>
-                    <p>Approving publishes this event to the club calendar and notifies the secretary. It becomes visible for attendance tracking once it occurs.</p>
+                    <strong>Choose a review action</strong>
+                    <p>Approve event publishes it to the club calendar. Request changes requires official remarks and keeps the event off the club calendar until the secretary resubmits it.</p>
                 </div>
             </div>
             <footer class="dw-modal__footer">
                 <button type="button" class="dw-button dw-button--secondary" data-modal-close>Cancel</button>
-                <button type="submit" class="dw-button dw-button--primary" form="event-decision-form">Confirm &amp; submit decision</button>
+                <button type="submit" class="dw-button dw-button--secondary" form="event-decision-form" name="decision" value="request-changes" data-decision="request-changes">Request changes</button>
+                <button type="submit" class="dw-button dw-button--primary" form="event-decision-form" name="decision" value="approve" data-decision="approve">Approve event</button>
             </footer>
         </div>
     </div>

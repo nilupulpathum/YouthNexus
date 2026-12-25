@@ -27,6 +27,13 @@ document.addEventListener('DOMContentLoaded', () => {
             row.hidden = !show;
             if (show) visible += 1;
         });
+        // Filtered-out rows leave the bulk selection so select-all and the
+        // submitted IDs only ever cover visible pending rows.
+        const cleared = [];
+        body.querySelectorAll('[data-bulk-check]').forEach((c) => {
+            if (c.checked && c.closest('tr')?.hidden) { c.checked = false; cleared.push(c); }
+        });
+        if (cleared.length) cleared[cleared.length - 1].dispatchEvent(new Event('change'));
         if (emptyState) emptyState.classList.toggle('is-visible', visible === 0);
         if (countEl) countEl.textContent = visible + (visible === 1 ? ' member' : ' members');
         if (tabBadge) tabBadge.textContent = String(visible);
@@ -170,25 +177,41 @@ document.addEventListener('DOMContentLoaded', () => {
             const bulkRemarks = document.getElementById('bulk-remarks');
             const bulkErr = document.getElementById('bulk-error');
             const bulkSelectAll = document.getElementById('bulk-select-all');
+            // The selection is the visible pending rows on this page: hidden
+            // rows (filtered out or on another page) never count or submit.
+            const visibleChecks = () => bulkChecks.filter((c) => !(c.closest('tr')?.hidden ?? false));
+            const clearHiddenSelections = () => {
+                bulkChecks.forEach((c) => { if (c.closest('tr')?.hidden) c.checked = false; });
+            };
             const refreshBulk = () => {
-                const n = bulkChecks.filter((c) => c.checked).length;
+                const visible = visibleChecks();
+                const n = visible.filter((c) => c.checked).length;
                 if (bulkCount) bulkCount.textContent = `${n} selected`;
                 bulkBar.hidden = n === 0;
                 if (bulkErr) bulkErr.hidden = true;
                 if (bulkSelectAll) {
-                    bulkSelectAll.checked = n > 0 && n === bulkChecks.length;
+                    bulkSelectAll.checked = visible.length > 0 && visible.every((c) => c.checked);
                 }
             };
             bulkChecks.forEach((c) => c.addEventListener('change', refreshBulk));
             if (bulkSelectAll) {
                 bulkSelectAll.addEventListener('change', () => {
-                    bulkChecks.forEach((c) => {
-                        if (c.closest('tr')?.style.display !== 'none') c.checked = bulkSelectAll.checked;
-                    });
+                    visibleChecks().forEach((c) => { c.checked = bulkSelectAll.checked; });
+                    refreshBulk();
+                });
+            }
+            // Page changes hide rows without notifying: drop selections that
+            // left the visible page. Filter changes are handled in
+            // applyRosterFilters above.
+            const rosterPager = document.querySelector('[data-yn-page-target="club-roster-body"]');
+            if (rosterPager) {
+                rosterPager.addEventListener('click', () => {
+                    clearHiddenSelections();
                     refreshBulk();
                 });
             }
             bulkForm.addEventListener('submit', (e) => {
+                clearHiddenSelections();
                 const action = e.submitter?.value || '';
                 if (!bulkChecks.some((c) => c.checked)) {
                     e.preventDefault();
@@ -313,6 +336,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const list = document.getElementById('club-event-list');
     const search = document.getElementById('club-event-search');
     const statusSel = document.getElementById('club-event-status');
+    const dateFrom = document.getElementById('club-event-date-from');
+    const dateTo = document.getElementById('club-event-date-to');
     const typeSel = document.getElementById('club-event-type');
     const empty = document.getElementById('club-event-empty');
     const countEl = document.querySelector('[data-event-count]');
@@ -321,20 +346,25 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!list) return;
         const q = (search ? search.value.trim().toLowerCase() : '');
         const s = statusSel ? statusSel.value : '';
+        const from = dateFrom ? dateFrom.value : '';
+        const to = dateTo ? dateTo.value : '';
         const t = typeSel ? typeSel.value.toLowerCase() : '';
         let visible = 0;
         list.querySelectorAll('[data-event-card]').forEach(card => {
+            const cardDate = card.getAttribute('data-date') || '';
             const okQ = !q || (card.getAttribute('data-search') || '').includes(q);
             const okS = !s || (card.getAttribute('data-status') || '') === s;
+            const okFrom = !from || (cardDate !== '' && cardDate >= from);
+            const okTo = !to || (cardDate !== '' && cardDate <= to);
             const okT = !t || (card.getAttribute('data-type') || '') === t;
-            const show = okQ && okS && okT;
+            const show = okQ && okS && okFrom && okTo && okT;
             card.style.display = show ? '' : 'none';
             if (show) visible += 1;
         });
         if (empty) empty.hidden = visible !== 0;
         if (countEl) countEl.textContent = visible + (visible === 1 ? ' event' : ' events');
     };
-    [search, statusSel, typeSel].forEach(el => {
+    [search, statusSel, dateFrom, dateTo, typeSel].forEach(el => {
         if (el) el.addEventListener('input', applyFilters);
         if (el) el.addEventListener('change', applyFilters);
     });
@@ -342,6 +372,8 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelector('[data-event-reset]')?.addEventListener('click', () => {
         if (search) search.value = '';
         if (statusSel) statusSel.value = '';
+        if (dateFrom) dateFrom.value = '';
+        if (dateTo) dateTo.value = '';
         if (typeSel) typeSel.value = '';
         applyFilters();
     });
@@ -364,23 +396,44 @@ document.addEventListener('DOMContentLoaded', () => {
         const titleEl = document.getElementById('ed-title');
         const metaEl = document.getElementById('ed-meta');
         const submitterEl = document.getElementById('ed-submitter');
-        const resultSel = document.getElementById('ed-result');
         const remarks = document.getElementById('ed-remarks');
         const err = document.getElementById('ed-error');
         const impact = document.getElementById('ed-impact');
         const eventIdInput = document.getElementById('ed-event-id');
         const decisionForm = document.getElementById('event-decision-form');
+        const decisionButtons = modal.querySelectorAll('[data-decision]');
         let target = null;
+        let activeDecision = '';
 
-        const refreshImpact = () => {
-            const changes = resultSel.value === 'request-changes';
-            impact.classList.toggle('is-reject', changes);
-            impact.querySelector('strong').textContent = changes ? 'Impact of requesting changes' : 'Impact of approval';
-            impact.querySelector('p').textContent = changes
-                ? 'Requesting changes notifies the secretary with your official remarks. The event stays unapproved and off the club calendar.'
-                : 'Approving publishes this event to the club calendar and notifies the secretary. It becomes visible for attendance tracking once it occurs.';
+        const copy = {
+            approve: {
+                title: 'Impact of approval',
+                body: 'Approving publishes this event to the club calendar and notifies the secretary. It becomes visible for attendance tracking once it occurs.'
+            },
+            'request-changes': {
+                title: 'Impact of requesting changes',
+                body: 'Requesting changes notifies the secretary with your official remarks. The event stays unapproved and off the club calendar.'
+            },
+            '': {
+                title: 'Choose a review action',
+                body: 'Approve event publishes it to the club calendar. Request changes requires official remarks and keeps the event off the club calendar until the secretary resubmits it.'
+            }
         };
-        resultSel.addEventListener('change', () => { err.hidden = true; refreshImpact(); });
+        const refreshImpact = (decision) => {
+            const text = copy[decision] || copy[''];
+            impact.classList.toggle('is-reject', decision === 'request-changes');
+            impact.querySelector('strong').textContent = text.title;
+            impact.querySelector('p').textContent = text.body;
+        };
+        refreshImpact('');
+
+        decisionButtons.forEach(btn => {
+            const decision = btn.getAttribute('data-decision') || btn.value || '';
+            const preview = () => { activeDecision = decision; err.hidden = true; refreshImpact(decision); };
+            btn.addEventListener('mouseenter', preview);
+            btn.addEventListener('focus', preview);
+            btn.addEventListener('click', preview);
+        });
 
         const close = () => { modal.hidden = true; modal.setAttribute('aria-hidden', 'true'); document.body.style.overflow = ''; };
         modal.querySelectorAll('[data-modal-close]').forEach(b => b.addEventListener('click', close));
@@ -394,10 +447,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 metaEl.textContent = target.getAttribute('data-meta') || '';
                 const by = target.getAttribute('data-submitter') || '';
                 submitterEl.textContent = by ? ('Submitted by ' + by) : '';
-                resultSel.value = 'approve';
+                activeDecision = '';
                 remarks.value = '';
                 err.hidden = true;
-                refreshImpact();
+                refreshImpact('');
                 modal.hidden = false;
                 modal.setAttribute('aria-hidden', 'false');
                 document.body.style.overflow = 'hidden';
@@ -406,7 +459,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (decisionForm) {
             decisionForm.addEventListener('submit', (e) => {
-                if (resultSel.value === 'request-changes' && !remarks.value.trim()) {
+                const decision = (e.submitter && e.submitter.value) || activeDecision;
+                err.hidden = true;
+                refreshImpact(decision);
+                if (decision === 'request-changes' && !remarks.value.trim()) {
                     e.preventDefault();
                     err.textContent = 'Please provide remarks explaining the requested changes.';
                     err.hidden = false;
@@ -466,6 +522,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 dateErr.hidden = false;
                 dateInput.classList.add('is-invalid');
                 dateInput.focus();
+                return;
+            }
+            const budget = Number(document.getElementById('ev-budget').value);
+            if (!Number.isFinite(budget) || budget <= 0) {
+                return fail('Enter a valid budget amount.');
             }
         });
     }
@@ -972,16 +1033,6 @@ document.addEventListener('DOMContentLoaded', () => {
 if (document.getElementById('president-members-empty')) {
 
 document.addEventListener('DOMContentLoaded', () => {
-    const toast = document.getElementById('club-toast');
-    let toastTimer = null;
-    const showToast = (msg) => {
-        if (!toast) return;
-        toast.textContent = msg;
-        toast.hidden = false;
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => { toast.hidden = true; }, 3500);
-    };
-
     // Member review modal (president: full details, approve or reject with note).
     const list = document.getElementById('president-members-list');
     const modal = document.getElementById('member-review-modal');
@@ -991,14 +1042,12 @@ document.addEventListener('DOMContentLoaded', () => {
         const resultSel = document.getElementById('mr-result');
         const remarks = document.getElementById('mr-remarks');
         const err = document.getElementById('mr-error');
-        const emptyNote = document.getElementById('president-members-empty');
-        const heading = document.getElementById('president-members-heading');
-        const confirmBtn = document.getElementById('mr-confirm');
+        const memberIdInput = document.getElementById('mr-member-id');
+        const form = document.getElementById('president-review-form');
         const FIELDS = [
             ['Email', 'email'], ['Phone', 'phone'], ['Address', 'address'],
-            ['NIC', 'nic'], ['Joined', 'joined'], ['Registered by', 'registeredBy'],
+            ['NIC', 'nic'], ['Joined', 'joined'], ['Registered by', 'registered-by'],
         ];
-        let target = null;
 
         const close = () => { modal.hidden = true; modal.setAttribute('aria-hidden', 'true'); document.body.style.overflow = ''; document.body.classList.remove('dw-modal-open'); };
         modal.querySelectorAll('[data-modal-close]').forEach(b => b.addEventListener('click', close));
@@ -1006,7 +1055,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
         list.querySelectorAll('[data-action="member-review"]').forEach(btn => {
             btn.addEventListener('click', () => {
-                target = btn.closest('.dw-record-card');
+                const target = btn.closest('.dw-record-card');
+                if (memberIdInput) memberIdInput.value = target.getAttribute('data-id') || '';
                 titleEl.textContent = target.getAttribute('data-name') || 'Review member';
                 detailsEl.textContent = '';
                 FIELDS.forEach(([label, key]) => {
@@ -1030,24 +1080,24 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         });
 
-        confirmBtn.addEventListener('click', () => {
-            const reject = resultSel.value === 'reject';
-            if (reject && !remarks.value.trim()) {
-                err.textContent = 'Please add a note explaining the rejection.';
-                err.hidden = false;
-                remarks.focus();
-                return;
-            }
-            const who = target ? (target.getAttribute('data-name') || 'Member') : 'Member';
-            if (target) target.remove();
-            const remaining = list.querySelectorAll('.dw-record-card').length;
-            if (heading) heading.textContent = 'Pending Member Approvals (' + remaining + ')';
-            if (remaining === 0 && emptyNote) emptyNote.hidden = false;
-            close();
-            showToast(reject
-                ? who + '’s application rejected with note (demo).'
-                : who + ' approved as General Member (demo — persists in C13 backend).');
-        });
+        // Real POST to president/review; the server re-validates and reloads
+        // with a flash. A failed POST never paints a simulated success.
+        if (form) {
+            form.addEventListener('submit', (e) => {
+                if (!memberIdInput || !memberIdInput.value) {
+                    e.preventDefault();
+                    err.textContent = 'Invalid review request. Please try again.';
+                    err.hidden = false;
+                    return;
+                }
+                if (resultSel.value === 'reject' && !remarks.value.trim()) {
+                    e.preventDefault();
+                    err.textContent = 'Please add a note explaining the rejection.';
+                    err.hidden = false;
+                    remarks.focus();
+                }
+            });
+        }
     }
 });
 
