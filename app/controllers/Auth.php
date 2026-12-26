@@ -46,6 +46,7 @@ class Auth extends Controller {
                         'division_id'  => $user->division_id ?? null,
                         'zonal_id'     => $user->zonal_id ?? null,
                         'club_id'      => $user->club_id ?? null,
+                        'must_change_password' => (int) ($user->must_change_password ?? 0),
                         'user_initials'=> strtoupper(
                             substr($user->first_name ?? 'U', 0, 1) .
                             substr($user->last_name  ?? 'U', 0, 1)
@@ -215,51 +216,21 @@ class Auth extends Controller {
                     $_SESSION['zonal_id']      = $s['zonal_id'];
                     $_SESSION['club_id']       = $s['club_id'] ?? null;
                     $_SESSION['user_initials'] = $s['user_initials'];
+                    $_SESSION['must_change_password'] = (int) ($s['must_change_password'] ?? 0);
 
                     unset($_SESSION['verification_code']);
                     unset($_SESSION['verification_code_created_at']);
                     unset($_SESSION['verification_attempts']);
                     unset($_SESSION['temp_login']);
 
-                    // Role-based redirect after successful login
-                    switch ($s['user_role']) {
-                        case 'DivisionalCoordinator':
-                            $this->redirect('divisionalcoordinator');
-                            break;
-                        case 'DivisionalSecretary':
-                            $this->redirect('divisionalsecretary');
-                            break;
-                        case 'DivisionalTreasurer':
-                            $this->redirect('divisionaltreasurer');
-                            break;
-                        case 'ZonalCoordinator':
-                            $this->redirect('zonalcoordinator');
-                            break;
-                        case 'ZonalSecretary':
-                            $this->redirect('zonalsecretary');
-                            break;
-                        case 'ZonalTreasurer':
-                            $this->redirect('zonaltreasurer');
-                            break;
-                        case 'ClubPresident':
-                            $this->redirect('president');
-                            break;
-                        case 'ClubSecretary':
-                            $this->redirect('secretary');
-                            break;
-                        case 'ClubTreasurer':
-                            $this->redirect('treasurer');
-                            break;
-                        case 'ClubMember':
-                        case 'Member':
-                            $this->redirect('member');
-                            break;
-                        case 'NYSCAdministrator':
-                            $this->redirect('nationaldashboard');
-                            break;
-                        default:
-                            $this->redirect('home');
+                    // Forced first sign-in password change (credentials email
+                    // promise; YN-UM-019) — intercept BEFORE the role home.
+                    if (!empty($_SESSION['must_change_password'])) {
+                        $this->redirect('auth/forcechangepassword');
                     }
+
+                    // Role-based redirect after successful login
+                    $this->redirectForRole($s['user_role']);
                 } elseif (isset($_SESSION['temp_signup'])) {
                     // 2FA for Sign Up: Create user account
                     $s = $_SESSION['temp_signup'];
@@ -536,6 +507,114 @@ class Auth extends Controller {
     public function logout() {
         session_destroy();
         $this->redirect('auth/signin');
+    }
+
+    // ---------------------------------------------------------------
+    // ROLE-HOME REDIRECT (shared by verify() and the forced change)
+    // ---------------------------------------------------------------
+    private function redirectForRole(string $role): void {
+        switch ($role) {
+            case 'DivisionalCoordinator':
+                $this->redirect('divisionalcoordinator');
+                break;
+            case 'DivisionalSecretary':
+                $this->redirect('divisionalsecretary');
+                break;
+            case 'DivisionalTreasurer':
+                $this->redirect('divisionaltreasurer');
+                break;
+            case 'ZonalCoordinator':
+                $this->redirect('zonalcoordinator');
+                break;
+            case 'ZonalSecretary':
+                $this->redirect('zonalsecretary');
+                break;
+            case 'ZonalTreasurer':
+                $this->redirect('zonaltreasurer');
+                break;
+            case 'ClubPresident':
+                $this->redirect('president');
+                break;
+            case 'ClubSecretary':
+                $this->redirect('secretary');
+                break;
+            case 'ClubTreasurer':
+                $this->redirect('treasurer');
+                break;
+            case 'ClubMember':
+            case 'Member':
+                $this->redirect('member');
+                break;
+            case 'NYSCAdministrator':
+                $this->redirect('nationaldashboard');
+                break;
+            default:
+                $this->redirect('home');
+        }
+    }
+
+    // ---------------------------------------------------------------
+    // FORCED PASSWORD CHANGE — first sign-in for module-created officers
+    // (User.must_change_password = 1; promised by the credentials email)
+    // ---------------------------------------------------------------
+    public function forcechangepassword() {
+        if (empty($_SESSION['user_id'])) {
+            $this->redirect('auth/signin');
+        }
+
+        $userModel = $this->model('UserModel');
+        $user      = $userModel->findByUserId((int) $_SESSION['user_id']);
+
+        // Flag already cleared (or never set) — straight to the role home.
+        // This guard also makes typing the URL by hand a no-op bypass.
+        if (!$user || empty($user->must_change_password)) {
+            $this->redirectForRole($_SESSION['user_role'] ?? '');
+        }
+
+        if (empty($_SESSION['csrf_token'])) {
+            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+        }
+
+        $data = [
+            'title'      => 'Set a New Password — YouthNexus Pulse',
+            'errorMsg'   => '',
+            'csrf_token' => $_SESSION['csrf_token'],
+        ];
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            if (!isset($_POST['csrf_token']) || !hash_equals($_SESSION['csrf_token'], (string) $_POST['csrf_token'])) {
+                $data['errorMsg'] = 'Invalid request. Please refresh the page.';
+            } else {
+                $password = (string) ($_POST['password'] ?? '');
+                $confirm  = (string) ($_POST['confirm_password'] ?? '');
+
+                // Same rule as the reset flow: 8+ chars, at least one digit, must match.
+                if (strlen($password) < 8 || !preg_match('/[0-9]/', $password) || $password !== $confirm) {
+                    $data['errorMsg'] = 'Please meet all password requirements.';
+                } elseif (password_verify($password, (string) ($user->password_hash ?? ''))) {
+                    $data['errorMsg'] = 'The new password must be different from the temporary one.';
+                } else {
+                    $userModel->updatePasswordById((int) $user->user_id, password_hash($password, PASSWORD_DEFAULT));
+                    $userModel->setMustChangePassword((int) $user->user_id, 0);
+
+                    $this->model('AuditLogModel')->log(
+                        (int) $user->user_id,
+                        'PASSWORD_CHANGED_FORCED',
+                        'User',
+                        (int) $user->user_id,
+                        'Forced first sign-in password change completed.'
+                    );
+
+                    unset($_SESSION['must_change_password']);
+                    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+                    session_regenerate_id(true);
+
+                    $this->redirectForRole($_SESSION['user_role'] ?? '');
+                }
+            }
+        }
+
+        $this->view('auth/forcechangepassword', $data);
     }
 
     // ---------------------------------------------------------------

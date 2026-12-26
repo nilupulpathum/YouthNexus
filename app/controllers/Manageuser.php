@@ -126,6 +126,13 @@ class Manageuser extends Controller {
             $errors['email'] = 'This email is already registered.';
         }
 
+        // Phone: optional, but capped at the physical column width
+        // (User.phone_number is VARCHAR(20)) — a longer value would
+        // otherwise die inside MySQL with SQLSTATE 22001.
+        if (!empty($data['phone_number']) && mb_strlen($data['phone_number']) > 20) {
+            $errors['phone_number'] = 'Phone number must be 20 characters or fewer.';
+        }
+
         // Role
         if (empty($data['role']) || !in_array($data['role'], ManageUserModel::$NYSC_ROLES)) {
             $errors['role'] = 'Select a valid position.';
@@ -252,7 +259,7 @@ class Manageuser extends Controller {
         $data = [
             'first_name'  => $this->post('first_name'),
             'last_name'   => $this->post('last_name'),
-            'NIC'         => $this->post('nic'),
+            'NIC'         => $this->post('nic') ?: null,
             'email'       => $this->post('email'),
             'phone_number'=> $this->post('phone'),
             'role'        => $this->post('position'),
@@ -273,7 +280,7 @@ class Manageuser extends Controller {
 
         try {
             $newUserId = $model->createNyscUser($data);
-        } catch (Exception $e) {
+        } catch (\Exception $e) {
             $this->json(['success' => false, 'message' => 'Database error: ' . $e->getMessage()], 500);
         }
 
@@ -426,7 +433,7 @@ class Manageuser extends Controller {
         $data = [
             'first_name'   => $this->post('first_name'),
             'last_name'    => $this->post('last_name'),
-            'NIC'          => $this->post('nic'),
+            'NIC'          => $this->post('nic') ?: null,
             'email'        => $this->post('email'),
             'phone_number' => $this->post('phone'),
             'role'         => $this->post('position'),
@@ -578,7 +585,7 @@ class Manageuser extends Controller {
 
         try {
             $model->deleteUserPermanently($userId);
-        } catch (Exception $e) {
+        } catch (\Exception $e) {
             $this->json([
                 'success' => false,
                 'message' => 'This account is still referenced by other records and cannot be permanently deleted. Deactivate it instead.',
