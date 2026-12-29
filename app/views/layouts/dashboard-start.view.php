@@ -44,6 +44,19 @@ $notificationUrl = $notificationUrl ?? (defined('ROOT') ? ROOT . '/notifications
 $pageStyles = isset($pageStyles) && is_array($pageStyles) ? $pageStyles : [];
 $isDivisionalLayout = in_array($userRole, ['DivisionalCoordinator', 'DivisionalSecretary', 'DivisionalTreasurer'], true);
 if ($isDivisionalLayout) {
+    // A new navigation must always read current workflow state from the server.
+    if (!headers_sent()) {
+        header('Cache-Control: no-store, private, max-age=0');
+    }
+    $pageScripts = isset($pageScripts) && is_array($pageScripts) ? $pageScripts : [];
+    // Bust the cache only for the Divisional role's changed AJAX scripts.
+    $pageScripts = array_map(static function ($script) {
+        if (preg_match('~/assets/js/(?:clubregistrationapproval|eventapproval|manageevents|attendance|announcements|divisional-ledger)\.js(?:\?|$)~', (string) $script)) {
+            return $script . (str_contains($script, '?') ? '&' : '?') . 'divisionalRefresh=20261229';
+        }
+        return $script;
+    }, $pageScripts);
+    array_unshift($pageScripts, ROOT . '/assets/js/divisional-dashboard-refresh.js?v=20261229');
     // Tokens precede feature sheets; the small consistency layer must follow them.
     array_unshift($pageStyles, ROOT . '/assets/css/tokens.css');
     $pageStyles[] = ROOT . '/assets/css/divisional-final-consistency.css?v=20261229f';
@@ -90,7 +103,7 @@ if ($isDivisionalLayout) {
     <link rel="stylesheet" href="<?= htmlspecialchars((string) $pageStyle, ENT_QUOTES, 'UTF-8') ?>">
   <?php endforeach; ?>
 </head>
-<body class="dashboard dashboard-page" data-user-role="<?= htmlspecialchars($userRole, ENT_QUOTES, 'UTF-8') ?>">
+<body class="dashboard dashboard-page" data-user-role="<?= htmlspecialchars($userRole, ENT_QUOTES, 'UTF-8') ?>"<?php if ($isDivisionalLayout): ?> data-divisional-division="<?= (int) ($_SESSION['division_id'] ?? 0) ?>" data-divisional-user="<?= (int) ($_SESSION['user_id'] ?? 0) ?>"<?= (($flash['type'] ?? '') === 'success' || !empty($flashSuccess)) ? ' data-divisional-change' : '' ?><?php endif; ?>>
   <a class="dashboard-skip-link" href="#main-content">Skip to main content</a>
   <div class="yn-route-overlay" role="status" aria-live="polite" aria-label="Loading page">
     <div class="yn-route-overlay__content">

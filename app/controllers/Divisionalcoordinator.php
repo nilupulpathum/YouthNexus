@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . "/../core/DivisionalRequestGuard.php";
 
 class Divisionalcoordinator extends Controller {
     private function requireCoordinator(): void {
@@ -12,6 +13,7 @@ class Divisionalcoordinator extends Controller {
 
     public function index(): void {
         $this->requireCoordinator();
+        DivisionalRequestGuard::enforce();
         $divisionId = (int) $_SESSION['division_id'];
         $model = $this->model('DivisionalDashboardModel');
 

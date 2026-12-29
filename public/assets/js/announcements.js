@@ -118,6 +118,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
 
+    if (String(options.method || 'GET').toUpperCase() === 'POST' && data.success !== false && !data.error) {
+      window.YouthNexusDivisionalRefresh?.notify();
+    }
     return data;
   }
 

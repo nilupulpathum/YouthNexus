@@ -19,7 +19,7 @@ $summaryCards = [
 ];
 require __DIR__ . '/../layouts/dashboard-start.view.php';
 ?>
-<section class="dw-page dtd-page" aria-label="Divisional Coordinator dashboard">
+<section class="dw-page dtd-page" aria-label="Divisional Coordinator dashboard" data-divisional-dashboard-live>
   <div class="dw-summary-grid" aria-label="Division overview">
     <?php foreach ($summaryCards as $card): ?><?php require __DIR__ . '/../partials/divisional/summary-card.view.php'; ?><?php endforeach; ?>
   </div>

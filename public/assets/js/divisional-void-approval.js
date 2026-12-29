@@ -247,7 +247,15 @@
   });
 
   if (decisionForm) {
+    let submitting = false;
+    window.addEventListener('pageshow', function (event) {
+      if (event.persisted && submitting) window.location.reload();
+    });
     decisionForm.addEventListener('submit', function (event) {
+      if (submitting) {
+        event.preventDefault();
+        return;
+      }
       updateDecisionRequirements();
       if (!decisionForm.checkValidity()) {
         event.preventDefault();
@@ -258,7 +266,14 @@
       if (decisionSelect && decisionSelect.value === 'reject') {
         message = 'Reject this void request?';
       }
-      if (!window.confirm(message)) event.preventDefault();
+      if (!window.confirm(message)) {
+        event.preventDefault();
+        return;
+      }
+      // Only the first confirmed POST leaves the browser; the transaction remains the final lock.
+      submitting = true;
+      const submitButton = decisionForm.querySelector('button[type="submit"]');
+      if (submitButton) submitButton.disabled = true;
     });
   }
 

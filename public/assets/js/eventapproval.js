@@ -393,6 +393,7 @@
             confirmBtn.disabled = false;
             confirmBtn.style.opacity = '1';
             if (data.success) {
+                window.YouthNexusDivisionalRefresh?.notify();
                 closeReview();
                 location.reload();
             } else {

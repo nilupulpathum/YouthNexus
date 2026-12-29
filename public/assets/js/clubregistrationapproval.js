@@ -1164,6 +1164,25 @@
     }
 
     function renderSuccessModal(clubName, clubCode, applicationId) {
+        var cardEl = grid.querySelector('.cr-review-btn[data-id="' + applicationId + '"]');
+        if (cardEl) {
+            var card = cardEl.closest('.cr-card');
+            if (card) card.remove();
+        }
+        if (pendingGridHtml !== null && statPending && statPending.classList.contains('is-active')) {
+            pendingGridHtml = grid.innerHTML;
+        }
+        var valPending = statPending ? statPending.querySelector('.cr-stat-value') : null;
+        var valApproved = statApproved ? statApproved.querySelector('.cr-stat-value') : null;
+        if (valPending && parseInt(valPending.textContent, 10) > 0) {
+            var newCount = parseInt(valPending.textContent, 10) - 1;
+            valPending.textContent = newCount;
+            updateNotifCount(newCount);
+        }
+        if (valApproved) {
+            valApproved.textContent = parseInt(valApproved.textContent, 10) + 1;
+        }
+        filterCards();
         modalContent.innerHTML =
             '<div class="cr-success-modal-content">' +
                 '<div class="cr-success-icon-wrapper">' +
@@ -1185,24 +1204,6 @@
 
         function handleDone() {
             closeModal();
-            var cardEl = grid.querySelector('.cr-review-btn[data-id="' + applicationId + '"]');
-            if (cardEl) {
-                var card = cardEl.closest('.cr-card');
-                if (card) card.remove();
-            }
-            if (pendingGridHtml !== null && statPending && statPending.classList.contains('is-active')) {
-                pendingGridHtml = grid.innerHTML;
-            }
-            var valPending = statPending ? statPending.querySelector('.cr-stat-value') : null;
-            var valApproved = statApproved ? statApproved.querySelector('.cr-stat-value') : null;
-            if (valPending && parseInt(valPending.textContent, 10) > 0) {
-                var newCount = parseInt(valPending.textContent, 10) - 1;
-                valPending.textContent = newCount;
-                updateNotifCount(newCount);
-            }
-            if (valApproved) {
-                valApproved.textContent = parseInt(valApproved.textContent, 10) + 1;
-            }
         }
 
         document.getElementById('crViewRecordBtn').addEventListener('click', handleDone);
@@ -1274,6 +1275,7 @@
                     if (submitBtn) submitBtn.disabled = false;
                     return;
                 }
+                window.YouthNexusDivisionalRefresh?.notify();
                 if (action === 'approve') {
                     renderSuccessModal(clubName, data.club_code, applicationId);
                 } else {
@@ -1296,6 +1298,7 @@
                     if (valRejected) {
                         valRejected.textContent = parseInt(valRejected.textContent, 10) + 1;
                     }
+                    filterCards();
                     showToast('Application rejected. The proposer has been notified.');
                 }
             })

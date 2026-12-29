@@ -76,6 +76,7 @@
         return response.json();
       }).then(function (result) {
         if (!result.success) throw new Error('Update failed');
+        window.YouthNexusDivisionalRefresh?.notify();
         window.location.reload();
       }).catch(function () {
         button.disabled = false;

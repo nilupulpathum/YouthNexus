@@ -280,6 +280,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const data = await response.json();
 
                 if (response.ok && data.success) {
+                    window.YouthNexusDivisionalRefresh?.notify();
                     if (data.redirect) {
                         window.location.href = data.redirect;
                     } else {

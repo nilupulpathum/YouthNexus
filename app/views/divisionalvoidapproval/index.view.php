@@ -15,7 +15,7 @@ $pageStyles = [
 $pageScripts = [
     ROOT . '/assets/js/divisional-workflows.js',
     ROOT . '/assets/js/divisional-pagination.js',
-    ROOT . '/assets/js/divisional-void-approval.js',
+    ROOT . '/assets/js/divisional-void-approval.js?v=20261229-refresh',
     ROOT . '/assets/js/divisional-tabs.js',
 ];
 $summaryCards = [
@@ -180,6 +180,10 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                   <td class="dw-table__description"><?= $e($request->reason) ?></td>
                   <td><?= $e(date('d M Y', strtotime($request->requested_at))) ?></td>
                   <td>
+                    <?php if ($request->review_issue !== null): ?>
+                      <span class="dw-status dw-status--pending">Review blocked</span>
+                      <p><?= $e($request->review_issue) ?></p>
+                    <?php else: ?>
                     <button class="dw-button dw-button--primary btn-review" type="button"
                             data-review-request
                             data-request-id="<?= (int) $request->void_request_id ?>"
@@ -193,6 +197,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                             data-requester="<?= $e(trim((string) $request->requester_name) ?: 'Club Treasurer') ?>"
                             data-requested-at="<?= $e(date('d M Y, H:i', strtotime($request->requested_at))) ?>"
                             data-modal-open="review-void-request">Review</button>
+                    <?php endif; ?>
                   </td>
                 </tr>
               <?php endforeach; ?>
