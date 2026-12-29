@@ -25,7 +25,10 @@ class EventApproval extends Controller {
 
         $eventModel = $this->model('EventModel');
         $divisionId = (int)($_SESSION['division_id'] ?? 0);
-        if ($divisionId < 1) { http_response_code(403); exit('Division assignment required.'); }
+        if ($divisionId < 1) {
+            http_response_code(403);
+            exit('Division assignment required.');
+        }
 
         $cancellationEvents = array_values(array_filter(
             $eventModel->findClubEventsByDivisionAndStatus($divisionId, 'CancellationPending'),

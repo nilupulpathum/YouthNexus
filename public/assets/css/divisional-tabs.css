@@ -247,6 +247,7 @@
 }
 
 /* Primary Action Buttons in Table (Allocate, Review, Approve, Confirm) */
+.dashboard .dw-ledger-page table.dw-table td details form button.dw-button--primary,
 .dw-table td .dw-button--primary,
 .dw-table td .ft-btn-allocate,
 .dw-table td button[data-action="approve"],
@@ -257,6 +258,7 @@
   border-color: transparent !important;
 }
 
+.dashboard .dw-ledger-page table.dw-table td details form button.dw-button--primary:hover,
 .dw-table td .dw-button--primary:hover,
 .dw-table td .ft-btn-allocate:hover,
 .dw-table td button[data-action="approve"]:hover,

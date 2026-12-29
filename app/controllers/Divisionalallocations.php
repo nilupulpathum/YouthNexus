@@ -223,8 +223,13 @@ class Divisionalallocations extends Controller {
             $this->redirect('divisionalallocations');
         }
 
-        try { $reconciliation=$this->model('ClubFundReconciliationModel')->details((int)$allocationId,(int)$_SESSION['user_id'],$divisionId,true)['state']; }
-        catch (Throwable $e) { $this->setFlash('error','Unable to load allocation evidence.'); $this->redirect('divisionalallocations?tab=history'); }
+        try {
+            $reconciliation=$this->model('ClubFundReconciliationModel')->details((int)$allocationId,(int)$_SESSION['user_id'],$divisionId,true)['state'];
+        }
+        catch (Throwable $e) {
+            $this->setFlash('error','Unable to load allocation evidence.');
+            $this->redirect('divisionalallocations?tab=history');
+        }
         header('Cache-Control: private, no-store');
         $this->view('divisionalallocations/receipt', [
             'transfer' => $transfer, 'reconciliation'=>$reconciliation,
@@ -338,7 +343,10 @@ class Divisionalallocations extends Controller {
             $this->redirect('divisionalallocations/accounts');
         }
 
-        if (!$this->verifyCsrf()) { http_response_code(403); exit('Invalid request.'); }
+        if (!$this->verifyCsrf()) {
+            http_response_code(403);
+            exit('Invalid request.');
+        }
         $allocationModel = $this->model('DivisionalAllocationModel');
         $divisionId = (int) $_SESSION['division_id'];
 
@@ -383,7 +391,10 @@ class Divisionalallocations extends Controller {
             $this->redirect('divisionalallocations/accounts');
         }
 
-        if (!$this->verifyCsrf()) { http_response_code(403); exit('Invalid request.'); }
+        if (!$this->verifyCsrf()) {
+            http_response_code(403);
+            exit('Invalid request.');
+        }
         $allocationModel = $this->model('DivisionalAllocationModel');
         $divisionId = (int) $_SESSION['division_id'];
 
@@ -429,7 +440,10 @@ class Divisionalallocations extends Controller {
             $this->redirect('divisionalallocations/accounts');
         }
 
-        if (!$this->verifyCsrf()) { http_response_code(403); exit('Invalid request.'); }
+        if (!$this->verifyCsrf()) {
+            http_response_code(403);
+            exit('Invalid request.');
+        }
         $allocationModel = $this->model('DivisionalAllocationModel');
         $divisionId = (int) $_SESSION['division_id'];
         $bankAccountId = (int) ($_POST['bank_account_id'] ?? 0);

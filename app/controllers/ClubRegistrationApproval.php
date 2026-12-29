@@ -302,7 +302,9 @@ class ClubRegistrationApproval extends Controller {
                 </div></div>";
             $mail->AltBody = "Username: $username\nTemporary Password: $tempPassword";
             $mail->send();
-        } catch (Exception $e) { /* swallow — approval already succeeded, don't fail the whole flow */ }
+        } catch (Exception $e) {
+            /* swallow — approval already succeeded, don't fail the whole flow */
+        }
     }
 
     private function sendRoleAssignedEmail($email, $name, $username, $roleType, $clubName) {
@@ -317,7 +319,9 @@ class ClubRegistrationApproval extends Controller {
                 </div></div>";
             $mail->AltBody = "$clubName approved. Your existing account ($username) is now $roleType.";
             $mail->send();
-        } catch (Exception $e) { /* swallow */ }
+        } catch (Exception $e) {
+            /* swallow */
+        }
     }
 
     private function sendRejectionEmail($email, $proposerName, $clubName, $remarks) {
@@ -335,6 +339,8 @@ class ClubRegistrationApproval extends Controller {
                 </div></div>";
             $mail->AltBody = "Your application for $clubName was not approved.\nReason: $remarks";
             $mail->send();
-        } catch (Exception $e) { /* swallow */ }
+        } catch (Exception $e) {
+            /* swallow */
+        }
     }
 }

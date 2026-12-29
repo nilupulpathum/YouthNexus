@@ -77,6 +77,7 @@
         modalBody.innerHTML = '<div style="text-align:center; padding:30px 0; color:#6b7280;"><p>Loading event information...</p></div>';
         decisionPanel.hidden = true;
         modal.classList.add('open');
+        modal.scrollTop = 0;
         
         fetch((window.ROOT || '') + '/eventapproval/review/' + eventId)
             .then(response => {

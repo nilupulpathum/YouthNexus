@@ -124,7 +124,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                 </div>
                 <div class="ea-field">
                     <label>REVIEWED BY</label>
-                    <input type="text" readonly value="<?= htmlspecialchars($coordinatorName) ?> — Divisional Coordinator" class="ea-readonly-input">
+                    <div class="ea-readonly-input"><?= htmlspecialchars($coordinatorName) ?> — Divisional Coordinator</div>
                 </div>
             </div>
             <div class="ea-decision-remarks-section">
