@@ -12,31 +12,28 @@ $currentRoute    = 'clubregistrationapproval';
 
 $pageStyles              = [
     ROOT . '/assets/css/clubregistrationapproval.css?v=20261001',
-    ROOT . '/assets/css/divisional-summary-standard.css?v=20260924',
+    ROOT . '/assets/css/divisional-summary-standard.css?v=20261229b',
 ];
 
 require __DIR__ . '/../layouts/dashboard-start.view.php';
 ?>
 
     <!-- ============ Stat cards ============ -->
-    <div class="cr-stats">
-        <button type="button" class="cr-stat-card" data-filter="Pending" id="statPending">
-            <div class="cr-stat-icon pending">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#8a5b06" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
-            </div>
-            <span class="cr-stat-content"><span class="cr-stat-value"><?= (int)$counts['Pending'] ?></span><span class="cr-stat-label">Pending Applications</span></span>
+    <div class="cr-stats ft-cards-row ft-cards-row--three" aria-label="Approval summary">
+        <button type="button" class="cr-stat-card ft-stat-card" data-filter="Pending" id="statPending">
+            <span class="ft-stat-head"><span class="ft-stat-title">Pending Applications</span><span class="ft-badge ft-badge-yellow">Pending</span></span>
+            <span class="ft-stat-big cr-stat-value"><?= (int) ($counts['Pending'] ?? 0) ?></span>
+            <span class="ft-stat-sub">Applications awaiting review</span>
         </button>
-        <button type="button" class="cr-stat-card is-active" data-filter="Approved" id="statApproved">
-            <div class="cr-stat-icon approved">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#157a45" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>
-            </div>
-            <span class="cr-stat-content"><span class="cr-stat-value"><?= (int)$counts['Approved'] ?></span><span class="cr-stat-label">Approved Applications</span></span>
+        <button type="button" class="cr-stat-card ft-stat-card is-active" data-filter="Approved" id="statApproved">
+            <span class="ft-stat-head"><span class="ft-stat-title">Approved Applications</span><span class="ft-badge ft-badge-green">Approved</span></span>
+            <span class="ft-stat-big cr-stat-value"><?= (int) ($counts['Approved'] ?? 0) ?></span>
+            <span class="ft-stat-sub">Applications approved for registration</span>
         </button>
-        <button type="button" class="cr-stat-card" data-filter="Rejected" id="statRejected">
-            <div class="cr-stat-icon rejected">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#b91c1c" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-            </div>
-            <span class="cr-stat-content"><span class="cr-stat-value"><?= (int)$counts['Rejected'] ?></span><span class="cr-stat-label">Rejected Applications</span></span>
+        <button type="button" class="cr-stat-card ft-stat-card" data-filter="Rejected" id="statRejected">
+            <span class="ft-stat-head"><span class="ft-stat-title">Rejected Applications</span><span class="ft-badge ft-badge-red">Rejected</span></span>
+            <span class="ft-stat-big cr-stat-value"><?= (int) ($counts['Rejected'] ?? 0) ?></span>
+            <span class="ft-stat-sub">Applications rejected during review</span>
         </button>
     </div>
 

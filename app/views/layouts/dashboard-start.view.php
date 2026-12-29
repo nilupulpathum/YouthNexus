@@ -42,6 +42,12 @@ $profileDefault = (defined('ROOT') ? ROOT : '')
 $profileUrl = $profileUrl ?? $profileDefault;
 $notificationUrl = $notificationUrl ?? (defined('ROOT') ? ROOT . '/notifications' : '/notifications');
 $pageStyles = isset($pageStyles) && is_array($pageStyles) ? $pageStyles : [];
+$isDivisionalLayout = in_array($userRole, ['DivisionalCoordinator', 'DivisionalSecretary', 'DivisionalTreasurer'], true);
+if ($isDivisionalLayout) {
+    // Tokens precede feature sheets; the small consistency layer must follow them.
+    array_unshift($pageStyles, ROOT . '/assets/css/tokens.css');
+    $pageStyles[] = ROOT . '/assets/css/divisional-final-consistency.css?v=20261229b';
+}
 ?>
 <!doctype html>
 <html lang="en">

@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . "/../core/DivisionalFinancialReporting.php";
 require_once __DIR__ . "/../core/DivisionalAssetReporting.php";
+require_once __DIR__ . "/../core/DivisionalReportSnapshot.php";
 
 class DivisionalReportModel extends Model {
     private const ROLE_TYPES = [
@@ -77,6 +78,10 @@ class DivisionalReportModel extends Model {
         $pdo = Database::getInstance()->getConnection();
         $pdo->beginTransaction();
         try {
+            // Serialize generation within a division, including the first report for a period.
+            if (!$this->single('SELECT division_id FROM Division WHERE division_id = ? FOR UPDATE', [$divisionId])) {
+                throw new InvalidArgumentException('Invalid division.');
+            }
             $type = $this->single(
                 "SELECT report_type_id, type_name FROM ReportTypeCatalog
                  WHERE report_type_id = ? AND type_name IN (" . $this->placeholders($types) . ")",
@@ -90,6 +95,17 @@ class DivisionalReportModel extends Model {
                 'date_range_end' => $end,
             ]);
             $snapshotJson = json_encode($snapshot, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+            $latest = $this->single(
+                "SELECT report_id, data_snapshot FROM Report
+                 WHERE scope_level = 'Divisional' AND scope_id = ? AND report_type_id = ?
+                   AND date_range_start = ? AND date_range_end = ? AND status = 'Active'
+                 ORDER BY generated_at DESC, report_id DESC LIMIT 1 FOR UPDATE",
+                [$divisionId, $typeId, $start, $end]
+            );
+            if ($latest && DivisionalReportSnapshot::same((string) $latest->data_snapshot, $snapshotJson)) {
+                $pdo->commit();
+                return (int) $latest->report_id;
+            }
             $statement = $pdo->prepare(
                 "INSERT INTO Report
                     (report_type_id, scope_level, scope_id, date_range_start, date_range_end,
@@ -190,8 +206,8 @@ class DivisionalReportModel extends Model {
             }
         }
         $data = $this->buildReport($divisionId, $report);
+        $data['rebuilt'] = true;
         if (isset($data['basis'])) {
-            $data['rebuilt'] = true;
             $data['basis'] .= ' Rebuilt from current records because no usable saved snapshot was available.';
         }
         return $data;

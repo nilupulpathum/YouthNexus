@@ -72,12 +72,9 @@ class Divisionalreports extends Controller {
             http_response_code(500);
             exit('Report configuration could not be loaded. Run the divisional reports migration and try again.');
         }
-        $aggregateMode = $role === 'DivisionalSecretary'
-            && (string) ($_GET['mode'] ?? '') === 'aggregate';
         $this->view('divisionalreports/create', [
             'division' => $division,
             'catalog' => $catalog,
-            'aggregateMode' => $aggregateMode,
             'csrfToken' => $_SESSION['csrf_token'],
             'flash' => $this->pullFlash(),
             'userName' => $_SESSION['user_name'] ?? 'Divisional Officer',
@@ -151,8 +148,11 @@ class Divisionalreports extends Controller {
         }
         $data = $model->getReportData((int) $_SESSION['division_id'], $report);
         $data = DivisionalAssetReportPresentation::compact($data);
+        if (($_GET['view'] ?? '') === 'summary') {
+            $data = DivisionalReportSnapshot::organiserSummary($report->type_name, $data) ?? $data;
+        }
         header('Content-Type: text/csv; charset=UTF-8');
-        header('Content-Disposition: attachment; filename="division-report-' . (int) $report->report_id . '.csv"');
+        header('Content-Disposition: attachment; filename="division-report-' . (int) $report->report_id . (($_GET['view'] ?? '') === 'summary' ? '-summary' : '') . '.csv"');
         header('Cache-Control: private, no-store, max-age=0');
         header('Pragma: no-cache');
         header('X-Content-Type-Options: nosniff');
@@ -182,8 +182,12 @@ class Divisionalreports extends Controller {
         }
         $division = $model->getDivision($divisionId);
         $data = $model->getReportData($divisionId, $report);
-        $filename = 'division-report-' . (int) $report->report_id . '-' . date('Ymd', strtotime((string) $report->generated_at)) . '.pdf';
-        $pdf = DivisionalReportPdf::render($report, $division, DivisionalAssetReportPresentation::compact($data));
+        $filename = 'division-report-' . (int) $report->report_id . '-' . date('Ymd', strtotime((string) $report->generated_at)) . (($_GET['view'] ?? '') === 'summary' ? '-summary' : '') . '.pdf';
+        $data = DivisionalAssetReportPresentation::compact($data);
+        if (($_GET['view'] ?? '') === 'summary') {
+            $data = DivisionalReportSnapshot::organiserSummary($report->type_name, $data) ?? $data;
+        }
+        $pdf = DivisionalReportPdf::render($report, $division, $data);
         header('Content-Type: application/pdf');
         header('Content-Disposition: attachment; filename="' . $filename . '"');
         header('Content-Length: ' . strlen($pdf));
