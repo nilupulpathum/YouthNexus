@@ -28,7 +28,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
     <section class="dw-panel dtd-panel" aria-labelledby="coordinator-applications-title">
       <header class="dw-panel__header"><div><h2 id="coordinator-applications-title">Pending Club Registrations</h2><p>Applications awaiting your decision</p></div><a class="dw-button dw-button--ghost db-view-button" href="<?= ROOT ?>/clubregistrationapproval/index">Review All</a></header>
       <?php if ($applications): ?>
-        <div class="dw-table-wrap"><table class="dw-table"><thead><tr><th>Club</th><th>Proposer</th><th>Category</th><th>Members</th><th>Submitted</th></tr></thead><tbody>
+        <div class="dw-table-wrap"><table class="dw-table yn-table"><thead><tr><th>Club</th><th>Proposer</th><th>Category</th><th>Members</th><th>Submitted</th></tr></thead><tbody>
           <?php foreach ($applications as $application): ?><tr><td class="dw-table__reference"><?= $e($application->club_name) ?></td><td><?= $e($application->proposer_name) ?></td><td><?= $e($application->category ?: 'Not specified') ?></td><td><?= (int) $application->no_of_members ?></td><td><?= $e($date($application->submitted_at)) ?></td></tr><?php endforeach; ?>
         </tbody></table></div>
       <?php else: ?><div class="dtd-empty"><span><?= yn_icon('check') ?></span><strong>No pending registrations</strong><p>New club applications will appear here.</p></div><?php endif; ?>

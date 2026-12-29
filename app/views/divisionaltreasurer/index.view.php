@@ -52,7 +52,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
       </header>
       <?php if ($pendingVoidRequests): ?>
         <div class="dw-table-wrap">
-          <table class="dw-table">
+          <table class="dw-table yn-table">
             <thead><tr><th>Request</th><th>Club</th><th>Entry</th><th>Reason</th><th>Requested</th></tr></thead>
             <tbody>
               <?php foreach ($pendingVoidRequests as $request): ?>

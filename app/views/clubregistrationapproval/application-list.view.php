@@ -41,7 +41,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
     <div class="cr-toolbar">
         <div class="cr-search-group">
             <div class="cr-search-input-wrapper">
-                <input type="text" id="crSearchInput" placeholder="Search applications...">
+                <input type="text" id="crSearchInput" aria-label="Search club applications" placeholder="Search by club or proposer">
                 <span class="cr-search-icon">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
                 </span>
@@ -58,14 +58,13 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
         <div class="cr-filter-field">
             <label for="crFilterStatus">Status</label>
             <select id="crFilterStatus">
-                <option value="">All Statuses</option>
                 <option value="Pending">Pending</option>
                 <option value="Approved">Approved</option>
                 <option value="Rejected">Rejected</option>
             </select>
         </div>
         <div class="cr-filter-field">
-            <label for="crFilterDocs">Document Completeness</label>
+            <label for="crFilterDocs">Documents (pending applications)</label>
             <select id="crFilterDocs">
                 <option value="">All</option>
                 <option value="complete">Complete</option>
@@ -73,8 +72,8 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
             </select>
         </div>
         <div class="cr-filter-actions">
-            <button type="button" class="cr-btn" id="crClearFilterBtn">Clear Filter</button>
-            <button type="button" class="cr-btn cr-btn-primary" id="crAddFilterBtn">Add Filter</button>
+            <button type="button" class="cr-btn" id="crClearFilterBtn">Reset filters</button>
+            <button type="button" class="cr-btn cr-btn-primary" id="crAddFilterBtn">Apply filters</button>
         </div>
     </div>
 

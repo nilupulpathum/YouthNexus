@@ -12,11 +12,13 @@ $pageTitle               = 'Manage Events';
 $pageDescription         = 'Review club-level events submitted within your division';
 $currentRoute            = 'manageevents/approvals';
 $pageStyles              = [
+    ROOT . '/assets/css/divisional-workflows.css',
     ROOT . '/assets/css/divisional-tabs.css',
     ROOT . '/assets/css/eventapproval.css?v=20261001' . time(),
     ROOT . '/assets/css/divisional-summary-standard.css?v=20261229b',
 ];
 
+$pageScripts = [ROOT . '/assets/js/divisional-workflows.js'];
 require __DIR__ . '/../layouts/dashboard-start.view.php';
 ?>
 <?php if (($_SESSION['user_role'] ?? '') === 'DivisionalCoordinator') {
@@ -45,6 +47,23 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
         </button>
     </div>
 
+    <div class="dw-toolbar ea-filter-toolbar" aria-label="Event approval tools">
+        <div class="dw-toolbar__search dw-search dw-search--plain">
+            <label class="visually-hidden" for="eaSearch">Search event approvals</label>
+            <input type="search" id="eaSearch" placeholder="Search by event, club, venue or submitter">
+        </div>
+        <button class="dw-button dw-button--secondary" type="button" data-filter-toggle aria-controls="eaFilters" aria-expanded="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg> Filters
+        </button>
+    </div>
+    <section class="dw-filter-panel" id="eaFilters" hidden>
+        <div class="dw-filter-grid">
+            <div class="dw-field"><label for="eaOrganizerFilter">Organizing body</label><select id="eaOrganizerFilter"><option value="">All organizers</option><option value="club">Club events</option><option value="division">Divisional events</option></select></div>
+        </div>
+        <div class="dw-filter-actions"><button type="button" class="dw-button dw-button--secondary" id="eaResetFilters">Reset filters</button><button type="button" class="dw-button dw-button--primary" id="eaApplyFilters">Apply filters</button></div>
+    </section>
+    <div class="ea-empty-state" id="eaNoFilterMatch" role="status" hidden>No events match the current search and filters.</div>
+
             <!-- ============================================================
                  Pending Events List
                  ============================================================ -->
@@ -62,7 +81,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                             ? 'Divisional Secretariat (' . htmlspecialchars($event->organizer_division_name ?? 'Gampaha') . ')'
                             : htmlspecialchars($event->club_name ?? '');
                     ?>
-                    <div class="ea-card" data-event-id="<?= (int)$event->event_id ?>">
+                    <div class="ea-card" data-event-id="<?= (int)$event->event_id ?>" data-organizer="<?= $badgeTypeClass ?>">
                         <div class="ea-card-top">
                             <span class="ea-badge <?= $badgeTypeClass ?>"><?= $badgeTypeLabel ?></span>
                             <span class="ea-badge pending">Pending Approval</span>

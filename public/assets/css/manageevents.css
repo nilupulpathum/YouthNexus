@@ -1402,7 +1402,7 @@
 
     margin: 0 !important;
     /* View Attendance template: 14px before the placeholder text. */
-    padding: 0 0 0 14px !important;
+    padding: var(--yn-search-wrapper-padding, 0 0 0 14px) !important;
 
     background: transparent !important;
     border: 0 !important;

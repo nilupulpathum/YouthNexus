@@ -15,7 +15,7 @@ $pageStyles = [
     ROOT . '/assets/css/fundtransfer.css?v=20261130',
     ROOT . '/assets/css/divisional-workflows.css',
     ROOT . '/assets/css/divisional-tabs.css',
-    ROOT . '/assets/css/divisional-allocations.css?v=stage65a',
+    ROOT . '/assets/css/divisional-allocations.css?v=20261229f',
 ];
 $pageScripts = [
     ROOT . '/assets/js/divisional-workflows.js',
@@ -180,7 +180,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
             </div>
         </div>
         <div class="dw-filter-actions">
-            <button class="dw-button dw-button--secondary" type="button" data-allocation-filter-reset>Reset all</button>
+            <button class="dw-button dw-button--secondary" type="button" data-allocation-filter-reset>Reset filters</button>
             <button class="dw-button dw-button--primary" type="button" data-allocation-filter-apply>Apply filters</button>
         </div>
     </section>

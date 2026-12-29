@@ -14,7 +14,7 @@ $canEditRoster           = !$isNYSCAdmin; // Administrators review attendance; s
 $userRole                = $userRole ?? ($_SESSION['user_role'] ?? 'UnassignedUser');
 $isDivisional            = str_starts_with((string)$userRole, 'Divisional');
 $pageStyles              = [
-    ROOT . '/assets/css/attendance.css?v=20261201',
+    ROOT . '/assets/css/attendance.css?v=20261229d',
     ROOT . '/assets/css/divisional-summary-standard.css?v=20260924',
 ];
 if ($isDivisional) {
@@ -167,7 +167,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                     <strong id="amRosterCount"><?= count($roster) ?></strong> members in scope
                 </span>
                 <button type="button" class="am-filter-reset-btn" id="amDetailResetFilterBtn">
-                    Reset Filter
+                    <?= $isDivisional ? 'Reset filters' : 'Reset Filter' ?>
                 </button>
             </div>
         </div>

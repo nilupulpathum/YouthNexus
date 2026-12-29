@@ -6,7 +6,7 @@ $pageTitle = 'Manage Reports';
 $pageDescription = 'Generate and review reports for your division';
 $currentRoute = 'divisionalreports';
 $pageStyles = [ROOT . '/assets/css/divisional-workflows.css', ROOT . '/assets/css/divisional-reports.css'];
-$pageScripts = [ROOT . '/assets/js/divisional-workflows.js', ROOT . '/assets/js/divisional-reports.js?v=secretary-aggregate-1'];
+$pageScripts = [ROOT . '/assets/js/divisional-workflows.js', ROOT . '/assets/js/divisional-reports.js?v=20261229-search'];
 $categoryPresentation = [
     'Financial' => ['tone' => 'blue', 'icon' => 'file'],
     'Assets' => ['tone' => 'amber', 'icon' => 'award'],
@@ -25,7 +25,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
   </div>
 
   <div class="dw-toolbar" aria-label="Report tools">
-    <div class="dw-toolbar__search dw-search dw-search--plain"><label class="visually-hidden" for="report-search">Search reports</label><input id="report-search" type="search" placeholder="Search by report type, category, or creator" data-report-search></div>
+    <div class="dw-toolbar__search dw-search dw-search--plain"><label class="visually-hidden" for="report-search">Search reports</label><input id="report-search" type="search" placeholder="Search by report ID, type, category or creator" data-report-search></div>
     <button class="dw-button dw-button--secondary" type="button" data-filter-toggle aria-controls="report-filters" aria-expanded="false">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
       Filters
@@ -39,9 +39,10 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
       <div class="dw-field"><label for="report-format">Originally generated as</label><select id="report-format" data-report-format><option value="">All formats</option><option value="onscreen">On-screen</option><option value="pdf">PDF</option><option value="csv">CSV</option></select></div>
       <div class="dw-field"><label for="report-status">Status</label><select id="report-status" data-report-status><option value="active">Active reports</option><option value="archived">Archived reports</option><option value="">All reports</option></select></div>
       <div class="dw-field"><label for="report-date-from">Generated from</label><input id="report-date-from" type="date" data-report-from></div>
+      <div class="dw-field"><label for="report-date-to">Generated to</label><input id="report-date-to" type="date" data-report-to></div>
       <div class="dw-field"><label for="report-sort">Sort by</label><select id="report-sort" data-report-sort><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="type">Report type</option></select></div>
     </div>
-    <div class="dw-filter-actions"><button class="dw-button dw-button--secondary" type="button" data-report-reset>Reset all</button><button class="dw-button dw-button--primary" type="button" data-report-apply>Apply filters</button></div>
+    <div class="dw-filter-actions"><button class="dw-button dw-button--secondary" type="button" data-report-reset>Reset filters</button><button class="dw-button dw-button--primary" type="button" data-report-apply>Apply filters</button></div>
   </section>
 
   <section class="dr-library" aria-labelledby="report-library-title">
@@ -49,12 +50,13 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
     <div class="dr-report-grid" data-report-body>
       <?php foreach ($reports as $report): ?>
         <?php
-          $search = strtolower(implode(' ', [$report->type_name, $report->category, $report->format, $report->generated_by_name]));
+          $reportReference = 'RPT-' . str_pad((string) $report->report_id, 4, '0', STR_PAD_LEFT);
+          $search = strtolower(implode(' ', [$reportReference, $report->type_name, $report->category, $report->format, $report->generated_by_name]));
           $presentation = $categoryPresentation[$report->category] ?? ['tone' => 'slate', 'icon' => 'file'];
           $generatedBy = trim((string) $report->generated_by_name) ?: 'Divisional officer';
           $archivedBy = trim((string) ($report->archived_by_name ?? '')) ?: 'Divisional officer';
         ?>
-        <article class="dr-report-card<?= $report->status === 'Archived' ? ' dr-report-card--archived' : '' ?>" data-report-row data-search="<?= $e($search) ?>" data-category="<?= $e(strtolower($report->category)) ?>" data-format="<?= $e(strtolower($report->format)) ?>" data-status="<?= $e(strtolower($report->status)) ?>" data-date="<?= $e(substr($report->generated_at, 0, 10)) ?>" data-type="<?= $e(strtolower($report->type_name)) ?>">
+        <article class="dr-report-card<?= $report->status === 'Archived' ? ' dr-report-card--archived' : '' ?>" data-report-row data-search="<?= $e($search) ?>" data-category="<?= $e(strtolower($report->category)) ?>" data-format="<?= $e(strtolower($report->format)) ?>" data-status="<?= $e(strtolower($report->status)) ?>" data-date="<?= $e(substr($report->generated_at, 0, 10)) ?>" data-generated="<?= $e($report->generated_at) ?>" data-type="<?= $e(strtolower($report->type_name)) ?>">
           <div class="dr-report-card__top">
             <span class="dr-report-card__icon dr-report-card__icon--<?= $e($presentation['tone']) ?>"><?= yn_icon($presentation['icon']) ?></span>
             <span class="dr-report-card__pills"><span class="dr-format-pill dr-format-pill--onscreen">Snapshot</span><?php if ($report->status === 'Archived'): ?><span class="dr-archive-pill">Archived</span><?php endif; ?></span>

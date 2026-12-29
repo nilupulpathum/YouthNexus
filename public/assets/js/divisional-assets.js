@@ -91,7 +91,7 @@
         if (mode === 'quantity-high') return Number(b.dataset.quantity) - Number(a.dataset.quantity);
         if (mode === 'quantity-low') return Number(a.dataset.quantity) - Number(b.dataset.quantity);
         if (mode === 'newest') return (b.dataset.date || '').localeCompare(a.dataset.date || '');
-        return (a.dataset.search || '').localeCompare(b.dataset.search || '');
+        return (a.dataset.assetName || '').localeCompare(b.dataset.assetName || '');
       }).forEach(function (row) { body.appendChild(row); });
     });
   }
@@ -101,6 +101,7 @@
   if (apply) apply.addEventListener('click', applyFilters);
   var reset = document.querySelector('[data-asset-reset]');
   if (reset) reset.addEventListener('click', function () {
+    if (search) search.value = '';
     if (category) category.value = '';
     if (status) status.value = '';
     if (quantity) quantity.value = '';

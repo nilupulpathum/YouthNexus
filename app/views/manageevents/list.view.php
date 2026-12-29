@@ -15,7 +15,7 @@ $currentRoute            = 'manageevents';
 $userRole                = $userRole ?? ($_SESSION['user_role'] ?? 'UnassignedUser');
 $isDivisional            = str_starts_with((string)$userRole, 'Divisional');
 $pageStyles              = [
-    ROOT . '/assets/css/manageevents.css?v=20261130',
+    ROOT . '/assets/css/manageevents.css?v=20261229d',
     ROOT . '/assets/css/divisional-summary-standard.css?v=20261001',
 ];
 if ($isDivisional) {
@@ -249,8 +249,8 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                     </div>
 
                     <div class="me-filter-actions">
-                        <a href="<?= ROOT ?>/manageevents" class="me-btn" id="meClearFilterBtn">Clear Filters</a>
-                        <button type="submit" class="me-btn me-btn-primary" id="meAddFilterBtn">Apply Filters</button>
+                        <a href="<?= ROOT ?>/manageevents" class="me-btn" id="meClearFilterBtn"><?= $isDivisional ? 'Reset filters' : 'Clear Filters' ?></a>
+                        <button type="submit" class="me-btn me-btn-primary" id="meAddFilterBtn"><?= $isDivisional ? 'Apply filters' : 'Apply Filters' ?></button>
                     </div>
                 </div>
             </form>

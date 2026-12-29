@@ -36,7 +36,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
 
   <div class="dw-top-actions" style="display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-bottom: 16px;">
     <a class="dw-button dw-button--secondary" href="<?= ROOT ?>/divisionalassets/history">Movement History</a>
-    <button class="dw-button dw-button--primary db-primary-action" type="button" data-modal-open="request-zonal-asset"><?= yn_icon('upload') ?> Request from Zonal</button>
+    <button class="dw-button dw-button--primary db-primary-action" type="button" data-modal-open="request-zonal-asset"><?= yn_icon('plus') ?> Request from Zonal</button>
   </div>
 
   <div class="dw-summary-grid" aria-label="Asset summary">
@@ -62,7 +62,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
       <div class="dw-field"><label for="asset-quantity">Minimum quantity</label><input id="asset-quantity" type="number" min="0" data-asset-quantity></div>
       <div class="dw-field"><label for="asset-sort">Sort by</label><select id="asset-sort" data-asset-sort><option value="name">Item name</option><option value="quantity-high">Quantity (high to low)</option><option value="quantity-low">Quantity (low to high)</option><option value="newest">Newest first</option></select></div>
     </div>
-    <div class="dw-filter-actions"><button class="dw-button dw-button--secondary" type="button" data-asset-reset>Reset all</button><button class="dw-button dw-button--primary" type="button" data-asset-apply>Apply filters</button></div>
+    <div class="dw-filter-actions"><button class="dw-button dw-button--secondary" type="button" data-asset-reset>Reset filters</button><button class="dw-button dw-button--primary" type="button" data-asset-apply>Apply filters</button></div>
   </section>
 
   <div class="dv-tabs-container" data-tab-container>
@@ -92,7 +92,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
         <div class="dw-table-wrap"><table class="dw-table yn-table"><thead><tr><th>Request</th><th>Club</th><th>Item</th><th>Qty</th><th>Available</th><th>Reason</th><th>Requested</th><th>Action</th></tr></thead><tbody id="club-request-tbody" data-club-request-body>
           <?php foreach ($clubRequests as $request): ?>
             <?php $search = strtolower(implode(' ', [$requestRef($request->asset_request_id), $request->club_name, $request->item_name, $request->category, $request->reason])); ?>
-            <tr data-asset-row data-section="club-request" data-filter-match="true" data-search="<?= $e($search) ?>" data-category="<?= $e(strtolower($request->category)) ?>" data-status="pending" data-quantity="<?= (int) $request->quantity ?>" data-date="<?= $e(substr($request->requested_at, 0, 10)) ?>">
+            <tr data-asset-row data-section="club-request" data-asset-name="<?= $e($request->item_name) ?>" data-filter-match="true" data-search="<?= $e($search) ?>" data-category="<?= $e(strtolower($request->category)) ?>" data-status="pending" data-quantity="<?= (int) $request->quantity ?>" data-date="<?= $e(substr($request->requested_at, 0, 10)) ?>">
               <td class="dw-table__reference"><?= $e($requestRef($request->asset_request_id)) ?></td><td><?= $e($request->club_name) ?></td><td class="dw-table__description"><?= $e($request->item_name) ?></td><td><?= (int) $request->quantity ?> <?= $e($request->unit) ?></td><td><?= (int) $request->available_quantity ?> <?= $e($request->unit) ?></td><td><?= $e($request->reason) ?></td><td><?= $e(date('d M Y', strtotime($request->requested_at))) ?></td>
               <td><button class="dw-button dw-button--primary btn-review" type="button" data-review-request data-modal-open="review-club-asset" data-request-id="<?= (int) $request->asset_request_id ?>" data-request-ref="<?= $e($requestRef($request->asset_request_id)) ?>" data-club="<?= $e($request->club_name) ?>" data-item="<?= $e($request->item_name) ?>" data-quantity-label="<?= (int) $request->quantity ?> <?= $e($request->unit) ?>" data-available-label="<?= (int) $request->available_quantity ?> <?= $e($request->unit) ?>" data-reason="<?= $e($request->reason) ?>" data-requester="<?= $e(trim($request->requester_name)) ?>" data-date-label="<?= $e(date('d M Y, H:i', strtotime($request->requested_at))) ?>">Review</button></td>
             </tr>
@@ -110,7 +110,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
         <div class="dw-table-wrap"><table class="dw-table yn-table"><thead><tr><th>Item</th><th>SKU</th><th>Category</th><th>Quantity</th><th>Custodian</th><th>Updated</th><th>Action</th></tr></thead><tbody id="inventory-tbody" data-inventory-body>
           <?php foreach ($inventory as $item): ?>
             <?php $search = strtolower(implode(' ', [$item->item_name, $item->sku, $item->category, $item->specifications])); ?>
-            <tr data-asset-row data-section="inventory" data-filter-match="true" data-search="<?= $e($search) ?>" data-category="<?= $e(strtolower($item->category)) ?>" data-status="" data-quantity="<?= (int) $item->quantity ?>" data-date="<?= $e(substr($item->updated_at, 0, 10)) ?>">
+            <tr data-asset-row data-section="inventory" data-asset-name="<?= $e($item->item_name) ?>" data-filter-match="true" data-search="<?= $e($search) ?>" data-category="<?= $e(strtolower($item->category)) ?>" data-status="" data-quantity="<?= (int) $item->quantity ?>" data-date="<?= $e(substr($item->updated_at, 0, 10)) ?>">
               <td class="dw-table__description"><a href="<?= ROOT ?>/divisionalassets/history/<?= (int)$item->catalog_item_id ?>"><?= $e($item->item_name) ?></a></td><td class="dw-table__reference"><?= $e($item->sku) ?></td><td><?= $e($item->category) ?></td><td><?= (int) $item->quantity ?> <?= $e($item->unit) ?></td><td>Division Store</td><td><?= $e(date('d M Y', strtotime($item->updated_at))) ?></td>
               <td><div class="dw-row-actions"><button class="dw-button dw-button--ghost" type="button" data-transfer-asset data-modal-open="transfer-divisional-asset" data-id="<?= (int) $item->catalog_item_id ?>" data-item="<?= $e($item->item_name) ?>" data-available="<?= (int) $item->quantity ?>">Transfer</button></div></td>
             </tr>
@@ -131,7 +131,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
             $transferReference = 'TRF-' . str_pad((string) $transfer->transfer_id, 4, '0', STR_PAD_LEFT);
             $search = strtolower(implode(' ', [$transferReference, $transfer->club_name, $transfer->item_name, $transfer->sku, $transfer->category, $transfer->transferred_by_name, $transfer->status, $transfer->notes]));
             ?>
-            <tr data-asset-row data-section="transfer-history" data-filter-match="true" data-search="<?= $e($search) ?>" data-category="<?= $e(strtolower($transfer->category)) ?>" data-status="<?= $e(strtolower($transfer->status)) ?>" data-quantity="<?= (int) $transfer->quantity ?>" data-date="<?= $e($transfer->transfer_date) ?>">
+            <tr data-asset-row data-section="transfer-history" data-asset-name="<?= $e($transfer->item_name) ?>" data-filter-match="true" data-search="<?= $e($search) ?>" data-category="<?= $e(strtolower($transfer->category)) ?>" data-status="<?= $e(strtolower($transfer->status)) ?>" data-quantity="<?= (int) $transfer->quantity ?>" data-date="<?= $e($transfer->transfer_date) ?>">
               <td class="dw-table__reference"><?= $e($transferReference) ?></td><td><?= $e($transfer->club_name) ?></td><td class="dw-table__description"><?= $e($transfer->item_name) ?><br><small><?= $e($transfer->sku) ?></small></td><td><?= (int) $transfer->quantity ?> <?= $e($transfer->unit) ?></td><td><?= $e(date('d M Y', strtotime($transfer->transfer_date))) ?></td><td><?= $e(trim((string) $transfer->transferred_by_name) ?: 'Divisional Treasurer') ?></td><td><?php $status = $transfer->status; require __DIR__ . '/../partials/divisional/status-pill.view.php'; ?></td><td><?= $e($transfer->notes ?: '-') ?></td>
             </tr>
           <?php endforeach; ?>
@@ -148,7 +148,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
         <div class="dw-table-wrap"><table class="dw-table yn-table"><thead><tr><th>Request</th><th>Item</th><th>Quantity</th><th>Reason</th><th>Requested</th><th>Status</th><th>Remarks</th></tr></thead><tbody id="zonal-tbody" data-zonal-body>
           <?php foreach ($zonalRequests as $request): ?>
             <?php $search = strtolower(implode(' ', [$requestRef($request->asset_request_id), $request->item_name, $request->category, $request->reason, $request->status, $request->remarks])); ?>
-            <tr data-asset-row data-section="zonal-request" data-filter-match="true" data-search="<?= $e($search) ?>" data-category="<?= $e(strtolower($request->category)) ?>" data-status="<?= $e(strtolower($request->status)) ?>" data-quantity="<?= (int) $request->quantity ?>" data-date="<?= $e(substr($request->requested_at, 0, 10)) ?>"><td class="dw-table__reference"><?= $e($requestRef($request->asset_request_id)) ?></td><td class="dw-table__description"><?= $e($request->item_name) ?></td><td><?= (int) $request->quantity ?> <?= $e($request->unit) ?></td><td><?= $e($request->reason) ?></td><td><?= $e(date('d M Y', strtotime($request->requested_at))) ?></td><td><?php $status = $request->status; require __DIR__ . '/../partials/divisional/status-pill.view.php'; ?></td><td><?= $e($request->remarks ?: '-') ?></td></tr>
+            <tr data-asset-row data-section="zonal-request" data-asset-name="<?= $e($request->item_name) ?>" data-filter-match="true" data-search="<?= $e($search) ?>" data-category="<?= $e(strtolower($request->category)) ?>" data-status="<?= $e(strtolower($request->status)) ?>" data-quantity="<?= (int) $request->quantity ?>" data-date="<?= $e(substr($request->requested_at, 0, 10)) ?>"><td class="dw-table__reference"><?= $e($requestRef($request->asset_request_id)) ?></td><td class="dw-table__description"><?= $e($request->item_name) ?></td><td><?= (int) $request->quantity ?> <?= $e($request->unit) ?></td><td><?= $e($request->reason) ?></td><td><?= $e(date('d M Y', strtotime($request->requested_at))) ?></td><td><?php $status = $request->status; require __DIR__ . '/../partials/divisional/status-pill.view.php'; ?></td><td><?= $e($request->remarks ?: '-') ?></td></tr>
           <?php endforeach; ?>
         </tbody></table></div>
         <nav class="yn-pagination" data-yn-pagination data-yn-page-target="zonal-tbody" data-yn-page-size="10"></nav>

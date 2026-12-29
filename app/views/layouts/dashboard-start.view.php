@@ -46,7 +46,7 @@ $isDivisionalLayout = in_array($userRole, ['DivisionalCoordinator', 'DivisionalS
 if ($isDivisionalLayout) {
     // Tokens precede feature sheets; the small consistency layer must follow them.
     array_unshift($pageStyles, ROOT . '/assets/css/tokens.css');
-    $pageStyles[] = ROOT . '/assets/css/divisional-final-consistency.css?v=20261229b';
+    $pageStyles[] = ROOT . '/assets/css/divisional-final-consistency.css?v=20261229f';
 }
 ?>
 <!doctype html>
