@@ -5,8 +5,8 @@
 $escape = static function ($value) {
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 };
-$pageStyles = [ROOT . '/assets/css/divisional-workflows.css', ROOT . '/assets/css/settings.css?v=20261016'];
-$pageScripts = [ROOT . '/assets/js/settings.js?v=20261016'];
+$pageStyles = [ROOT . '/assets/css/divisional-workflows.css', ROOT . '/assets/css/settings.css?v=20261231'];
+$pageScripts = [ROOT . '/assets/js/settings.js?v=20261231b'];
 $maskedEmail = $maskedEmail ?? '';
 $csrfToken = $csrf_token ?? '';
 $profilePictureUrl = trim((string) ($user['profile_picture_url'] ?? ''));

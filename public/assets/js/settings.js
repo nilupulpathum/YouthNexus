@@ -280,6 +280,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const modalError = document.getElementById('pw-code-error');
 
     let cooldownTimer = null;
+    let lastFocused = null;
 
     function codeValue() {
         return codeBoxes.map(box => box.value.trim()).join('');
@@ -293,6 +294,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function openModal() {
+        lastFocused = document.activeElement;
         showNote(modalError, '');
         clearCode();
         modalBody.hidden = false;
@@ -311,6 +313,13 @@ document.addEventListener('DOMContentLoaded', () => {
         if (cooldownTimer) {
             window.clearInterval(cooldownTimer);
             cooldownTimer = null;
+        }
+        const focusTarget = (lastFocused && lastFocused !== document.body && lastFocused !== document.documentElement
+            && document.contains(lastFocused) && lastFocused.getClientRects().length)
+            ? lastFocused
+            : securityForm.querySelector('button[type="submit"]');
+        if (focusTarget && typeof focusTarget.focus === 'function') {
+            focusTarget.focus();
         }
     }
 
@@ -339,6 +348,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && !modal.hidden) {
+            e.preventDefault();
             closeModal();
         }
     });

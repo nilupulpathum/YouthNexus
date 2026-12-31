@@ -16,7 +16,7 @@ $roster  = $roster ?? [];
 $title = 'Attendance Session - YouthNexus';
 $pageTitle = $session['title'] ?? 'Attendance Session';
 $pageDescription = 'Per-member record for one club session';
-$currentRoute = 'club/attendanceSession';
+$currentRoute = 'club/attendance';
 $pageStyles = [ROOT . '/assets/css/divisional-workflows.css'];
 $pageScripts = [
     ROOT . '/assets/js/divisional-workflows.js',

@@ -16,7 +16,7 @@ $summary  = $summary ?? ['sessions' => 0, 'recorded' => 0, 'rate' => '—'];
 $title = 'Attendance Sessions - YouthNexus';
 $pageTitle = 'Attendance Sessions';
 $pageDescription = 'Per-session attendance record';
-$currentRoute = 'club/attendanceSessions';
+$currentRoute = 'club/attendance';
 $pageStyles = [ROOT . '/assets/css/divisional-workflows.css'];
 $pageScripts = [
     ROOT . '/assets/js/divisional-workflows.js',
