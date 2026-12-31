@@ -53,7 +53,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
       <div class="dw-field"><label for="audit-flag-filter">Findings</label><select id="audit-flag-filter" data-audit-flag-filter><option value="">Any</option><option value="flagged">Open findings</option><option value="clear">No open findings</option></select></div>
       <div class="dw-field"><label for="audit-sort">Sort By</label><select id="audit-sort" data-audit-sort><option value="club">Club name</option><option value="recent">Most recently audited</option><option value="oldest">Oldest audit first</option></select></div>
     </div>
-    <div class="dw-filter-actions"><button class="dw-button dw-button--secondary" type="button" data-audit-filter-reset>Reset all</button><button class="dw-button dw-button--primary" type="button" data-audit-filter-apply>Apply Filters</button></div>
+    <div class="dw-filter-actions"><button class="dw-button dw-button--secondary" type="button" data-audit-filter-reset>Reset filters</button><button class="dw-button dw-button--primary" type="button" data-audit-filter-apply>Apply filters</button></div>
   </section>
 
   <div class="dw-section-header"><div><h2>Audit Queue</h2><p>Clubs within <?= $e($division->division_name) ?></p></div><span class="dw-count" data-audit-count><?= count($queue) ?> clubs</span></div>

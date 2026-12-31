@@ -15,7 +15,7 @@ $pageStyles = [
 $pageScripts = [
     ROOT . '/assets/js/divisional-workflows.js',
     ROOT . '/assets/js/divisional-pagination.js',
-    ROOT . '/assets/js/divisional-void-approval.js',
+    ROOT . '/assets/js/divisional-void-approval.js?v=20261229-refresh',
     ROOT . '/assets/js/divisional-tabs.js',
 ];
 $summaryCards = [
@@ -131,7 +131,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
       </div>
     </div>
     <div class="dw-filter-actions">
-      <button class="dw-button dw-button--secondary" type="button" data-approval-filter-reset>Reset all</button>
+      <button class="dw-button dw-button--secondary" type="button" data-approval-filter-reset>Reset filters</button>
       <button class="dw-button dw-button--primary" type="button" data-approval-filter-apply>Apply filters</button>
     </div>
   </section>
@@ -156,7 +156,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
           <span class="dw-count" data-pending-count><?= count($pendingRequests) ?> <?= count($pendingRequests) === 1 ? 'request' : 'requests' ?></span>
         </header>
         <div class="dw-table-wrap">
-          <table class="dw-table">
+          <table class="dw-table yn-table">
             <thead><tr><th>Request ID</th><th>Club</th><th>Ledger Entry</th><th>Reason</th><th>Requested</th><th>Action</th></tr></thead>
             <tbody id="approval-pending-tbody" data-pending-body>
               <?php foreach ($pendingRequests as $request): ?>
@@ -180,6 +180,10 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                   <td class="dw-table__description"><?= $e($request->reason) ?></td>
                   <td><?= $e(date('d M Y', strtotime($request->requested_at))) ?></td>
                   <td>
+                    <?php if ($request->review_issue !== null): ?>
+                      <span class="dw-status dw-status--pending">Review blocked</span>
+                      <p><?= $e($request->review_issue) ?></p>
+                    <?php else: ?>
                     <button class="dw-button dw-button--primary btn-review" type="button"
                             data-review-request
                             data-request-id="<?= (int) $request->void_request_id ?>"
@@ -193,6 +197,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                             data-requester="<?= $e(trim((string) $request->requester_name) ?: 'Club Treasurer') ?>"
                             data-requested-at="<?= $e(date('d M Y, H:i', strtotime($request->requested_at))) ?>"
                             data-modal-open="review-void-request">Review</button>
+                    <?php endif; ?>
                   </td>
                 </tr>
               <?php endforeach; ?>
@@ -216,7 +221,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
           <span class="dw-count" data-decided-count><?= count($decidedRequests) ?> <?= count($decidedRequests) === 1 ? 'request' : 'requests' ?></span>
         </header>
         <div class="dw-table-wrap">
-          <table class="dw-table">
+          <table class="dw-table yn-table">
             <thead><tr><th>Request ID</th><th>Club</th><th>Ledger Entry</th><th>Decided On</th><th>Decision</th><th>Remarks</th></tr></thead>
             <tbody id="approval-decided-tbody" data-decided-body>
               <?php foreach ($decidedRequests as $request): ?>
@@ -299,7 +304,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
       <section class="dw-evidence-section dw-field--span-2" aria-labelledby="nearby-entries-title">
         <div class="dw-section-header"><div><h3 id="nearby-entries-title">Nearby Ledger Entries</h3><p>Entries recorded within three days of the requested transaction</p></div></div>
         <div class="dw-table-wrap">
-          <table class="dw-table">
+          <table class="dw-table yn-table">
             <thead><tr><th>Reference</th><th>Date</th><th>Description</th><th>Amount</th><th>Type</th><th>Check</th></tr></thead>
             <tbody data-nearby-entries></tbody>
           </table>

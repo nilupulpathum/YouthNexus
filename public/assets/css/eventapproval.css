@@ -235,23 +235,24 @@
     inset: 0;
     background: rgba(15, 23, 42, 0.6);
     backdrop-filter: blur(4px);
-    align-items: center;
-    justify-content: center;
     z-index: 200;
     padding: 20px;
     box-sizing: border-box;
+    overflow-y: auto;
+    overscroll-behavior: contain;
 }
 
 .ea-modal-backdrop.open {
-    display: flex;
+    display: block;
 }
 
 .ea-modal {
     background: #ffffff;
     border-radius: 16px;
     width: 100%;
-    max-width: 680px;
-    max-height: 90vh;
+    max-width: 960px;
+    margin: 0 auto;
+    box-sizing: border-box;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -275,6 +276,8 @@
 }
 
 .ea-modal-header-info {
+    min-width: 0;
+    overflow-wrap: anywhere;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -293,6 +296,7 @@
 }
 
 .ea-modal-close {
+    flex-shrink: 0;
     background: #f1f5f9;
     border: none;
     cursor: pointer;
@@ -312,8 +316,9 @@
 
 .ea-modal-body {
     padding: 24px;
-    overflow-y: auto;
-    flex: 1;
+    /* Keep the details and decision together in the backdrop scroll area. */
+    flex: 0 0 auto;
+    overflow-wrap: anywhere;
     display: flex;
     flex-direction: column;
     gap: 20px;
@@ -337,7 +342,7 @@
 
 .ea-detail-grid {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 14px 20px;
     background: #f8fafc;
     border: 1px solid var(--db-border, #e7e9f0);
@@ -424,12 +429,13 @@
 
 .ea-decision-fields-row {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 14px;
     margin-bottom: 14px;
 }
 
 .ea-field {
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 5px;
@@ -467,6 +473,8 @@
 }
 
 .ea-readonly-input {
+    overflow-wrap: anywhere;
+    line-height: 1.5;
     background: #f1f5f9;
     color: #64748b;
     border-color: #e2e8f0;
@@ -608,6 +616,14 @@
    6. Responsive Adaptations
    -------------------------------------------------------------------------- */
 @media (max-width: 640px) {
+    .ea-modal-backdrop {
+        padding: 12px;
+    }
+    .ea-modal-header,
+    .ea-modal-body,
+    .ea-decision-panel {
+        padding: 16px;
+    }
     .ea-stats {
         flex-direction: column;
     }

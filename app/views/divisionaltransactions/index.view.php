@@ -104,7 +104,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
       </div>
     </div>
     <div class="dw-filter-actions">
-      <button class="dw-button dw-button--secondary" type="button" data-transaction-filter-reset>Reset all</button>
+      <button class="dw-button dw-button--secondary" type="button" data-transaction-filter-reset>Reset filters</button>
       <button class="dw-button dw-button--primary" type="button" data-transaction-filter-apply>Apply filters</button>
     </div>
   </section>

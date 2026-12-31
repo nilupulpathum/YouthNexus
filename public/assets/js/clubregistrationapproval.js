@@ -65,16 +65,15 @@
     function filterCards() {
         if (!grid) return;
         var query  = searchInput ? searchInput.value.trim().toLowerCase() : '';
-        var status = filterStatus ? filterStatus.value : '';
-        var docs   = filterDocs ? filterDocs.value : '';
+        var docs   = filterDocs && !filterDocs.disabled ? filterDocs.value : '';
         var cards  = grid.querySelectorAll('.cr-card');
         var visibleCount = 0;
 
         cards.forEach(function (card) {
-            var textMatch   = !query  || card.dataset.name.indexOf(query) !== -1 || (card.dataset.proposer || '').toLowerCase().indexOf(query) !== -1;
-            var statusMatch = !status || card.dataset.status === status;
+            var text = ((card.dataset.name || '') + ' ' + (card.dataset.proposer || '')).toLowerCase();
+            var textMatch = query.split(/\s+/).every(function (word) { return text.indexOf(word) !== -1; });
             var docsMatch   = !docs   || card.dataset.docstatus === docs;
-            var isVisible   = (textMatch && statusMatch && docsMatch);
+            var isVisible   = (textMatch && docsMatch);
             card.style.display = isVisible ? '' : 'none';
             if (isVisible) visibleCount++;
         });
@@ -109,12 +108,17 @@
     }
 
     if (addFilterBtn) {
-        addFilterBtn.addEventListener('click', filterCards);
+        addFilterBtn.addEventListener('click', function () {
+            var target = {Pending: statPending, Approved: statApproved, Rejected: statRejected}[filterStatus.value];
+            if (target && !target.classList.contains('is-active')) target.click();
+            else filterCards();
+        });
     }
     if (clearFilterBtn) {
         clearFilterBtn.addEventListener('click', function () {
-            if (filterStatus) filterStatus.value = '';
+            if (searchInput) searchInput.value = '';
             if (filterDocs)   filterDocs.value   = '';
+            if (filterStatus) filterStatus.value = statPending.classList.contains('is-active') ? 'Pending' : statApproved.classList.contains('is-active') ? 'Approved' : 'Rejected';
             filterCards();
         });
     }
@@ -141,7 +145,7 @@
             var reviewerText = app.reviewed_by_name ? ' BY ' + escapeHtml(app.reviewed_by_name.toUpperCase()) : '';
 
             html +=
-                '<div class="cr-card" data-name="' + escapeHtml((app.club_name || '').toLowerCase()) + '" data-status="Approved" data-proposer="' + escapeHtml((app.proposer_name || '').toLowerCase()) + '" data-docstatus="complete">' +
+                '<div class="cr-card" data-name="' + escapeHtml((app.club_name || '').toLowerCase()) + '" data-status="Approved" data-proposer="' + escapeHtml((app.proposer_name || '').toLowerCase()) + '" data-docstatus="">' +
                     '<div class="cr-card-top">' +
                         '<div class="cr-card-icon complete" title="Approved">' +
                             '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>' +
@@ -166,6 +170,11 @@
     function setActiveStat(button) {
         [statPending, statApproved, statRejected].forEach(function (b) { if (b) b.classList.remove('is-active'); });
         if (button) button.classList.add('is-active');
+        if (filterStatus) filterStatus.value = button === statPending ? 'Pending' : button === statApproved ? 'Approved' : 'Rejected';
+        if (filterDocs) {
+            filterDocs.disabled = button !== statPending;
+            if (filterDocs.disabled) filterDocs.value = '';
+        }
     }
 
     function renderRejectedGrid(apps) {
@@ -185,7 +194,7 @@
             var reviewerText = app.reviewed_by_name ? ' BY ' + escapeHtml(app.reviewed_by_name.toUpperCase()) : '';
 
             html +=
-                '<div class="cr-card" data-name="' + escapeHtml((app.club_name || '').toLowerCase()) + '" data-status="Rejected" data-proposer="' + escapeHtml((app.proposer_name || '').toLowerCase()) + '" data-docstatus="complete">' +
+                '<div class="cr-card" data-name="' + escapeHtml((app.club_name || '').toLowerCase()) + '" data-status="Rejected" data-proposer="' + escapeHtml((app.proposer_name || '').toLowerCase()) + '" data-docstatus="">' +
                     '<div class="cr-card-top">' +
                         '<div class="cr-card-icon incomplete" title="Rejected">' +
                             '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#b91c1c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>' +
@@ -228,9 +237,7 @@
             grid.appendChild(card);
         });
 
-        if (pendingGridHtml !== null && statPending && statPending.classList.contains('is-active')) {
-            pendingGridHtml = grid.innerHTML;
-        }
+        filterCards();
     }
 
     if (sortToggleBtn) {
@@ -252,10 +259,9 @@
         statPending.addEventListener('click', function () {
             setActiveStat(statPending);
             if (sortToggleBtn) sortToggleBtn.style.display = 'inline-flex';
-            if (filterStatus) filterStatus.value = '';
             if (pendingGridHtml !== null && grid) {
                 grid.innerHTML = pendingGridHtml;
-                filterCards();
+                sortPendingCards(currentSortOrder);
             }
         });
     }
@@ -264,7 +270,6 @@
         statApproved.addEventListener('click', function () {
             setActiveStat(statApproved);
             if (sortToggleBtn) sortToggleBtn.style.display = 'none';
-            if (filterStatus) filterStatus.value = '';
             // Cache current pending HTML if not yet cached
             if (pendingGridHtml === null && grid) {
                 pendingGridHtml = grid.innerHTML;
@@ -288,7 +293,6 @@
         statRejected.addEventListener('click', function () {
             setActiveStat(statRejected);
             if (sortToggleBtn) sortToggleBtn.style.display = 'none';
-            if (filterStatus) filterStatus.value = '';
             // Cache current pending HTML if not yet cached
             if (pendingGridHtml === null && grid) {
                 pendingGridHtml = grid.innerHTML;
@@ -1160,6 +1164,25 @@
     }
 
     function renderSuccessModal(clubName, clubCode, applicationId) {
+        var cardEl = grid.querySelector('.cr-review-btn[data-id="' + applicationId + '"]');
+        if (cardEl) {
+            var card = cardEl.closest('.cr-card');
+            if (card) card.remove();
+        }
+        if (pendingGridHtml !== null && statPending && statPending.classList.contains('is-active')) {
+            pendingGridHtml = grid.innerHTML;
+        }
+        var valPending = statPending ? statPending.querySelector('.cr-stat-value') : null;
+        var valApproved = statApproved ? statApproved.querySelector('.cr-stat-value') : null;
+        if (valPending && parseInt(valPending.textContent, 10) > 0) {
+            var newCount = parseInt(valPending.textContent, 10) - 1;
+            valPending.textContent = newCount;
+            updateNotifCount(newCount);
+        }
+        if (valApproved) {
+            valApproved.textContent = parseInt(valApproved.textContent, 10) + 1;
+        }
+        filterCards();
         modalContent.innerHTML =
             '<div class="cr-success-modal-content">' +
                 '<div class="cr-success-icon-wrapper">' +
@@ -1181,24 +1204,6 @@
 
         function handleDone() {
             closeModal();
-            var cardEl = grid.querySelector('.cr-review-btn[data-id="' + applicationId + '"]');
-            if (cardEl) {
-                var card = cardEl.closest('.cr-card');
-                if (card) card.remove();
-            }
-            if (pendingGridHtml !== null && statPending && statPending.classList.contains('is-active')) {
-                pendingGridHtml = grid.innerHTML;
-            }
-            var valPending = statPending ? statPending.querySelector('.cr-stat-value') : null;
-            var valApproved = statApproved ? statApproved.querySelector('.cr-stat-value') : null;
-            if (valPending && parseInt(valPending.textContent, 10) > 0) {
-                var newCount = parseInt(valPending.textContent, 10) - 1;
-                valPending.textContent = newCount;
-                updateNotifCount(newCount);
-            }
-            if (valApproved) {
-                valApproved.textContent = parseInt(valApproved.textContent, 10) + 1;
-            }
         }
 
         document.getElementById('crViewRecordBtn').addEventListener('click', handleDone);
@@ -1270,6 +1275,7 @@
                     if (submitBtn) submitBtn.disabled = false;
                     return;
                 }
+                window.YouthNexusDivisionalRefresh?.notify();
                 if (action === 'approve') {
                     renderSuccessModal(clubName, data.club_code, applicationId);
                 } else {
@@ -1292,6 +1298,7 @@
                     if (valRejected) {
                         valRejected.textContent = parseInt(valRejected.textContent, 10) + 1;
                     }
+                    filterCards();
                     showToast('Application rejected. The proposer has been notified.');
                 }
             })

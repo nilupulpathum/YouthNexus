@@ -335,7 +335,10 @@ class DivisionalAllocationModel extends Model {
     private function lockRecipientAccount(PDO $pdo, int $clubId, int $accountId): object {
         $sql = "SELECT bank_account_id FROM BankAccount WHERE owner_level='Club' AND owner_id=? AND status='Active' AND verification_status='Verified'";
         $args = [$clubId];
-        if ($accountId > 0) { $sql .= ' AND bank_account_id=?'; $args[] = $accountId; }
+        if ($accountId > 0) {
+            $sql .= ' AND bank_account_id=?';
+            $args[] = $accountId;
+        }
         $row = $this->single($sql . ' ORDER BY created_at DESC,bank_account_id DESC LIMIT 1 FOR UPDATE', $args);
         if (!$row) throw new RuntimeException('An active verified recipient account is required.');
         return $row;
@@ -454,14 +457,19 @@ class DivisionalAllocationModel extends Model {
     }
 
     public function updateClubBankAccount(int $bankAccountId, array $data): bool {
-        $pdo = Database::getInstance()->getConnection(); $pdo->beginTransaction();
+        $pdo = Database::getInstance()->getConnection();
+        $pdo->beginTransaction();
         try {
             $account = $this->single("SELECT * FROM BankAccount WHERE bank_account_id=? AND owner_level='Club' AND owner_id=? FOR UPDATE", [$bankAccountId,$data['club_id']]);
             if (!$account) throw new RuntimeException('Bank account not found.');
             if ($this->single("SELECT allocation_id FROM FundAllocation WHERE source_bank_account_id=? OR recipient_bank_account_id=? LIMIT 1 FOR UPDATE",[$bankAccountId,$bankAccountId])) throw new RuntimeException('Register a new account instead of editing a transfer-linked account.');
             $this->query("UPDATE BankAccount SET bank_name=?,branch_name=?,account_number=?,account_label=? WHERE bank_account_id=?",[$data['bank_name'],$data['branch_name'],$data['account_number'],$data['account_label'],$bankAccountId]);
-            $pdo->commit(); return true;
-        } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+            $pdo->commit();
+            return true;
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            throw $e;
+        }
     }
 
     public function toggleAccountStatus(int $bankAccountId): bool {

@@ -237,7 +237,7 @@
     align-items: center;
 
     margin: 0 !important;
-    padding: 0 10px 0 14px !important;
+    padding: var(--yn-search-wrapper-padding, 0 10px 0 14px) !important;
 
     background: transparent !important;
     border: 0 !important;
@@ -1497,7 +1497,7 @@ body.dashboard[data-user-role^="Divisional"] .am-stats.dw-summary-grid--three {
 /* Detail toolbar search sits directly inside .am-search-group (no wrapper),
    so give its text the same breathing room as the list-page search. */
 .am-toolbar > .am-search-group > .am-search-input {
-    padding-left: 12px !important;
+    padding-left: var(--yn-search-detail-padding, 12px) !important;
 }
 
 @media (max-width: 600px) {

@@ -247,6 +247,7 @@
 }
 
 /* Primary Action Buttons in Table (Allocate, Review, Approve, Confirm) */
+.dashboard .dw-ledger-page table.dw-table td details form button.dw-button--primary,
 .dw-table td .dw-button--primary,
 .dw-table td .ft-btn-allocate,
 .dw-table td button[data-action="approve"],
@@ -257,6 +258,7 @@
   border-color: transparent !important;
 }
 
+.dashboard .dw-ledger-page table.dw-table td details form button.dw-button--primary:hover,
 .dw-table td .dw-button--primary:hover,
 .dw-table td .ft-btn-allocate:hover,
 .dw-table td button[data-action="approve"]:hover,
@@ -478,4 +480,18 @@ button.btn-review:hover,
   background: var(--dw-primary-dark, #2444bd) !important;
   border-color: var(--dw-primary-dark, #2444bd) !important;
   color: #ffffff !important;
+}
+
+/* Divisional table tabs: retain selection via a filled state rather than an underline.
+   Role scope is required because other levels reuse this stylesheet. */
+body.dashboard[data-user-role^="Divisional"] :is(.dv-tablist, .dw-audit-tabs) {
+  border-bottom: 0;
+}
+body.dashboard[data-user-role^="Divisional"] :is(.dv-tab, .dw-audit-tabs button) {
+  border-bottom: 0 !important;
+  border-radius: 8px !important;
+}
+body.dashboard[data-user-role^="Divisional"] :is(.dv-tab[aria-selected="true"], .dv-tab.is-active, .dw-audit-tabs button.is-active, .dw-audit-tabs button[aria-selected="true"]) {
+  background: var(--yn-primary-soft, #eef2ff) !important;
+  color: var(--yn-primary, #3154d8) !important;
 }

@@ -118,6 +118,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
 
+    if (String(options.method || 'GET').toUpperCase() === 'POST' && data.success !== false && !data.error) {
+      window.YouthNexusDivisionalRefresh?.notify();
+    }
     return data;
   }
 
@@ -2588,6 +2591,17 @@ document.addEventListener('DOMContentLoaded', () => {
       '[data-ann-status]'
     );
 
+  // Presence of this control limits new sorting/search behavior to divisional lists.
+  const sortFilter = document.getElementById('annFilterSort');
+
+  function sortAnnouncements() {
+    if (!grid || !sortFilter) return;
+    const direction = sortFilter.value === 'oldest' ? 1 : -1;
+    Array.from(grid.querySelectorAll('.ann-card'))
+      .sort((a, b) => direction * (a.dataset.created || '').localeCompare(b.dataset.created || ''))
+      .forEach(card => grid.appendChild(card));
+  }
+
 
   function applyFilters() {
 
@@ -2673,9 +2687,9 @@ document.addEventListener('DOMContentLoaded', () => {
           const matchesSearch =
             !query
             ||
-            searchableText.includes(
-              query
-            );
+            (sortFilter
+              ? query.split(/\s+/).every(term => searchableText.includes(term))
+              : searchableText.includes(query));
 
 
           const matchesStatus =
@@ -2748,6 +2762,9 @@ document.addEventListener('DOMContentLoaded', () => {
     'input',
     applyFilters
   );
+
+  sortFilter?.addEventListener('change', sortAnnouncements);
+  sortAnnouncements();
 
 
   roleFilter?.addEventListener(
@@ -2846,6 +2863,11 @@ document.addEventListener('DOMContentLoaded', () => {
            * Clicking summary card clears
            * other filters.
            */
+          if (sortFilter) {
+            selectStatus(card.dataset.annStatus || '');
+            return;
+          }
+
           if (roleFilter) {
             roleFilter.value =
               '';
@@ -2983,6 +3005,11 @@ document.addEventListener('DOMContentLoaded', () => {
         if (search) {
           search.value =
             '';
+        }
+
+        if (sortFilter) {
+          sortFilter.value = 'newest';
+          sortAnnouncements();
         }
 
         selectStatus(

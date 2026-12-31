@@ -309,6 +309,7 @@
                 if (data.success) {
                     showToast(data.message || 'Attendance saved successfully.', 'success');
                     closeModal();
+                    window.YouthNexusDivisionalRefresh?.notify();
                     setTimeout(() => window.location.reload(), 800);
                 } else {
                     alert(data.error || 'Failed to save attendance.');
@@ -701,6 +702,7 @@
                     const effectiveCheckIn = status === 'Present'
                         ? (checkIn || currentLocalDateTimeValue())
                         : '';
+                    window.YouthNexusDivisionalRefresh?.notify();
                     updateRosterRow(memberId, status, effectiveCheckIn, remark);
                     showToast('Member attendance updated successfully.', 'success');
                     closeQuickModal();

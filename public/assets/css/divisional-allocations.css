@@ -49,40 +49,28 @@
     gap: 10px;
 }
 
-/* ── Primary Action Button (New Fund Allocation & Register Account) ─────────────── */
-.divisional-allocations-module #btnOpenCreateModal,
-.divisional-allocations-module #btnOpenRegisterModal,
+/* ── Allocation form and row actions (page-level create uses the shared style) ── */
 .divisional-allocations-module #btnSubmitAlloc,
 .divisional-allocations-module #btnSubmitAccount,
 .divisional-allocations-module .ft-btn-primary,
 .divisional-allocations-module .ft-btn-authorize,
 .dashboard .divisional-allocations-module .ft-btn-primary,
 .dashboard .divisional-allocations-module .ft-btn-authorize,
-.dashboard .divisional-allocations-module button.ft-btn-primary,
-.dashboard .divisional-allocations-module button.db-primary-action {
+.dashboard .divisional-allocations-module button.ft-btn-primary {
     background: var(--dw-primary, #3154d8) !important;
     color: #ffffff !important;
 }
 
-.divisional-allocations-module #btnOpenCreateModal svg,
-.divisional-allocations-module #btnOpenRegisterModal svg,
 .divisional-allocations-module .ft-btn-primary svg,
 .divisional-allocations-module .ft-btn-authorize svg,
 .dashboard .divisional-allocations-module .ft-btn-primary svg,
 .dashboard .divisional-allocations-module .ft-btn-authorize svg,
-.dashboard .divisional-allocations-module button.ft-btn-primary svg,
-.dashboard .divisional-allocations-module button.db-primary-action svg {
+.dashboard .divisional-allocations-module button.ft-btn-primary svg {
     color: #ffffff !important;
     stroke: #ffffff !important;
     fill: none !important;
 }
 
-.divisional-allocations-module #btnOpenCreateModal:hover,
-.divisional-allocations-module #btnOpenCreateModal:focus,
-.divisional-allocations-module #btnOpenCreateModal:active,
-.divisional-allocations-module #btnOpenRegisterModal:hover,
-.divisional-allocations-module #btnOpenRegisterModal:focus,
-.divisional-allocations-module #btnOpenRegisterModal:active,
 .divisional-allocations-module #btnSubmitAlloc:hover,
 .divisional-allocations-module #btnSubmitAccount:hover,
 .divisional-allocations-module .ft-btn-primary:hover,
@@ -94,26 +82,18 @@
 .dashboard .divisional-allocations-module .ft-btn-primary:hover,
 .dashboard .divisional-allocations-module .ft-btn-primary:focus,
 .dashboard .divisional-allocations-module .ft-btn-primary:active,
-.dashboard .divisional-allocations-module .ft-btn-authorize:hover,
-.dashboard .divisional-allocations-module button.db-primary-action:hover {
+.dashboard .divisional-allocations-module .ft-btn-authorize:hover {
     background: var(--dw-primary-dark, #2444bd) !important;
     color: #ffffff !important;
 }
 
-.divisional-allocations-module #btnOpenCreateModal:hover svg,
-.divisional-allocations-module #btnOpenCreateModal:focus svg,
-.divisional-allocations-module #btnOpenCreateModal:active svg,
-.divisional-allocations-module #btnOpenRegisterModal:hover svg,
-.divisional-allocations-module #btnOpenRegisterModal:focus svg,
-.divisional-allocations-module #btnOpenRegisterModal:active svg,
 .divisional-allocations-module .ft-btn-primary:hover svg,
 .divisional-allocations-module .ft-btn-primary:focus svg,
 .divisional-allocations-module .ft-btn-primary:active svg,
 .divisional-allocations-module .ft-btn-authorize:hover svg,
 .dashboard .divisional-allocations-module .ft-btn-primary:hover svg,
 .dashboard .divisional-allocations-module .ft-btn-primary:focus svg,
-.dashboard .divisional-allocations-module .ft-btn-primary:active svg,
-.dashboard .divisional-allocations-module button.db-primary-action:hover svg {
+.dashboard .divisional-allocations-module .ft-btn-primary:active svg {
     color: #ffffff !important;
     stroke: #ffffff !important;
 }

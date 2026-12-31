@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . "/../core/DivisionalRequestGuard.php";
 
 class DivisionalVoidApprovalModel extends Model {
     public function getSummary(int $divisionId): array {
@@ -49,12 +50,15 @@ class DivisionalVoidApprovalModel extends Model {
             ? 'vr.requested_at ASC, vr.void_request_id ASC'
             : 'vr.decided_at DESC, vr.void_request_id DESC';
 
-        return $this->resultSet(
+        $requests = $this->resultSet(
             "SELECT vr.*, le.amount, le.type, le.description, le.category, le.date AS entry_date,
                     le.attachment_url, le.reconciled, le.created_at AS entry_created_at,
                     le.allocation_id, l.ledger_id, l.current_balance,
                     COALESCE(fa.reference_no, CONCAT('LDG-', LPAD(le.entry_id, 4, '0'))) AS reference_no,
-                    c.club_id, c.club_name,
+                    c.club_id, c.club_name, c.division_id,
+                    le.status AS entry_status, l.status AS ledger_status,
+                    requester.role AS requester_role, requester.club_id AS requester_club_id,
+                    recipient.role AS recipient_role, recipient.division_id AS recipient_division_id,
                     CONCAT_WS(' ', requester.first_name, requester.last_name) AS requester_name,
                     CONCAT_WS(' ', creator.first_name, creator.last_name) AS entry_creator_name,
                     CONCAT_WS(' ', decision_user.first_name, decision_user.last_name) AS decided_by_name
@@ -62,7 +66,8 @@ class DivisionalVoidApprovalModel extends Model {
              INNER JOIN LedgerEntry le ON le.entry_id = vr.entry_id
              INNER JOIN Ledger l ON l.ledger_id = le.ledger_id AND l.owner_type = 'Club'
              INNER JOIN Club c ON c.club_id = l.owner_id
-             INNER JOIN User requester ON requester.user_id = vr.requested_by
+             LEFT JOIN User requester ON requester.user_id = vr.requested_by
+             LEFT JOIN User recipient ON recipient.user_id = vr.requested_to
              LEFT JOIN User creator ON creator.user_id = le.created_by
              LEFT JOIN User decision_user ON decision_user.user_id = vr.decided_by
              LEFT JOIN FundAllocation fa ON fa.allocation_id = le.allocation_id
@@ -71,6 +76,31 @@ class DivisionalVoidApprovalModel extends Model {
              ORDER BY $order",
             [$divisionId]
         );
+        if ($pending) {
+            foreach ($requests as $request) {
+                $request->review_issue = $this->reviewIssue($request);
+            }
+        }
+        return $requests;
+    }
+
+    // Use exactly the same eligibility checks for the displayed queue and the locked decision.
+    private function reviewIssue(object $request): ?string {
+        if ($request->requester_role !== 'ClubTreasurer'
+            || (int) $request->requester_club_id !== (int) $request->club_id) {
+            return 'The recorded requester is not a treasurer assigned to this club. Ask an administrator to verify the original request.';
+        }
+        if ($request->recipient_role !== 'DivisionalTreasurer'
+            || (int) $request->recipient_division_id !== (int) $request->division_id) {
+            return 'The recorded recipient is not a treasurer assigned to this division. Ask an administrator to verify the original request.';
+        }
+        if ($request->entry_status !== 'Approved') {
+            return 'The ledger entry is no longer eligible to be voided.';
+        }
+        if ($request->ledger_status !== 'Active') {
+            return 'The club ledger is not active.';
+        }
+        return null;
     }
 
     public function getReviewEvidence(int $divisionId, array $pendingRequests): array {
@@ -186,24 +216,30 @@ class DivisionalVoidApprovalModel extends Model {
         string $decision,
         ?string $remarks
     ): void {
+        if (!in_array($decision, ['approve', 'reject'], true)) {
+            throw new InvalidArgumentException('Select a valid void decision.');
+        }
         $pdo = Database::getInstance()->getConnection();
         $pdo->beginTransaction();
 
         try {
+            if (!DivisionalRequestGuard::active($pdo, $decidedBy, $divisionId, 'DivisionalTreasurer')) {
+                throw new RuntimeException('Your officer assignment is no longer valid.');
+            }
             $select = $pdo->prepare(
                 "SELECT vr.void_request_id, vr.status AS request_status, vr.requested_by,
                         le.entry_id, le.status AS entry_status, le.amount, le.type,
                         l.ledger_id, l.status AS ledger_status,
-                        c.club_name,
+                        c.club_id, c.club_name, c.division_id,
+                        requester.role AS requester_role, requester.club_id AS requester_club_id,
+                        recipient.role AS recipient_role, recipient.division_id AS recipient_division_id,
                         COALESCE(fa.reference_no, CONCAT('LDG-', LPAD(le.entry_id, 4, '0'))) AS reference_no
                  FROM VoidRequest vr
                  INNER JOIN LedgerEntry le ON le.entry_id = vr.entry_id
                  INNER JOIN Ledger l ON l.ledger_id = le.ledger_id AND l.owner_type = 'Club'
                  INNER JOIN Club c ON c.club_id = l.owner_id
-                 INNER JOIN User requester ON requester.user_id = vr.requested_by
-                    AND requester.club_id = c.club_id AND requester.role = 'ClubTreasurer'
-                 INNER JOIN User recipient ON recipient.user_id = vr.requested_to
-                    AND recipient.role = 'DivisionalTreasurer' AND recipient.division_id = c.division_id
+                 LEFT JOIN User requester ON requester.user_id = vr.requested_by
+                 LEFT JOIN User recipient ON recipient.user_id = vr.requested_to
                  LEFT JOIN FundAllocation fa ON fa.allocation_id = le.allocation_id
                  WHERE vr.void_request_id = ? AND vr.scope_direction = 'ClubToDivision'
                    AND c.division_id = ?
@@ -215,11 +251,9 @@ class DivisionalVoidApprovalModel extends Model {
             if (!$request || $request->request_status !== 'Pending') {
                 throw new RuntimeException('This void request is no longer pending.');
             }
-            if ($request->entry_status !== 'Approved') {
-                throw new RuntimeException('The ledger entry is no longer eligible to be voided.');
-            }
-            if ($request->ledger_status !== 'Active') {
-                throw new RuntimeException('The club ledger is not active.');
+            $issue = $this->reviewIssue($request);
+            if ($issue !== null) {
+                throw new RuntimeException($issue);
             }
 
             $newStatus = $decision === 'approve' ? 'Approved' : 'Rejected';

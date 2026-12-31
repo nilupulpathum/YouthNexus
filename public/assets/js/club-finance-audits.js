@@ -9,7 +9,8 @@
       var rows=Array.from(panel.querySelectorAll('[data-ca-row]'));
       var count=0;
       rows.forEach(function(row){
-        var textMatches=row.dataset.caRow.toLowerCase().includes(q)||row.textContent.toLowerCase().includes(q);
+        var text=(row.dataset.caRow+" "+row.textContent).toLowerCase();
+        var textMatches=q.split(/\s+/).every(function(term){return text.includes(term);});
         var ok=textMatches&&(!appliedClub||row.dataset.caClubName===appliedClub);
         row.dataset.filterMatch=String(ok);
         row.hidden=!ok;

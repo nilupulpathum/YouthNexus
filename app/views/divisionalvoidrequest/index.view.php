@@ -115,7 +115,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
       </div>
     </div>
     <div class="dw-filter-actions">
-      <button class="dw-button dw-button--secondary" type="button" data-void-filter-reset>Reset all</button>
+      <button class="dw-button dw-button--secondary" type="button" data-void-filter-reset>Reset filters</button>
       <button class="dw-button dw-button--primary" type="button" data-void-filter-apply>Apply filters</button>
     </div>
   </section>
@@ -139,7 +139,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
           <span class="dw-count" data-request-count><?= count($requests) ?> <?= count($requests) === 1 ? 'request' : 'requests' ?></span>
         </header>
         <div class="dw-table-wrap">
-          <table class="dw-table">
+          <table class="dw-table yn-table">
             <thead><tr><th>Request ID</th><th>Ledger Entry</th><th>Reason</th><th>Sent To</th><th>Date Sent</th><th>Status</th><th>Action</th></tr></thead>
             <tbody id="void-request-tbody" data-request-body>
               <?php foreach ($requests as $request): ?>

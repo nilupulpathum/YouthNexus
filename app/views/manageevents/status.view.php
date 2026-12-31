@@ -18,6 +18,10 @@ $isNational   = empty($event->organizer_division_id) && empty($event->organizer_
 $isZonal      = !empty($event->organizer_zonal_id);
 $isDivisional = !empty($event->organizer_division_id);
 $isClub       = !empty($event->organizer_club_id);
+// Both divisional events and events from clubs in the division use the divisional review workflow.
+// Keep the zonal/national status wording separate because this view is also used by NYSC.
+$isDivisionalReview = !$isZonal && ($isDivisional || $isClub);
+$reviewAuthority = $isDivisionalReview ? 'Divisional Coordinator' : 'Zonal Coordinator';
 ?>
 
             <div class="me-status-page">
@@ -189,8 +193,8 @@ $isClub       = !empty($event->organizer_club_id);
                                         <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><circle cx="12" cy="12" r="1"/></svg>
                                     </div>
                                     <div class="me-timeline-content">
-                                        <h4>Pending Zonal Coordinator Approval</h4>
-                                        <p>Awaiting review and approval from the Zonal Coordinator.</p>
+                                        <h4>Pending <?= htmlspecialchars($reviewAuthority) ?> Approval</h4>
+                                        <p>Awaiting review and approval from the <?= htmlspecialchars($reviewAuthority) ?>.</p>
                                         <span class="me-timeline-time">In Progress</span>
                                     </div>
                                 </div>
@@ -231,11 +235,21 @@ $isClub       = !empty($event->organizer_club_id);
                             <?php if ($isNational): ?>
                                 This is a National-level event authorized and published across all zones, divisions, and clubs by the National Youth Services Council.
                             <?php elseif ($event->status === 'PendingApproval'): ?>
-                                Events submitted at the divisional level remain pending until reviewed and approved by the Zonal Coordinator. Divisional Secretaries do not possess approval privileges.
+                                <?php if ($isDivisionalReview && $isDivisional): ?>
+                                    Divisional events remain pending until reviewed and approved by the Divisional Coordinator. Divisional Secretaries do not possess approval privileges.
+                                <?php elseif ($isDivisionalReview && $isClub): ?>
+                                    Club events remain pending until reviewed and approved by the Divisional Coordinator of their division.
+                                <?php else: ?>
+                                    Events submitted at the divisional level remain pending until reviewed and approved by the Zonal Coordinator. Divisional Secretaries do not possess approval privileges.
+                                <?php endif; ?>
                             <?php elseif ($event->status === 'Approved'): ?>
-                                This event has been approved by the Zonal Coordinator and is officially scheduled.
+                                <?php if ($isDivisionalReview): ?>
+                                    This event has been approved and is officially scheduled.
+                                <?php else: ?>
+                                    This event has been approved by the Zonal Coordinator and is officially scheduled.
+                                <?php endif; ?>
                             <?php elseif ($event->status === 'Rejected'): ?>
-                                This event was not approved. Please consult the remarks provided above or reach out to the Zonal Coordinator.
+                                This event was not approved. Please consult the remarks provided above or reach out to the <?= htmlspecialchars($reviewAuthority) ?>.
                             <?php else: ?>
                                 Event status is currently <?= htmlspecialchars($event->status) ?>.
                             <?php endif; ?>

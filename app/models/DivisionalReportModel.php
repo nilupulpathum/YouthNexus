@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . "/../core/DivisionalFinancialReporting.php";
 require_once __DIR__ . "/../core/DivisionalAssetReporting.php";
+require_once __DIR__ . "/../core/DivisionalReportSnapshot.php";
 
 class DivisionalReportModel extends Model {
     private const ROLE_TYPES = [
@@ -77,6 +78,10 @@ class DivisionalReportModel extends Model {
         $pdo = Database::getInstance()->getConnection();
         $pdo->beginTransaction();
         try {
+            // Serialize generation within a division, including the first report for a period.
+            if (!$this->single('SELECT division_id FROM Division WHERE division_id = ? FOR UPDATE', [$divisionId])) {
+                throw new InvalidArgumentException('Invalid division.');
+            }
             $type = $this->single(
                 "SELECT report_type_id, type_name FROM ReportTypeCatalog
                  WHERE report_type_id = ? AND type_name IN (" . $this->placeholders($types) . ")",
@@ -90,6 +95,17 @@ class DivisionalReportModel extends Model {
                 'date_range_end' => $end,
             ]);
             $snapshotJson = json_encode($snapshot, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+            $latest = $this->single(
+                "SELECT report_id, data_snapshot FROM Report
+                 WHERE scope_level = 'Divisional' AND scope_id = ? AND report_type_id = ?
+                   AND date_range_start = ? AND date_range_end = ? AND status = 'Active'
+                 ORDER BY generated_at DESC, report_id DESC LIMIT 1 FOR UPDATE",
+                [$divisionId, $typeId, $start, $end]
+            );
+            if ($latest && DivisionalReportSnapshot::same((string) $latest->data_snapshot, $snapshotJson)) {
+                $pdo->commit();
+                return (int) $latest->report_id;
+            }
             $statement = $pdo->prepare(
                 "INSERT INTO Report
                     (report_type_id, scope_level, scope_id, date_range_start, date_range_end,
@@ -186,11 +202,12 @@ class DivisionalReportModel extends Model {
                 }
             } catch (JsonException $exception) {
                 // Older or damaged snapshots fall back to a scoped database rebuild.
+
             }
         }
         $data = $this->buildReport($divisionId, $report);
+        $data['rebuilt'] = true;
         if (isset($data['basis'])) {
-            $data['rebuilt'] = true;
             $data['basis'] .= ' Rebuilt from current records because no usable saved snapshot was available.';
         }
         return $data;
@@ -206,7 +223,10 @@ class DivisionalReportModel extends Model {
              ORDER BY COALESCE(submitted_at, created_at) DESC, application_id DESC",
             [$divisionId, $start, $end]
         );
-        $data = []; $pending = 0; $approved = 0; $rejected = 0;
+        $data = [];
+        $pending = 0;
+        $approved = 0;
+        $rejected = 0;
         foreach ($rows as $row) {
             if ($row->status === 'Pending') $pending++;
             elseif ($row->status === 'Approved') $approved++;
@@ -249,7 +269,10 @@ class DivisionalReportModel extends Model {
              ORDER BY e.created_at DESC, e.event_id DESC",
             [$divisionId, $divisionId, $start, $end]
         );
-        $data = []; $pending = 0; $approved = 0; $rejected = 0;
+        $data = [];
+        $pending = 0;
+        $approved = 0;
+        $rejected = 0;
         foreach ($rows as $row) {
             if ($row->status === 'PendingApproval') $pending++;
             elseif ($row->status === 'Approved') $approved++;
@@ -362,7 +385,10 @@ class DivisionalReportModel extends Model {
              ORDER BY e.start_datetime DESC, e.event_id DESC",
             [$divisionId, $divisionId, $start, $end]
         );
-        $data = []; $approved = 0; $completed = 0; $pending = 0;
+        $data = [];
+        $approved = 0;
+        $completed = 0;
+        $pending = 0;
         foreach ($rows as $row) {
             if ($row->status === 'Approved') $approved++;
             elseif ($row->status === 'Completed') $completed++;
@@ -406,12 +432,15 @@ class DivisionalReportModel extends Model {
              ORDER BY e.start_datetime DESC, e.event_id DESC",
             [$divisionId, $divisionId, $start, $end]
         );
-        $data = []; $totalPresent = 0; $totalRecorded = 0;
+        $data = [];
+        $totalPresent = 0;
+        $totalRecorded = 0;
         foreach ($rows as $row) {
             $recorded = (int) $row->recorded;
             $present = (int) $row->present;
             $rate = $recorded > 0 ? round($present * 100 / $recorded, 1) : 0;
-            $totalPresent += $present; $totalRecorded += $recorded;
+            $totalPresent += $present;
+            $totalRecorded += $recorded;
             $data[] = [
                 'event' => 'EVT-' . str_pad((string) $row->event_id, 4, '0', STR_PAD_LEFT),
                 'title' => $row->title,
@@ -459,9 +488,14 @@ class DivisionalReportModel extends Model {
                AND DATE(vr.requested_at) BETWEEN ? AND ? ORDER BY vr.requested_at DESC",
             [$divisionId, $divisionId, $start, $end]
         );
-        $data = []; $approved = 0; $pending = 0; $rejected = 0;
+        $data = [];
+        $approved = 0;
+        $pending = 0;
+        $rejected = 0;
         foreach ($rows as $row) {
-            if ($row->status === 'Approved') $approved++; elseif ($row->status === 'Pending') $pending++; else $rejected++;
+            if ($row->status === 'Approved') $approved++;
+            elseif ($row->status === 'Pending') $pending++;
+            else $rejected++;
             $data[] = ['request' => 'VR-' . str_pad((string) $row->void_request_id, 4, '0', STR_PAD_LEFT), 'club' => $row->club_name ?: 'Division ledger', 'description' => $row->description, 'amount' => $this->money($row->amount), 'direction' => $row->scope_direction === 'ClubToDivision' ? 'Club to division' : 'Division to zonal', 'requested' => substr($row->requested_at, 0, 10), 'status' => $row->status];
         }
         return $this->pack([
@@ -492,9 +526,14 @@ class DivisionalReportModel extends Model {
                  WHERE c.division_id=? AND a.period_end BETWEEN ? AND ? ORDER BY a.period_end DESC, a.audit_id DESC", [$divisionId, $start, $end]));
         }
         usort($rows, static fn($a,$b)=>strcmp((string)$b->period_end,(string)$a->period_end));
-        $data = []; $completed = 0; $open = 0; $findings = 0;
+        $data = [];
+        $completed = 0;
+        $open = 0;
+        $findings = 0;
         foreach ($rows as $row) {
-            if ($row->audit_status === 'Completed') $completed++; $open += (int) $row->open_findings; $findings += (int) $row->findings;
+            if ($row->audit_status === 'Completed') $completed++;
+            $open += (int) $row->open_findings;
+            $findings += (int) $row->findings;
             $data[] = ['audit' => (!empty($row->receipt_audit) ? 'CA-' : 'AUD-') . str_pad((string) $row->audit_id, 4, '0', STR_PAD_LEFT), 'club' => $row->club_name, 'cycle' => $row->audit_type, 'period' => ($row->period_start ?: '-') . ' to ' . ($row->period_end ?: '-'), 'math' => $row->math_check_status, 'findings' => $row->findings, 'open' => $row->open_findings, 'status' => $row->audit_status];
         }
         return $this->pack([
@@ -544,9 +583,16 @@ class DivisionalReportModel extends Model {
              ORDER BY s.overall_score DESC, c.club_name",
             [$divisionId, $start, $end, $start, $end]
         );
-        $data = []; $green = 0; $yellow = 0; $red = 0; $sum = 0.0;
+        $data = [];
+        $green = 0;
+        $yellow = 0;
+        $red = 0;
+        $sum = 0.0;
         foreach ($rows as $row) {
-            $green += $row->health_status === 'Green' ? 1 : 0; $yellow += $row->health_status === 'Yellow' ? 1 : 0; $red += $row->health_status === 'Red' ? 1 : 0; $sum += (float) $row->overall_score;
+            $green += $row->health_status === 'Green' ? 1 : 0;
+            $yellow += $row->health_status === 'Yellow' ? 1 : 0;
+            $red += $row->health_status === 'Red' ? 1 : 0;
+            $sum += (float) $row->overall_score;
             $data[] = ['club' => $row->club_name, 'month' => $row->score_month, 'events' => $row->event_score, 'finance' => $row->finance_score, 'attendance' => $row->attendance_score, 'overall' => $row->overall_score, 'status' => $row->health_status];
         }
         return $this->pack([
