@@ -72,7 +72,7 @@ class Treasurer extends Controller {
         $summary = $ledgerModel->getSummary((int) $ledger->ledger_id);
         $pendingVoids = $ledgerModel->getPendingVoidCount((int) $ledger->ledger_id);
 
-        $money = static fn($v) => 'Rs. ' . number_format((float) $v, 2);
+        $money = static fn($v) => 'LKR ' . number_format((float) $v, 2);
         $funds = [
             'balance'  => $money($summary['balance']),
             'income'   => $money($summary['income']),
@@ -91,11 +91,7 @@ class Treasurer extends Controller {
         $announcements = ClubOverview::announcements($this, $clubId, $userId, 'ClubTreasurer', $annScope['division_id'], $annScope['zonal_id']);
         $upcomingEvents = ClubOverview::upcoming($this, $clubId);
 
-        $socialCv = [
-            'volunteer_hours' => '—',
-            'events_count'    => ClubOverview::completedCount($this, $clubId),
-            'leadership'      => 'Club Treasurer',
-        ];
+        $socialCv = ClubOverview::socialCvSummary($this, $clubId, $userId, 'Club Treasurer');
 
         $data = $this->shell(
             'Treasurer Overview — YouthNexus Pulse',

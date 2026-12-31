@@ -145,12 +145,7 @@ class President extends Controller {
         $announcements = ClubOverview::announcements($this, $clubId, $userId, 'ClubPresident', $annScope['division_id'], $annScope['zonal_id']);
         $upcomingEvents = ClubOverview::upcoming($this, $clubId);
 
-        $completed = ClubOverview::completedCount($this, $clubId);
-        $socialCv = [
-            'volunteer_hours' => '—',
-            'events_count'    => $completed,
-            'leadership'      => 'Club President',
-        ];
+        $socialCv = ClubOverview::socialCvSummary($this, $clubId, $userId, 'Club President');
 
         $data = $this->shell(
             'President Overview — YouthNexus Pulse',

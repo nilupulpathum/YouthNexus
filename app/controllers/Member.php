@@ -56,6 +56,8 @@ class Member extends Controller {
 
         $attSummary = $this->model('AttendanceModel')->getClubMemberSummary($clubId, $userId);
         $upcoming = ClubOverview::upcoming($this, $clubId);
+        $upcomingCount = ClubOverview::upcomingCount($this, $clubId);
+        $socialCv = ClubOverview::socialCvSummary($this, $clubId, $userId, $roleLabels[$_SESSION['user_role'] ?? ''] ?? 'Member');
         // Hierarchy-resolved scope (raw session ids drop zonal/divisional rows).
         $annScope = ZoneOverview::effectiveScope($this, $userId);
         $annRows = ClubOverview::announcements($this, $clubId, $userId, $_SESSION['user_role'] ?? 'ClubMember', $annScope['division_id'], $annScope['zonal_id']);
@@ -114,8 +116,8 @@ class Member extends Controller {
                 'initials'   => $memberInitials ?: 'JD',
             ],
             'tiles' => [
-                'volunteer_hours'      => '—',
-                'upcoming_events'      => count($upcoming),
+                'volunteer_hours'      => $socialCv['volunteer_hours'],
+                'upcoming_events'      => $upcomingCount,
                 'unread_announcements'=> $unread,
                 'latest_certificate'  => $latestCert,
             ],
@@ -138,6 +140,7 @@ class Member extends Controller {
             'unreadNotificationCount' => $headerNotif['count'],
             'headerNotifications'     => $headerNotif['items'],
             'memberDashboard'         => $memberDashboard,
+            'socialCv'                => $socialCv,
             // Exec summary strips (same sources as the full overviews).
             'presidentSummary'        => in_array($_SESSION['user_role'] ?? '', ['ClubPresident', 'president'], true)
                 ? $this->presidentStrip($clubId)
@@ -167,7 +170,7 @@ class Member extends Controller {
         $ledgerModel = $this->model('ClubLedgerModel');
         $ledger = $ledgerModel->ensureClubLedger($clubId);
         $summary = $ledgerModel->getSummary((int) $ledger->ledger_id);
-        $money = static fn($v) => 'Rs. ' . number_format((float) $v, 2);
+        $money = static fn($v) => 'LKR ' . number_format((float) $v, 2);
         return [
             'balance' => $money($summary['balance']),
             'income' => $money($summary['income']),

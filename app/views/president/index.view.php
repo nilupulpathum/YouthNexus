@@ -269,7 +269,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
         </header>
         <div class="dw-panel__body">
             <div class="dw-metric-list">
-                <div class="dw-metric"><span>Volunteer hours</span><strong><?= $e($socialCv['volunteer_hours'] ?? 0) ?>h</strong></div>
+                <div class="dw-metric"><span>Volunteer hours</span><strong><?= $e($socialCv['volunteer_hours'] ?? '—') ?></strong></div>
                 <div class="dw-metric"><span>Events attended</span><strong><?= $e($socialCv['events_count'] ?? 0) ?></strong></div>
                 <div class="dw-metric"><span><?= $e($socialCv['leadership'] ?? 'Leadership role') ?></span><strong>1</strong></div>
             </div>

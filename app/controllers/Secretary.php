@@ -89,11 +89,7 @@ class Secretary extends Controller {
         $announcements = ClubOverview::announcements($this, $clubId, $userId, 'ClubSecretary', $annScope['division_id'], $annScope['zonal_id']);
         $upcomingEvents = ClubOverview::upcoming($this, $clubId);
 
-        $socialCv = [
-            'volunteer_hours' => '—',
-            'events_count'    => ClubOverview::completedCount($this, $clubId),
-            'leadership'      => 'Club Secretary',
-        ];
+        $socialCv = ClubOverview::socialCvSummary($this, $clubId, $userId, 'Club Secretary');
 
         $data = $this->shell(
             'Secretary Overview — YouthNexus Pulse',
