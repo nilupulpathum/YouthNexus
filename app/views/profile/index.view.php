@@ -5,7 +5,7 @@
 $escape = static function ($value) {
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 };
-$pageStyles = [ROOT . '/assets/css/profile.css?v=20261001'];
+$pageStyles = [ROOT . '/assets/css/profile.css?v=20261231'];
 $pageScripts = [ROOT . '/assets/js/profile.js'];
 $isSelf = $isSelf ?? true;
 $canEndorse = ($canEndorse ?? false) && !$isSelf;
@@ -13,7 +13,6 @@ $flash = $flash ?? null;
 $deletableIds = (isset($deletableIds) && is_array($deletableIds)) ? array_map('intval', $deletableIds) : [];
 
 require __DIR__ . '/../partials/icons.view.php';
-$pageScripts = [];
 require __DIR__ . '/../layouts/dashboard-start.view.php';
 ?>
 

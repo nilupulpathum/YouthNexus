@@ -7,7 +7,11 @@ $pageTitle = 'Club Funds';
 $pageDescription = 'Request divisional funds and view allocation history.';
 $currentRoute = 'clubfunds';
 $pageStyles = [ROOT . '/assets/css/tokens.css', ROOT . '/assets/css/divisional-workflows.css', ROOT . '/assets/css/club-funds.css?v=64a'];
-$pageScripts = [ROOT . '/assets/js/club-funds.js'];
+$pageScripts = [
+    ROOT . '/assets/js/divisional-workflows.js',
+    ROOT . '/assets/js/divisional-pagination.js',
+    ROOT . '/assets/js/club-funds.js',
+];
 require __DIR__ . '/../layouts/dashboard-start.view.php';
 $open = [];
 foreach ($issues as $issue) {
@@ -56,13 +60,34 @@ $categories = ['Sports Development', 'Digital Skills', 'Cultural Arts', 'Leaders
         <?php endif; ?>
     </section>
     <section class="dw-panel cf-records">
-        <header class="dw-panel__header"><div><h2>Request &amp; allocation history</h2><p>Submitted requests, decisions and completed transfers.</p></div><span class="dw-status"><?= count($history) ?> records</span></header>
+        <header class="dw-panel__header"><div><h2>Request &amp; allocation history</h2><p>Submitted requests, decisions and completed transfers.</p></div><span class="dw-count" data-cf-history-count><?= count($history) ?> <?= count($history) === 1 ? 'record' : 'records' ?></span></header>
+        <?php if ($history): ?>
+            <div class="dw-panel__body">
+                <div class="dw-toolbar" aria-label="Filter fund history">
+                    <div class="dw-toolbar__search dw-search dw-search--plain">
+                        <label class="visually-hidden" for="cf-history-search">Search fund history</label>
+                        <input id="cf-history-search" type="search" placeholder="Search reference, category, or purpose..." autocomplete="off">
+                    </div>
+                    <select id="cf-history-status" class="dw-input" aria-label="Filter by status">
+                        <option value="">All statuses</option>
+                        <option value="pendingapproval">Pending approval</option>
+                        <option value="processing">Processing</option>
+                        <option value="completed">Completed</option>
+                        <option value="rejected">Rejected</option>
+                        <option value="failed">Failed</option>
+                    </select>
+                    <button type="button" class="dw-button dw-button--secondary" data-cf-history-reset>Reset</button>
+                </div>
+            </div>
+        <?php endif; ?>
         <?php if (!$history): ?>
             <?php $emptyTitle = 'No fund records yet'; $emptyMessage = 'Your submitted requests and completed allocations will appear here.'; $emptyVisible = true; $emptyIcon = 'file'; $emptyClass = 'cf-empty'; require __DIR__ . '/../partials/empty-state.view.php'; ?>
         <?php else: ?>
-            <div class="dw-table-wrap"><table class="dw-table yn-table cf-table"><thead><tr><th>Reference / date</th><th>Purpose</th><th>Amount</th><th>Status</th><th>Details</th></tr></thead><tbody>
+            <div class="dw-table-wrap"><table class="dw-table yn-table cf-table"><thead><tr><th>Reference / date</th><th>Purpose</th><th>Amount</th><th>Status</th><th>Details</th></tr></thead><tbody id="cf-history-body">
             <?php foreach ($history as $r): ?>
-                <tr><td><strong class="cf-reference"><?= $e($r->reference_no) ?></strong><span class="cf-muted"><?= $e($dateLabel($r->transfer_date)) ?></span></td><td><strong><?= $e($r->fund_category ?: 'General') ?></strong><span class="cf-muted"><?= $e($r->purpose_description) ?></span></td><td class="cf-amount"><?= $money($r->amount) ?></td><td><span class="dw-status dw-status--<?= $e(strtolower($r->status)) ?>"><?= $e(($r->cancellation_action??null)==='Execute'?'Cancelled / reversed':($statusLabels[$r->status] ?? $r->status)) ?></span></td><td>
+                <tr data-filter-match="true"
+                    data-search="<?= $e(strtolower(implode(' ', [$r->reference_no ?? '', $r->fund_category ?? '', $r->purpose_description ?? '']))) ?>"
+                    data-status="<?= $e(strtolower((string) ($r->status ?? ''))) ?>"><td><strong class="cf-reference"><?= $e($r->reference_no) ?></strong><span class="cf-muted"><?= $e($dateLabel($r->transfer_date)) ?></span></td><td><strong><?= $e($r->fund_category ?: 'General') ?></strong><span class="cf-muted"><?= $e($r->purpose_description) ?></span></td><td class="cf-amount"><?= $money($r->amount) ?></td><td><span class="dw-status dw-status--<?= $e(strtolower($r->status)) ?>"><?= $e(($r->cancellation_action??null)==='Execute'?'Cancelled / reversed':($statusLabels[$r->status] ?? $r->status)) ?></span></td><td>
                     <?php if ($r->status === 'Rejected'): ?><span class="cf-muted"><?= $e($r->rejection_reason ?: 'Reason not recorded') ?></span>
                     <?php elseif ($r->status === 'Processing'): ?><span class="cf-muted">Legacy transfer; contact the division for reconciliation.</span>
                     <?php elseif ($r->status === 'Completed'): ?><span class="cf-muted"><?= $r->managed_dispatch ? 'Completed allocation' : 'Historical completed transfer' ?></span>
@@ -72,6 +97,8 @@ $categories = ['Sports Development', 'Digital Skills', 'Cultural Arts', 'Leaders
                 </td></tr>
             <?php endforeach; ?>
             </tbody></table></div>
+            <nav class="yn-pagination" data-yn-pagination data-yn-page-target="cf-history-body" data-yn-page-size="10"></nav>
+            <?php $emptyTitle = 'No matching fund records'; $emptyMessage = 'Try clearing or adjusting your search and status filter.'; $emptyVisible = false; require __DIR__ . '/../partials/divisional/empty-state.view.php'; ?>
         <?php endif; ?>
     </section>
     <div id="cf-issues">

@@ -1,6 +1,7 @@
 public/_dev_login.php
 public/_local_login.php
 app/core/config.local.php
+app/core/config.local.php.bak
 
 # Runtime-generated ledger receipts
 public/uploads/ledger-receipts/*
@@ -15,3 +16,4 @@ storage/asset-inspection-evidence/*
 
 # Local recovered database includes user data; never commit
 /database/restore_youthnexus.sql
+/database/youthnexus_full_dump.sql

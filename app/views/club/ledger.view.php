@@ -92,10 +92,18 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                 <label for="club-ledger-status">Filter by status</label>
                 <select id="club-ledger-status">
                     <option value="">All statuses</option>
-                    <option value="verified">Verified</option>
-                    <option value="pending-void">Pending Void</option>
+                    <option value="approved">Approved</option>
+                    <option value="void-requested">Void requested</option>
                     <option value="voided">Voided</option>
                 </select>
+            </div>
+            <div class="dw-field">
+                <label for="club-ledger-date-from">From date</label>
+                <input id="club-ledger-date-from" type="date">
+            </div>
+            <div class="dw-field">
+                <label for="club-ledger-date-to">To date</label>
+                <input id="club-ledger-date-to" type="date">
             </div>
         </div>
         <div class="dw-filter-actions">
@@ -133,6 +141,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                     <?php foreach ($transactions as $t): ?>
                         <tr data-filter-match="true"
                             data-search="<?= $e(strtolower($t['description'] ?? '')) ?>"
+                            data-date="<?= $e($t['raw_date'] ?? '') ?>"
                             data-type="<?= $e($t['type_key'] ?? 'income') ?>"
                             data-status="<?= $e($t['status_key'] ?? 'approved') ?>"
                             data-id="<?= (int) ($t['id'] ?? 0) ?>"
@@ -151,7 +160,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                                     —
                                 <?php endif; ?>
                             </td>
-                            <td><?php $status = $t['status'] ?? ''; require __DIR__ . '/../partials/divisional/status-pill.view.php'; ?></td>
+                            <td><?php $status = $t['status'] ?? ''; require __DIR__ . '/../partials/divisional/status-pill.view.php'; ?><?php if (!empty($t['void_note'])): ?><br><small class="dw-muted-copy"><?= $e($t['void_note']) ?></small><?php endif; ?></td>
                             <?php if ($can_log): ?>
                                 <td>
                                     <div class="dw-row-actions">
@@ -207,7 +216,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                     </div>
                     <div class="dw-field">
                         <label for="log-amount">Amount (LKR)</label>
-                        <input id="log-amount" name="amount" type="number" required min="1" step="0.01" placeholder="0.00">
+                        <input id="log-amount" name="amount" type="number" required min="0.01" step="0.01" placeholder="0.00">
                     </div>
                     <div class="dw-field">
                         <label for="log-date">Date</label>

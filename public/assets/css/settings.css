@@ -277,6 +277,19 @@ input:checked + .slider:before {
     }
 }
 
+@media (max-width: 640px) {
+    .settings-tabs {
+        flex-wrap: wrap;
+        overflow-x: visible;
+    }
+    .tab-btn {
+        flex: 1 1 calc(50% - 8px);
+        white-space: normal;
+        padding: 12px 14px;
+        font-size: 13px;
+    }
+}
+
 /* Shared member-pack icon sizing (stroke SVGs, see views/partials/icons.view.php) */
 .icon {
     display: inline-flex;

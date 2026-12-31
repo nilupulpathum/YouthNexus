@@ -52,6 +52,28 @@ class ClubHandoverModel extends Model {
         $pdo = Database::getInstance()->getConnection();
         $pdo->beginTransaction();
         try {
+            // P0.6: Validate submitted checklist against the club's current inventory.
+            $invStmt = $pdo->prepare(
+                "SELECT catalog_item_id FROM AssetStock
+                 WHERE owner_level = 'Club' AND owner_id = ?
+                 ORDER BY catalog_item_id ASC"
+            );
+            $invStmt->execute([$clubId]);
+            $expectedIds = array_values(array_unique(array_map('intval', $invStmt->fetchAll(PDO::FETCH_COLUMN))));
+            sort($expectedIds);
+
+            $submittedIds = array_values(array_unique(array_filter(
+                array_map('intval', $checkedItems),
+                static fn(int $id): bool => $id > 0
+            )));
+            sort($submittedIds);
+
+            if ($submittedIds !== $expectedIds) {
+                throw new InvalidArgumentException(
+                    'Inventory checklist is incomplete or out of date — verify every current club asset before confirming handover.'
+                );
+            }
+
             $demote = $pdo->prepare(
                 "UPDATE User SET role = 'ClubMember'
                  WHERE user_id = ? AND club_id = ? AND role = 'ClubPresident'"
@@ -72,7 +94,7 @@ class ClubHandoverModel extends Model {
                 "INSERT INTO HandoverLog (club_id, outgoing_user_id, incoming_user_id, asset_checklist)
                  VALUES (?, ?, ?, ?)"
             );
-            $log->execute([$clubId, $outgoingId, $incomingId, json_encode(array_values(array_unique(array_map('intval', $checkedItems))))]);
+            $log->execute([$clubId, $outgoingId, $incomingId, json_encode($submittedIds)]);
             $handoverId = (int) $pdo->lastInsertId();
             $audit = $pdo->prepare(
                 "INSERT INTO AuditLog (actor_user_id, action_type, target_entity, target_id, details)

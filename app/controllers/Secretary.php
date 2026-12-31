@@ -16,6 +16,13 @@ class Secretary extends Controller {
         if (empty($_SESSION['user_id'])) {
             $this->redirect('auth/signin');
         }
+        // P0.1: decide against the current database assignment, not the
+        // cached sign-in role. The lookup is memoised per request.
+        $check = ClubSession::current($this);
+        if (empty($check['verified'])) {
+            http_response_code(403);
+            exit('Your session could not be verified. Please sign in again.');
+        }
         $allowedRoles = ['ClubSecretary', 'secretary'];
         if (!in_array($_SESSION['user_role'] ?? '', $allowedRoles, true)) {
             $this->redirect('home');
@@ -23,6 +30,10 @@ class Secretary extends Controller {
         if ((int) ($_SESSION['club_id'] ?? 0) < 1) {
             http_response_code(403);
             exit('Your user account is not assigned to a club.');
+        }
+        if (empty($check['club_ok'])) {
+            http_response_code(403);
+            exit('Your club assignment is no longer valid.');
         }
     }
 
@@ -78,11 +89,7 @@ class Secretary extends Controller {
         $announcements = ClubOverview::announcements($this, $clubId, $userId, 'ClubSecretary', $annScope['division_id'], $annScope['zonal_id']);
         $upcomingEvents = ClubOverview::upcoming($this, $clubId);
 
-        $socialCv = [
-            'volunteer_hours' => '—',
-            'events_count'    => ClubOverview::completedCount($this, $clubId),
-            'leadership'      => 'Club Secretary',
-        ];
+        $socialCv = ClubOverview::socialCvSummary($this, $clubId, $userId, 'Club Secretary');
 
         $data = $this->shell(
             'Secretary Overview — YouthNexus Pulse',

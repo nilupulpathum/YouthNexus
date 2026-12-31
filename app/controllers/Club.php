@@ -35,12 +35,23 @@ class Club extends Controller {
         if (empty($_SESSION['user_id'])) {
             $this->redirect('auth/signin');
         }
+        // P0.1: decide against the current database assignment, not the
+        // cached sign-in role. The lookup is memoised per request.
+        $check = ClubSession::current($this);
+        if (empty($check['verified'])) {
+            http_response_code(403);
+            exit('Your session could not be verified. Please sign in again.');
+        }
         if (!in_array($this->roleKey(), $allowed, true)) {
             $this->redirect('home');
         }
         if ((int) ($_SESSION['club_id'] ?? 0) < 1) {
             http_response_code(403);
             exit('Your user account is not assigned to a club.');
+        }
+        if (empty($check['club_ok'])) {
+            http_response_code(403);
+            exit('Your club assignment is no longer valid.');
         }
     }
 
@@ -386,6 +397,7 @@ class Club extends Controller {
                 'submitted_by' => trim(($ev->creator_name ?? '') . ' (' . ($ev->creator_role ?? '') . ')'),
                 'status'       => $label,
                 'status_key'   => $key,
+                'remark'       => trim((string) ($ev->rejection_remarks ?? '')),
             ];
         }
 
@@ -724,6 +736,7 @@ class Club extends Controller {
         $remark = substr(trim($_POST['remark'] ?? ''), 0, 500);
 
         $entries = [];
+        $csvSkipped = 0;
         if (!empty($_FILES['csv']['tmp_name']) && $_FILES['csv']['error'] === UPLOAD_ERR_OK) {
             if ((int) ($_FILES['csv']['size'] ?? 0) > 5242880) {
                 $this->setFlash('error', 'The attendance sheet must be no larger than 5 MB.');
@@ -736,11 +749,13 @@ class Club extends Controller {
                 $this->setFlash('error', 'Upload a CSV file for the attendance sheet.');
                 $this->redirect('club/attendance');
             }
-            $entries = $this->parseAttendanceCsv($_FILES['csv']['tmp_name'], $clubId);
-            if ($entries === null) {
+            $parsed = $this->parseAttendanceCsv($_FILES['csv']['tmp_name'], $clubId);
+            if ($parsed === null) {
                 $this->setFlash('error', 'Could not read the CSV file.');
                 $this->redirect('club/attendance');
             }
+            $entries = $parsed['entries'];
+            $csvSkipped = (int) ($parsed['skipped'] ?? 0);
         } else {
             $memberId = (int) ($_POST['single_member'] ?? 0);
             $status = $_POST['single_status'] ?? '';
@@ -752,7 +767,7 @@ class Club extends Controller {
         }
 
         $saved = 0;
-        $skipped = 0;
+        $skipped = $csvSkipped;
         foreach ($entries as $entry) {
             if ($attModel->saveClubAttendance($clubId, $eventId, (int) $entry['id'], $entry['status'], $in, $out, $remark ?: null, (int) $_SESSION['user_id'])) {
                 $saved++;
@@ -764,7 +779,7 @@ class Club extends Controller {
         $this->model('AuditLogModel')->log($_SESSION['user_id'], 'SAVE_ATTENDANCE', 'Event', $eventId, "Saved {$saved} record(s), skipped {$skipped}");
         $msg = "Saved {$saved} attendance record(s).";
         if ($skipped > 0) {
-            $msg .= " {$skipped} unmatched.";
+            $msg .= " {$skipped} unmatched or invalid row(s) skipped.";
         }
         $this->setFlash($saved > 0 ? 'success' : 'error', $msg);
         $this->redirect('club/attendance');
@@ -841,6 +856,8 @@ class Club extends Controller {
 
         $roster = [];
         $present = 0;
+        $absent = 0;
+        $unmarked = 0;
         $recorded = 0;
         foreach ($attModel->getClubEventRoster($clubId, (int) $event->event_id) as $r) {
             $st = $r->att_status ?? 'Unmarked';
@@ -849,14 +866,19 @@ class Club extends Controller {
                 $recorded++;
                 if ($isPresent) {
                     $present++;
+                } else {
+                    $absent++;
                 }
+            } else {
+                $unmarked++;
             }
             $roster[] = [
-                'name'      => trim(($r->first_name ?? '') . ' ' . ($r->last_name ?? '')),
-                'status'    => $st,
-                'check_in'  => $st === 'Unmarked' ? '—' : (string) ($r->check_in_time ?? '—'),
-                'check_out' => $st === 'Unmarked' ? '—' : (string) ($r->check_out_time ?? '—'),
-                'remark'    => (string) ($r->remark ?? '—'),
+                'name'       => trim(($r->first_name ?? '') . ' ' . ($r->last_name ?? '')),
+                'status'     => $st,
+                'status_key' => strtolower($st),
+                'check_in'   => $st === 'Unmarked' ? '—' : (string) ($r->check_in_time ?? '—'),
+                'check_out'  => $st === 'Unmarked' ? '—' : (string) ($r->check_out_time ?? '—'),
+                'remark'     => (string) ($r->remark ?? '—'),
             ];
         }
         $start = strtotime((string) ($event->start_datetime ?? ''));
@@ -866,6 +888,8 @@ class Club extends Controller {
             'date'     => $start ? date('M d, Y', $start) : '—',
             'status'   => $event->status ?? '',
             'present'  => $present,
+            'absent'   => $absent,
+            'unmarked' => $unmarked,
             'recorded' => $recorded,
             'rate'     => $recorded > 0 ? (int) round($present * 100 / $recorded) . '%' : '—',
         ];
@@ -927,18 +951,28 @@ class Club extends Controller {
             $roster[strtolower(trim($u->email ?? ''))] = (int) $u->user_id;
         }
         $entries = [];
+        $skipped = 0;
         $first = true;
         while (($row = fgetcsv($handle)) !== false) {
+            $allEmpty = true;
+            foreach ($row as $cell) {
+                if (trim((string) $cell) !== '') {
+                    $allEmpty = false;
+                    break;
+                }
+            }
+            if ($allEmpty) {
+                continue;
+            }
             $name = strtolower(trim($row[0] ?? ''));
             $statusRaw = strtolower(trim($row[1] ?? ''));
-            if ($first && ($name === 'name' || $name === 'email' || $name === '')) {
+            if ($first && in_array($name, ['name', 'member', 'email', 'member name'], true)) {
                 $first = false;
-                if ($name === 'name' || $name === 'email') {
-                    continue;
-                }
+                continue;
             }
             $first = false;
             if ($name === '' || !isset($roster[$name])) {
+                $skipped++;
                 continue;
             }
             if (in_array($statusRaw, ['present', 'p'], true)) {
@@ -946,12 +980,13 @@ class Club extends Controller {
             } elseif (in_array($statusRaw, ['absent', 'a'], true)) {
                 $status = 'Absent';
             } else {
+                $skipped++;
                 continue;
             }
             $entries[] = ['id' => $roster[$name], 'status' => $status];
         }
         fclose($handle);
-        return $entries;
+        return ['entries' => $entries, 'skipped' => $skipped];
     }
 
     /**
@@ -971,15 +1006,16 @@ class Club extends Controller {
 
         $assets = [];
         foreach ($assetModel->getInventory($clubId) as $s) {
+            $qty = (int) $s->quantity;
             $assets[] = [
-                'id'       => (int) $s->catalog_item_id,
-                'name'     => $s->item_name ?? '',
-                'category' => $s->category ?? '',
-                'sku'      => $s->sku ?? '',
-                'unit'     => $s->unit ?? '',
-                'quantity' => (int) $s->quantity,
-                'status'   => 'Available',
-                'status_key' => 'available',
+                'id'         => (int) $s->catalog_item_id,
+                'name'       => $s->item_name ?? '',
+                'category'   => $s->category ?? '',
+                'sku'        => $s->sku ?? '',
+                'unit'       => $s->unit ?? '',
+                'quantity'   => $qty,
+                'status'     => $qty > 0 ? 'Available' : 'Out of Stock',
+                'status_key' => $qty > 0 ? 'available' : 'outofstock',
             ];
         }
 
@@ -1226,30 +1262,29 @@ class Club extends Controller {
         $club = $this->model('ClubModel')->findById($clubId);
         $clubName = trim((string) ($club->club_name ?? '')) ?: 'Your club';
 
-        $running = 0.0;
         $transactions = [];
-        foreach ($ledgerModel->getEntries((int) $ledger->ledger_id) as $entry) {
-            $amount = (float) $entry->amount;
-            $running += $entry->type === 'Income' ? $amount : -$amount;
+        foreach (array_reverse($ledgerModel->getEntriesWithBalances((int) $ledger->ledger_id)) as $entry) {
+            $amountCents = ClubLedgerModel::toCents($entry->amount);
             $ts = strtotime((string) $entry->date);
-            $pendingVoid = !empty($entry->has_pending_void);
+            $presented = ClubLedgerModel::presentRow($entry);
             $transactions[] = [
                 'id'          => (int) $entry->entry_id,
                 'date'        => $ts ? date('M d, Y', $ts) : '—',
+                'raw_date'    => $ts ? date('Y-m-d', $ts) : '',
                 'description' => $entry->description ?? '',
                 'type'        => $entry->type ?? '',
                 'type_key'    => strtolower($entry->type ?? ''),
-                'amount'      => 'Rs. ' . number_format($amount, 2),
-                'balance'     => 'Rs. ' . number_format($running, 2),
+                'amount'      => 'LKR ' . number_format($amountCents / 100, 2),
+                'balance'     => 'LKR ' . number_format($entry->balance_cents / 100, 2),
                 'has_receipt' => !empty($entry->attachment_url),
-                'status'      => $pendingVoid ? 'Void Requested' : ($entry->status ?? ''),
-                'status_key'  => $pendingVoid ? 'void-requested' : strtolower($entry->status ?? ''),
-                'voidable'    => $entry->status === 'Approved' && !$pendingVoid && $entry->allocation_id === null,
+                'status'      => $presented['status'],
+                'status_key'  => $presented['status_key'],
+                'void_note'   => $presented['void_note'],
+                'voidable'    => $presented['voidable'],
             ];
         }
-        $transactions = array_reverse($transactions);
 
-        $money = static fn($v) => 'Rs. ' . number_format((float) $v, 2);
+        $money = static fn($v) => 'LKR ' . number_format((float) $v, 2);
         $data = $this->shell(
             'Club Ledger — YouthNexus Pulse',
             'Club Ledger',
@@ -1365,17 +1400,15 @@ class Club extends Controller {
         $clubId = (int) ($_SESSION['club_id'] ?? 0);
         $ledgerModel = $this->model('ClubLedgerModel');
         $ledger = $ledgerModel->ensureClubLedger($clubId);
-        $entries = $ledgerModel->getEntries((int) $ledger->ledger_id);
+        $entries = $ledgerModel->getEntriesWithBalances((int) $ledger->ledger_id);
 
         header('Content-Type: text/csv; charset=UTF-8');
         header('Content-Disposition: attachment; filename="club-ledger-' . date('Y-m-d') . '.csv"');
         $output = fopen('php://output', 'w');
         fputcsv($output, ['Date', 'Reference', 'Description', 'Category', 'Type', 'Amount (LKR)', 'Balance (LKR)', 'Status', 'Reconciled']);
 
-        $running = 0.0;
         foreach ($entries as $entry) {
             $amount = (float) $entry->amount;
-            $running += $entry->type === 'Income' ? $amount : -$amount;
             fputcsv($output, [
                 CsvSecurity::cell((string) $entry->date),
                 CsvSecurity::cell('LGR-' . str_pad((string) $entry->entry_id, 4, '0', STR_PAD_LEFT)),
@@ -1383,7 +1416,7 @@ class Club extends Controller {
                 CsvSecurity::cell((string) ($entry->category ?? '')),
                 CsvSecurity::cell((string) $entry->type),
                 number_format($amount, 2, '.', ''),
-                number_format($running, 2, '.', ''),
+                number_format($entry->balance_cents / 100, 2, '.', ''),
                 CsvSecurity::cell(!empty($entry->has_pending_void) ? 'Void Requested' : (string) $entry->status),
                 (int) $entry->reconciled === 1 ? 'Yes' : 'No',
             ]);

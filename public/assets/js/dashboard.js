@@ -128,14 +128,34 @@
   }
 
   document.addEventListener('keydown', function (event) {
-    if (event.key === 'Escape') {
+    if (event.key !== 'Escape' || event.defaultPrevented) {
+      return;
+    }
+    var profileOpen = profileDropdown && !profileDropdown.hidden;
+    var notifOpen = notifDropdown && !notifDropdown.hidden;
+    var sidebarOpen = body.classList.contains('dashboard-sidebar-open');
+    if (!profileOpen && !notifOpen && !sidebarOpen) {
+      return;
+    }
+    if (profileOpen) {
       setProfileOpen(false);
-      setNotifOpen(false);
-      setSidebarOpen(false);
       if (profileToggle) {
         profileToggle.focus();
       }
     }
+    if (notifOpen) {
+      setNotifOpen(false);
+      if (notifToggle) {
+        notifToggle.focus();
+      }
+    }
+    if (sidebarOpen) {
+      setSidebarOpen(false);
+      if (sidebarToggle) {
+        sidebarToggle.focus();
+      }
+    }
+    event.preventDefault();
   });
 
   window.addEventListener('resize', function () {

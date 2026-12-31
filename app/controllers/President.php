@@ -18,6 +18,13 @@ class President extends Controller {
         if (empty($_SESSION['user_id'])) {
             $this->redirect('auth/signin');
         }
+        // P0.1: decide against the current database assignment, not the
+        // cached sign-in role. The lookup is memoised per request.
+        $check = ClubSession::current($this);
+        if (empty($check['verified'])) {
+            http_response_code(403);
+            exit('Your session could not be verified. Please sign in again.');
+        }
         $allowedRoles = ['ClubPresident', 'president'];
         if (!in_array($_SESSION['user_role'] ?? '', $allowedRoles, true)) {
             $this->redirect('home');
@@ -25,6 +32,10 @@ class President extends Controller {
         if ((int) ($_SESSION['club_id'] ?? 0) < 1) {
             http_response_code(403);
             exit('Your user account is not assigned to a club.');
+        }
+        if (empty($check['club_ok'])) {
+            http_response_code(403);
+            exit('Your club assignment is no longer valid.');
         }
     }
 
@@ -55,12 +66,19 @@ class President extends Controller {
     public function index() {
         $this->requirePresident();
 
+        if (empty($_SESSION['csrf_token'])) {
+            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+        }
+
         $clubId = (int) ($_SESSION['club_id'] ?? 0);
         $userId = (int) ($_SESSION['user_id'] ?? 0);
         $userModel = $this->model('UserModel');
         $eventModel = $this->model('EventModel');
         $club = $this->model('ClubModel')->findById($clubId);
         $clubName = trim((string) ($club->club_name ?? '')) ?: 'Your club';
+
+        $memberCounts = $userModel->countClubRoster($clubId);
+        $eventCounts = $eventModel->countClubEventsByStatus($clubId);
 
         $score = $this->model('DivisionalClubHealthModel')->scoreClub($clubId);
         $health = [
@@ -95,6 +113,7 @@ class President extends Controller {
         $pendingMembers = [];
         foreach ($userModel->getClubPending($clubId) as $u) {
             $pendingMembers[] = [
+                'id' => (int) $u->user_id,
                 'name' => trim(($u->first_name ?? '') . ' ' . ($u->last_name ?? '')),
                 'email' => $u->email ?? '',
                 'phone' => $u->phone_number ?? '—',
@@ -126,12 +145,7 @@ class President extends Controller {
         $announcements = ClubOverview::announcements($this, $clubId, $userId, 'ClubPresident', $annScope['division_id'], $annScope['zonal_id']);
         $upcomingEvents = ClubOverview::upcoming($this, $clubId);
 
-        $completed = ClubOverview::completedCount($this, $clubId);
-        $socialCv = [
-            'volunteer_hours' => '—',
-            'events_count'    => $completed,
-            'leadership'      => 'Club President',
-        ];
+        $socialCv = ClubOverview::socialCvSummary($this, $clubId, $userId, 'Club President');
 
         $data = $this->shell(
             'President Overview — YouthNexus Pulse',
@@ -142,11 +156,15 @@ class President extends Controller {
         $data['health'] = $health;
         $data['pendingEvents'] = $pendingEvents;
         $data['pendingMembers'] = $pendingMembers;
+        $data['pending_member_total'] = (int) ($memberCounts['pending'] ?? 0);
+        $data['pending_event_total'] = (int) ($eventCounts['PendingApproval'] ?? 0);
         $data['execRoster'] = $execRoster;
         $data['announcements'] = $announcements;
         $data['upcomingEvents'] = $upcomingEvents;
         $data['socialCv'] = $socialCv;
         $data['club_name'] = $clubName;
+        $data['csrf_token'] = $_SESSION['csrf_token'];
+        $data['flash'] = $this->pullFlash();
 
         $this->view('president/index', $data);
     }
@@ -215,9 +233,13 @@ class President extends Controller {
         }
 
         $ids = array_unique(array_filter(array_map('intval', (array) ($_POST['member_ids'] ?? [])), static fn($id) => $id > 0));
-        $ids = array_slice(array_values($ids), 0, 100);
         $result = $_POST['result'] ?? '';
         $remarks = trim($_POST['remarks'] ?? '');
+        if (count($ids) > 100) {
+            $this->setFlash('error', 'Select at most 100 members at a time.');
+            $this->redirect('club/members');
+        }
+        $ids = array_values($ids);
         if ($ids === [] || !in_array($result, ['approve', 'reject'], true)) {
             $this->setFlash('error', 'Select at least one pending member and a decision.');
             $this->redirect('club/members');
@@ -425,6 +447,7 @@ class President extends Controller {
         }
 
         $_SESSION['user_role'] = 'ClubMember';
+        ClubSession::reset();
         $this->setFlash('success', "Handover complete (log #{$handoverId}). You are now a General Member.");
         $this->redirect('member');
     }

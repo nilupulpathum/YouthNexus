@@ -111,6 +111,7 @@ class Zonalreports extends Controller {
                 (int) $_SESSION['zonal_id'], (int) $_SESSION['user_id'],
                 (string) $_SESSION['user_role'], $typeId, $start, $end, $format
             );
+            $this->model('AuditLogModel')->log((int) $_SESSION['user_id'], 'GENERATE_REPORT', 'Report', (int) $reportId, "Generated zonal report {$reportId} ({$format}, {$start} to {$end})");
             if ($format === 'CSV') $this->redirect('zonalreports/export/' . $reportId);
             if ($format === 'PDF') $this->redirect('zonalreports/pdf/' . $reportId);
             $this->redirect('zonalreports/preview/' . $reportId);
@@ -211,6 +212,9 @@ class Zonalreports extends Controller {
             (int) $_SESSION['user_id'],
             (string) $_SESSION['user_role']
         );
+        if ($changed) {
+            $this->model('AuditLogModel')->log((int) $_SESSION['user_id'], 'ARCHIVE_REPORT', 'Report', (int) $reportId, "Archived zonal report {$reportId}");
+        }
         $this->setFlash($changed ? 'success' : 'error', $changed ? 'The report was archived.' : 'The report could not be archived.');
         $this->redirect('zonalreports');
     }
@@ -224,6 +228,9 @@ class Zonalreports extends Controller {
         $changed = $this->model('ZoneReportModel')->restoreReport(
             (int) $_SESSION['zonal_id'], (int) $reportId, (string) $_SESSION['user_role']
         );
+        if ($changed) {
+            $this->model('AuditLogModel')->log((int) $_SESSION['user_id'], 'RESTORE_REPORT', 'Report', (int) $reportId, "Restored zonal report {$reportId}");
+        }
         $this->setFlash($changed ? 'success' : 'error', $changed ? 'The report was restored.' : 'The report could not be restored.');
         $this->redirect('zonalreports');
     }

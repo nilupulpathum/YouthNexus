@@ -21,7 +21,7 @@ $pageStyles      = [
     ROOT . '/assets/css/announcements.css?v=20261130',
     ROOT . '/assets/css/divisional-summary-standard.css?v=20260924',
 ];
-$pageScripts     = [ROOT . '/assets/js/announcements.js?v=20260929'];
+$pageScripts     = [ROOT . '/assets/js/announcements.js?v=20261231-dev'];
 
 require __DIR__ . '/../layouts/dashboard-start.view.php';
 require __DIR__ . '/helpers.php';

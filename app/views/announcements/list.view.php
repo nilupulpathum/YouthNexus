@@ -26,7 +26,7 @@ $pageStyles      = [
 if ($isDivisional) {
     $pageStyles[] = ROOT . '/assets/css/divisional-workflows.css';
 }
-$pageScripts     = [ROOT . '/assets/js/announcements.js?v=20261229-search'];
+$pageScripts     = [ROOT . '/assets/js/announcements.js?v=20261231-dev'];
 
 require_once __DIR__ . '/../partials/icons.view.php';
 require __DIR__ . '/../layouts/dashboard-start.view.php';

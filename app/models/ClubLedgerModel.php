@@ -65,13 +65,87 @@ class ClubLedgerModel extends Model {
     public function getEntries(int $ledgerId): array {
         return $this->resultSet(
             "SELECT le.*,
-                    (vr.void_request_id IS NOT NULL) AS has_pending_void
+                    (vr.void_request_id IS NOT NULL) AS has_pending_void,
+                    (SELECT vr2.status FROM VoidRequest vr2
+                      WHERE vr2.entry_id = le.entry_id
+                      ORDER BY vr2.void_request_id DESC LIMIT 1) AS latest_void_status,
+                    (SELECT vr2.remarks FROM VoidRequest vr2
+                      WHERE vr2.entry_id = le.entry_id
+                      ORDER BY vr2.void_request_id DESC LIMIT 1) AS latest_void_remarks
              FROM LedgerEntry le
              LEFT JOIN VoidRequest vr ON vr.entry_id = le.entry_id AND vr.status = 'Pending'
              WHERE le.ledger_id = ?
              ORDER BY le.date ASC, le.entry_id ASC",
             [$ledgerId]
         );
+    }
+
+    /**
+     * Exact integer-cent conversion for DECIMAL(15,2) amounts.
+     */
+    public static function toCents($amount): int {
+        $text = trim((string) $amount);
+        if (!preg_match('/^(\d+)(?:\.(\d{1,2}))?$/', $text, $m)) {
+            throw new InvalidArgumentException('Ledger amounts must be non-negative with at most two decimals.');
+        }
+        $cents = (int) $m[1] * 100;
+        if (isset($m[2]) && $m[2] !== '') {
+            $cents += (int) str_pad($m[2], 2, '0');
+        }
+        return $cents;
+    }
+
+    /**
+     * Chronological running balances in integer cents. Only Approved amounts
+     * move the balance; pending, rejected and voided rows stay visible with
+     * zero current effect. Pure: unit-tested without a database.
+     */
+    public static function applyBalances(array $entries): array {
+        $balance = 0;
+        foreach ($entries as $entry) {
+            if (($entry->status ?? '') === 'Approved') {
+                $delta = self::toCents($entry->amount ?? 0);
+                $balance += ($entry->type ?? '') === 'Income' ? $delta : -$delta;
+            }
+            $entry->balance_cents = $balance;
+        }
+        return $entries;
+    }
+
+    /**
+     * Shared chronological calculation for the ledger page and CSV export.
+     */
+    public function getEntriesWithBalances(int $ledgerId): array {
+        return self::applyBalances($this->getEntries($ledgerId));
+    }
+
+    /**
+     * View-ready status for one entry: pending voids read Void Requested,
+     * decided requests surface the decision remarks, everything else shows
+     * the stored status. Allocation-linked and non-approved rows are never
+     * voidable through the ordinary flow. Pure: unit-tested without a DB.
+     */
+    public static function presentRow($entry): array {
+        $entry = is_array($entry) ? (object) $entry : $entry;
+        $pendingVoid = !empty($entry->has_pending_void);
+        $latestStatus = (string) ($entry->latest_void_status ?? '');
+        $note = '';
+        if (!$pendingVoid && ($latestStatus === 'Approved' || $latestStatus === 'Rejected')) {
+            $note = trim((string) ($entry->latest_void_remarks ?? ''));
+        }
+        if ($pendingVoid) {
+            $status = 'Void Requested';
+            $key = 'void-requested';
+        } else {
+            $status = (string) ($entry->status ?? '');
+            $key = strtolower($status);
+        }
+        return [
+            'status' => $status,
+            'status_key' => $key,
+            'void_note' => $note,
+            'voidable' => ($entry->status ?? '') === 'Approved' && !$pendingVoid && ($entry->allocation_id ?? null) === null,
+        ];
     }
 
     public function createEntry(int $ledgerId, int $userId, array $data): int {
@@ -134,11 +208,13 @@ class ClubLedgerModel extends Model {
         $pdo = Database::getInstance()->getConnection();
         $pdo->beginTransaction();
         try {
+            // Lock the eligible row first so two simultaneous requests
+            // serialize here: the loser sees the winner's pending row below.
             $entry = $pdo->prepare(
                 "SELECT le.entry_id FROM LedgerEntry le
                  INNER JOIN Ledger l ON l.ledger_id = le.ledger_id
                  WHERE le.entry_id = ? AND l.owner_type = 'Club' AND l.owner_id = ?
-                   AND le.status = 'Approved' AND le.allocation_id IS NULL LIMIT 1"
+                   AND le.status = 'Approved' AND le.allocation_id IS NULL LIMIT 1 FOR UPDATE"
             );
             $entry->execute([$entryId, $clubId]);
             if (!$entry->fetch()) {

@@ -1642,6 +1642,7 @@ document.addEventListener('DOMContentLoaded', () => {
         event.key
         === 'Escape'
       ) {
+        event.preventDefault();
         window.closeCreateModal();
 
         return;
@@ -2387,6 +2388,17 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
 
+  let lifecyclePreviousFocus = null;
+
+  const closeAnnouncementLifecycle = () => {
+    const lifecycleModal = document.getElementById('annLifecycleModal');
+    lifecycleModal?.classList.remove('open');
+    lifecycleModal?.setAttribute('aria-hidden', 'true');
+    if (lifecyclePreviousFocus && typeof lifecyclePreviousFocus.focus === 'function') {
+      lifecyclePreviousFocus.focus();
+    }
+  };
+
   const changeAnnouncementLifecycle =
     (id, action) => {
       if (busy) return;
@@ -2401,6 +2413,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const lifecycleSubmit = document.getElementById('annLifecycleSubmit');
       const lifecycleReason = document.getElementById('annLifecycleReason');
       if (!lifecycleModal || !lifecycleForm) return;
+      lifecyclePreviousFocus = document.activeElement;
       lifecycleForm.dataset.id = id;
       lifecycleForm.dataset.action = action;
       lifecycleTitle.textContent = labels[action];
@@ -2424,9 +2437,15 @@ document.addEventListener('DOMContentLoaded', () => {
   const lifecycleModal = document.getElementById('annLifecycleModal');
   document.querySelectorAll('[data-ann-lifecycle-close]').forEach(button => {
     button.addEventListener('click', () => {
-      lifecycleModal?.classList.remove('open');
-      lifecycleModal?.setAttribute('aria-hidden', 'true');
+      closeAnnouncementLifecycle();
     });
+  });
+  lifecycleModal?.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      closeAnnouncementLifecycle();
+    }
   });
   lifecycleForm?.addEventListener('submit', async event => {
     event.preventDefault();

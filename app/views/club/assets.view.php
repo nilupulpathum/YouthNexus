@@ -111,7 +111,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                 <select id="club-asset-status">
                     <option value="">All statuses</option>
                     <option value="available">Available</option>
-                    <option value="inuse">In Use</option>
+                    <option value="outofstock">Out of Stock</option>
                 </select>
             </div>
         </div>
@@ -187,7 +187,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                                         <td>
                                             <div class="dw-row-actions">
                                                 <?php if ($can_transfer): ?>
-                                                    <button type="button" class="dw-button dw-button--ghost" data-action="transfer" data-modal-open="club-transfer-modal">Transfer</button>
+                                                    <button type="button" class="dw-button dw-button--ghost" data-action="transfer" data-modal-open="club-transfer-modal"<?= $qty <= 0 ? ' disabled title="No units on hand to transfer"' : '' ?>>Transfer</button>
                                                 <?php endif; ?>
                                                 <?php if ($can_edit): ?>
                                                     <button type="button" class="dw-button dw-button--ghost" data-action="adjust" data-modal-open="club-adjust-modal">Adjust</button>
@@ -236,7 +236,8 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                             </thead>
                             <tbody id="club-request-body">
                                 <?php foreach ($divisionRequests as $r): ?>
-                                    <tr data-request-row data-filter-match="true">
+                                    <tr data-request-row data-filter-match="true"
+                                        data-search="<?= $e(strtolower(implode(' ', [$r['item'] ?? '', $r['category'] ?? '', $r['reason'] ?? '', $r['status'] ?? '']))) ?>">
                                         <td class="dw-table__description"><?= $e($r['item'] ?? '') ?></td>
                                         <td><?= $e($r['category'] ?? '') ?></td>
                                         <td><?= (int) ($r['quantity'] ?? 0) ?></td>

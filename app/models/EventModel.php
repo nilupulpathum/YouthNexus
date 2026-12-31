@@ -781,37 +781,58 @@ class EventModel extends Model {
         if ($clubId === null && $divisionId === null && $zonalId === null) {
             return '';
         }
-        // One OR-term per known id only: a null id must never match
-        // (SQL NULL comparisons would leak other scopes' events).
-        $scopeTerms = [];
+        // Audience targeting is enforced independently of geography.
         $targetTerms = [];
         if ($clubId !== null) {
-            $scopeTerms[] = 'e.organizer_club_id = :club_s';
             $targetTerms[] = 't.target_club_id = :club_t';
-            $params['club_s'] = $clubId;
             $params['club_t'] = $clubId;
         }
         if ($divisionId !== null) {
-            $scopeTerms[] = 'e.organizer_division_id = :division_s';
-            // Club-organized events also belong to their club's division.
-            $scopeTerms[] = 'sc.division_id = :division_c';
             $targetTerms[] = 't.target_division_id = :division_t';
-            $params['division_s'] = $divisionId;
-            $params['division_c'] = $divisionId;
             $params['division_t'] = $divisionId;
         }
         if ($zonalId !== null) {
-            $scopeTerms[] = 'e.organizer_zonal_id = :zonal_s';
-            // ... and to their club's division's zone.
-            $scopeTerms[] = 'sd.zonal_id = :zonal_c';
             $targetTerms[] = 't.target_zonal_id = :zonal_t';
-            $params['zonal_s'] = $zonalId;
-            $params['zonal_c'] = $zonalId;
             $params['zonal_t'] = $zonalId;
         }
-        $scopeTerms[] = '(e.organizer_club_id IS NULL
-                          AND e.organizer_division_id IS NULL
-                          AND e.organizer_zonal_id IS NULL)';
+        if ($clubId !== null) {
+            // E3/E4: for Club viewers the organizer level decides and the
+            // club ID takes precedence. Club rows can carry division and
+            // zone IDs, so bare geography terms would leak another club's
+            // private events into this club's browser.
+            $scopeTerms = ['(e.organizer_club_id IS NOT NULL AND e.organizer_club_id = :club_s)'];
+            $params['club_s'] = $clubId;
+            if ($divisionId !== null) {
+                $scopeTerms[] = '(e.organizer_club_id IS NULL AND e.organizer_division_id = :division_s)';
+                $params['division_s'] = $divisionId;
+            }
+            if ($zonalId !== null) {
+                $scopeTerms[] = '(e.organizer_club_id IS NULL AND e.organizer_division_id IS NULL AND e.organizer_zonal_id = :zonal_s)';
+                $params['zonal_s'] = $zonalId;
+            }
+            $scopeTerms[] = '(e.organizer_club_id IS NULL AND e.organizer_division_id IS NULL AND e.organizer_zonal_id IS NULL)';
+        } else {
+            // Oversight tiers keep the established geography: division and
+            // zone officers still see their own clubs' events.
+            $scopeTerms = [];
+            if ($divisionId !== null) {
+                $scopeTerms[] = 'e.organizer_division_id = :division_s';
+                // Club-organized events also belong to their club's division.
+                $scopeTerms[] = 'sc.division_id = :division_c';
+                $params['division_s'] = $divisionId;
+                $params['division_c'] = $divisionId;
+            }
+            if ($zonalId !== null) {
+                $scopeTerms[] = 'e.organizer_zonal_id = :zonal_s';
+                // ... and to their club's division's zone.
+                $scopeTerms[] = 'sd.zonal_id = :zonal_c';
+                $params['zonal_s'] = $zonalId;
+                $params['zonal_c'] = $zonalId;
+            }
+            $scopeTerms[] = '(e.organizer_club_id IS NULL
+                              AND e.organizer_division_id IS NULL
+                              AND e.organizer_zonal_id IS NULL)';
+        }
         return ' AND (' . implode(' OR ', $scopeTerms) . ')'
             . " AND (e.target_scope = 'AllInScope'
                      OR EXISTS (SELECT 1 FROM EventTarget t

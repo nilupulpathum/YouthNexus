@@ -16,10 +16,12 @@ $summary  = $summary ?? ['sessions' => 0, 'recorded' => 0, 'rate' => '—'];
 $title = 'Attendance Sessions - YouthNexus';
 $pageTitle = 'Attendance Sessions';
 $pageDescription = 'Per-session attendance record';
-$currentRoute = 'club/attendanceSessions';
+$currentRoute = 'club/attendance';
 $pageStyles = [ROOT . '/assets/css/divisional-workflows.css'];
 $pageScripts = [
     ROOT . '/assets/js/divisional-workflows.js',
+    ROOT . '/assets/js/divisional-pagination.js',
+    ROOT . '/assets/js/club.js',
 ];
 
 $summaryCards = [
@@ -51,13 +53,44 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
         <?php endforeach; ?>
     </div>
 
+    <div class="dw-toolbar" aria-label="Session tools">
+        <div class="dw-toolbar__search dw-search dw-search--plain">
+            <label class="visually-hidden" for="club-sessions-search">Search sessions</label>
+            <input id="club-sessions-search" type="search" placeholder="Search session title or date..." autocomplete="off">
+        </div>
+        <button class="dw-button dw-button--secondary" type="button" data-filter-toggle aria-controls="club-sessions-filters" aria-expanded="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+            Filters
+        </button>
+    </div>
+
+    <section class="dw-filter-panel" id="club-sessions-filters" hidden>
+        <h2 class="dw-filter-panel__heading">Filter Sessions</h2>
+        <div class="dw-filter-grid">
+            <div class="dw-field">
+                <label for="club-sessions-status">Filter by status</label>
+                <select id="club-sessions-status">
+                    <option value="">All statuses</option>
+                    <option value="approved">Approved</option>
+                    <option value="completed">Completed</option>
+                    <option value="pendingapproval">Pending approval</option>
+                    <option value="rejected">Rejected</option>
+                </select>
+            </div>
+        </div>
+        <div class="dw-filter-actions">
+            <button class="dw-button dw-button--secondary" type="button" data-sessions-reset>Reset all</button>
+            <button class="dw-button dw-button--primary" type="button" data-sessions-apply>Apply filters</button>
+        </div>
+    </section>
+
     <section class="dw-panel" aria-labelledby="club-sessions-list-heading">
         <header class="dw-panel__header">
             <div>
                 <h2 id="club-sessions-list-heading">Sessions</h2>
                 <p>Every club event with its recorded attendance</p>
             </div>
-            <span class="dw-count"><?= count($sessions) ?> <?= count($sessions) === 1 ? 'session' : 'sessions' ?></span>
+            <span class="dw-count" data-sessions-count><?= count($sessions) ?> <?= count($sessions) === 1 ? 'session' : 'sessions' ?></span>
         </header>
         <div class="dw-table-wrap">
             <table class="dw-table">
@@ -74,7 +107,9 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                 </thead>
                 <tbody id="club-sessions-body">
                     <?php foreach ($sessions as $s): ?>
-                        <tr data-filter-match="true">
+                        <tr data-filter-match="true"
+                            data-search="<?= $e(strtolower(($s['title'] ?? '') . ' ' . ($s['date'] ?? '') . ' ' . ($s['status'] ?? ''))) ?>"
+                            data-status="<?= $e(strtolower((string) ($s['status'] ?? ''))) ?>">
                             <td><strong><?= $e($s['title'] ?? '') ?></strong></td>
                             <td><?= $e($s['date'] ?? '—') ?></td>
                             <td><?php $status = $s['status'] ?? ''; require __DIR__ . '/../partials/divisional/status-pill.view.php'; ?></td>

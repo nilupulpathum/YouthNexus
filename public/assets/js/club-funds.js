@@ -28,4 +28,38 @@
             }
         });
     });
+    // Request & allocation history client-side search + status filter.
+    const histBody = document.getElementById('cf-history-body');
+    const histSearch = document.getElementById('cf-history-search');
+    const histStatus = document.getElementById('cf-history-status');
+    const histCount = document.querySelector('[data-cf-history-count]');
+    if (histBody) {
+        const histEmpty = histBody.closest('section')?.querySelector('[data-empty-state]');
+        const applyHistFilters = () => {
+            const q = histSearch ? histSearch.value.trim().toLowerCase() : '';
+            const s = histStatus ? histStatus.value.toLowerCase() : '';
+            let visible = 0;
+            histBody.querySelectorAll('tr').forEach(row => {
+                const okQ = !q || (row.getAttribute('data-search') || '').includes(q);
+                const okS = !s || (row.getAttribute('data-status') || '') === s;
+                const show = okQ && okS;
+                row.dataset.filterMatch = show ? 'true' : 'false';
+                row.hidden = !show;
+                if (show) visible += 1;
+            });
+            if (histEmpty) histEmpty.classList.toggle('is-visible', visible === 0);
+            if (histCount) histCount.textContent = visible + (visible === 1 ? ' record' : ' records');
+            if (window.ynPager && typeof window.ynPager.update === 'function') {
+                window.ynPager.update();
+            }
+        };
+        if (histSearch) histSearch.addEventListener('input', applyHistFilters);
+        if (histStatus) histStatus.addEventListener('change', applyHistFilters);
+        document.querySelector('[data-cf-history-reset]')?.addEventListener('click', () => {
+            if (histSearch) histSearch.value = '';
+            if (histStatus) histStatus.value = '';
+            applyHistFilters();
+        });
+        applyHistFilters();
+    }
 })();
