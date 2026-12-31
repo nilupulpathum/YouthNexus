@@ -1,0 +1,451 @@
+/* Loaded last, exclusively for Divisional officers. Keep existing feature layouts,
+   interaction states and breakpoints; standardize equivalent UI components only. */
+body.dashboard[data-user-role^="Divisional"] :is(.dw-summary-grid, .ft-cards-row, .cr-stats, .ea-stats, .me-stats-grid, .am-stats, .ann-stats) {
+  gap: 16px;
+  margin-bottom: 24px;
+}
+body.dashboard[data-user-role^="Divisional"] :is(.dw-summary-card, .ft-stat-card, .ea-stat-card, .cr-stat-card, .ann-stat-card, .me-stat-card, .am-stat-card) {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 110px;
+  padding: 18px 20px;
+  border-radius: 10px;
+}
+body.dashboard[data-user-role^="Divisional"] :is(.ft-stat-head, .dw-summary-card__label) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+body.dashboard[data-user-role^="Divisional"] :is(.ft-stat-big, .dw-summary-card__value) {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1100px) {
+  body.dashboard[data-user-role^="Divisional"] :is(.dw-summary-grid, .ft-cards-row--four) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 720px) {
+  body.dashboard[data-user-role^="Divisional"] :is(.dw-summary-grid, .ft-cards-row, .ft-cards-row--four) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Do not apply a second border to a search wrapper whose input owns its border. */
+body.dashboard[data-user-role^="Divisional"] :is(.cr-search-group, .me-search-group, .am-search-group:not(.dw-search), .ann-search-wrap, .dw-search input) {
+  box-sizing: border-box;
+  min-width: 0;
+  height: 40px;
+  border: 1px solid var(--yn-border);
+  border-radius: 10px;
+}
+body.dashboard[data-user-role^="Divisional"] :is(.cr-search-icon, .me-search-icon, .am-search-icon, .dw-search__icon, .ann-search-wrap) svg {
+  width: 16px;
+  height: 16px;
+}
+body.dashboard[data-user-role^="Divisional"] :is(.cr-filter-btn, .me-filter-btn, .am-filter-btn, #annFilterBtn, button[data-filter-toggle]) {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  min-width: 118px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--yn-border);
+  background: var(--yn-bg-surface);
+  color: var(--yn-text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+body.dashboard[data-user-role^="Divisional"] :is(.cr-filter-btn, .me-filter-btn, .am-filter-btn, #annFilterBtn, button[data-filter-toggle])[aria-expanded="true"] {
+  background: var(--yn-primary-soft);
+  color: var(--yn-primary);
+  border-color: var(--yn-primary);
+}
+body.dashboard[data-user-role^="Divisional"] :is(.cr-filter-btn, .me-filter-btn, .am-filter-btn, #annFilterBtn, button[data-filter-toggle]):hover {
+  border-color: var(--yn-border-strong);
+}
+body.dashboard[data-user-role^="Divisional"] :is(.me-filter-btn, #amFilterBtn, #amFilterToggleBtn, #annFilterBtn)::before {
+  content: "";
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  background-color: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 3h18l-7 9v8l-4-2v-6z' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+body.dashboard[data-user-role^="Divisional"] :is(.cr-filter-btn, .me-filter-btn, .am-filter-btn, #annFilterBtn, button[data-filter-toggle]) svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+}
+
+/* One action-button contract for divisional filter panels. Existing
+   IDs, button types and event handlers remain unchanged. */
+body.dashboard[data-user-role^="Divisional"] :is(.dw-filter-actions, .cr-filter-actions, .me-filter-actions, .am-filter-actions) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+body.dashboard[data-user-role^="Divisional"] :is(.dw-filter-actions, .cr-filter-actions, .me-filter-actions, .am-filter-actions) > :is(button, a),
+body.dashboard[data-user-role^="Divisional"] :is(#annClearFilterBtn, #amDetailResetFilterBtn, #inspection-reset) {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  min-width: 118px;
+  height: auto;
+  padding: 0 14px;
+  border: 1px solid var(--yn-border);
+  border-radius: 8px;
+  background: var(--yn-bg-surface);
+  color: var(--yn-primary);
+  font: 600 var(--yn-font-md)/1.4 var(--yn-font-family);
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: none;
+}
+body.dashboard[data-user-role^="Divisional"] :is(.dw-filter-actions, .cr-filter-actions, .me-filter-actions, .am-filter-actions) > :is(button, a):hover,
+body.dashboard[data-user-role^="Divisional"] :is(#annClearFilterBtn, #amDetailResetFilterBtn, #inspection-reset):hover {
+  background: var(--yn-bg-surface-alt);
+  border-color: var(--yn-border-strong);
+}
+body.dashboard[data-user-role^="Divisional"] :is(.dw-filter-actions, .cr-filter-actions, .me-filter-actions, .am-filter-actions) > :is(.dw-button--primary, .cr-btn-primary, .me-btn-primary, .am-btn-primary) {
+  order: 1;
+  background: var(--yn-primary);
+  border-color: var(--yn-primary);
+  color: var(--yn-bg-surface);
+}
+body.dashboard[data-user-role^="Divisional"] :is(.dw-filter-actions, .cr-filter-actions, .me-filter-actions, .am-filter-actions) > :is(.dw-button--primary, .cr-btn-primary, .me-btn-primary, .am-btn-primary):hover {
+  background: var(--yn-primary-hover);
+  border-color: var(--yn-primary-hover);
+  color: var(--yn-bg-surface);
+}
+body.dashboard[data-user-role^="Divisional"] :is(.dw-filter-actions, .cr-filter-actions, .me-filter-actions, .am-filter-actions) > :is(button, a):focus-visible,
+body.dashboard[data-user-role^="Divisional"] :is(#annClearFilterBtn, #amDetailResetFilterBtn, #inspection-reset):focus-visible {
+  outline: 2px solid var(--yn-primary);
+  outline-offset: 2px;
+}
+body.dashboard[data-user-role^="Divisional"] #annClearFilterBtn {
+  margin-left: auto;
+}
+
+/* Compact panels have only one or two criteria. Keep their controls
+   and the action pair on one line when space permits. A wrapping flex
+   layout responds to the actual workspace width, including the sidebar. */
+body.dashboard[data-user-role^="Divisional"] :is(#ca-filters, #eaFilters):not([hidden]),
+body.dashboard[data-user-role^="Divisional"] :is(.cr-filter-panel, div.am-filter-panel).open,
+body.dashboard[data-user-role^="Divisional"] .ann-filter-panel.open:not(:has(> .ann-filter-field:nth-child(4))) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+body.dashboard[data-user-role^="Divisional"] :is(#ca-filters, #eaFilters) > .dw-filter-panel__heading {
+  flex: 0 0 100%;
+  margin: 0;
+}
+body.dashboard[data-user-role^="Divisional"] :is(#ca-filters, #eaFilters) > .dw-filter-grid {
+  flex: 1 1 240px;
+  max-width: 360px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+body.dashboard[data-user-role^="Divisional"] :is(.cr-filter-panel, div.am-filter-panel, .ann-filter-panel) > :is(.cr-filter-field, .am-filter-field, .ann-filter-field) {
+  flex: 1 1 180px;
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+body.dashboard[data-user-role^="Divisional"] :is(.cr-filter-panel, div.am-filter-panel) > :is(.cr-filter-field, .am-filter-field) {
+  max-width: 360px;
+}
+
+/* The general filter layout uses a separate, right-aligned action row.
+   Small panels instead place that same action group next to the fields. */
+body.dashboard[data-user-role^="Divisional"] :is(.dw-filter-panel, .cr-filter-panel, .me-filter-panel, .am-filter-panel) > :is(.dw-filter-actions, .cr-filter-actions, .me-filter-actions, .am-filter-actions) {
+  justify-content: flex-end;
+  max-width: 100%;
+}
+body.dashboard[data-user-role^="Divisional"] :is(#ca-filters, #eaFilters, .cr-filter-panel, div.am-filter-panel) > :is(.dw-filter-actions, .cr-filter-actions, .am-filter-actions) {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 0;
+}
+
+/* Announcements are live-filtered, so there is no artificial Apply action.
+   Four criteria use the normal grid and place Reset on its own line. */
+body.dashboard[data-user-role^="Divisional"] .ann-filter-panel.open:has(> .ann-filter-field:nth-child(4)) > #annClearFilterBtn {
+  grid-column: 1 / -1;
+  justify-self: end;
+}
+body.dashboard[data-user-role^="Divisional"] .ann-filter-panel > #annClearFilterBtn {
+  align-self: end;
+}
+
+/* Keep the pair together when it fits; only extremely narrow panels may
+   wrap the individual buttons. Preserve existing keyboard/submit hooks. */
+body.dashboard[data-user-role^="Divisional"] :is(.dw-filter-actions, .cr-filter-actions, .me-filter-actions, .am-filter-actions) > :is(button, a) {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+@media (max-width: 420px) {
+  body.dashboard[data-user-role^="Divisional"] :is(#ca-filters, #eaFilters, .cr-filter-panel, div.am-filter-panel) > :is(.dw-filter-actions, .cr-filter-actions, .am-filter-actions) {
+    flex-basis: 100%;
+  }
+  body.dashboard[data-user-role^="Divisional"] :is(.dw-filter-actions, .cr-filter-actions, .me-filter-actions, .am-filter-actions) > :is(button, a) {
+    flex: 1 1 118px;
+  }
+}
+
+/* Keep existing action colors (including destructive/disabled states). */
+body.dashboard[data-user-role^="Divisional"] :is(.db-primary-action, .db-confirm-action, .cr-btn-primary, .ea-btn-submit-decision, .me-btn-primary, .am-btn-primary, .ann-btn-primary, .ft-btn-authorize) {
+  min-height: 40px;
+  border-radius: 8px;
+  color: white;
+}
+body.dashboard[data-user-role^="Divisional"] :is(.db-close-action, .dw-button--secondary, .ft-btn-cancel, .am-btn-secondary, .ann-btn-secondary):not(td *) {
+  min-height: 40px;
+  border-radius: 8px;
+}
+body.dashboard[data-user-role^="Divisional"] :is(.dw-button, .ft-btn, .dv-tab, .cr-filter-btn, .me-filter-btn, .am-filter-btn, #annFilterBtn):focus-visible {
+  outline: 2px solid var(--yn-primary);
+  outline-offset: 2px;
+}
+
+/* Match the asset-management table spacing without changing column widths,
+   sticky positioning, numeric alignment or print-specific tables. */
+body.dashboard[data-user-role^="Divisional"] :is(.dw-table, .ft-table, .am-table, .cr-assets-table, .ann-audience-table) th {
+  padding: 13px 15px;
+  font-size: 11px;
+  vertical-align: middle;
+}
+body.dashboard[data-user-role^="Divisional"] :is(.dw-table, .ft-table, .am-table, .cr-assets-table, .ann-audience-table) td {
+  padding: 15px;
+  vertical-align: middle;
+}
+body.dashboard[data-user-role^="Divisional"] :is(.dw-table-wrap, .ft-table-wrap) {
+  max-width: 100%;
+  overflow-x: auto;
+}
+body.dashboard[data-user-role^="Divisional"] :is(.dw-status, .ea-badge, .cr-badge, .ann-badge, .am-status-badge) {
+  border-radius: 999px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+/* Keep one border and left-leading magnifier across the existing search variants.
+   Shared views and their JS hooks stay unchanged for non-divisional roles. */
+body.dashboard[data-user-role^="Divisional"] :is(.cr-search-group, .me-search-group, .am-search-group:not(.dw-search), .ann-search-wrap) {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  gap: 10px;
+  overflow: hidden;
+}
+body.dashboard[data-user-role^="Divisional"] :is(.cr-search-icon, .me-search-icon, .am-search-icon, .ann-search-wrap > svg) {
+  order: -1;
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  color: var(--yn-text-placeholder);
+  pointer-events: none;
+}
+body.dashboard[data-user-role^="Divisional"] :is(.cr-search-input-wrapper, .me-search-input-wrapper, .am-search-input-wrapper) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+  --yn-search-wrapper-padding: 0;
+  padding: 0;
+}
+body.dashboard[data-user-role^="Divisional"] :is(.cr-search-input-wrapper, .me-search-input-wrapper, .am-search-input-wrapper, .ann-search-wrap) input {
+  min-width: 0;
+  flex: 1 1 auto;
+  padding: 0;
+  font-size: 14px;
+}
+body.dashboard[data-user-role^="Divisional"] .dw-search--plain {
+  position: relative;
+}
+body.dashboard[data-user-role^="Divisional"] .dw-search--plain::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  background-color: var(--yn-text-placeholder);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='7.5'/%3E%3Cpath d='m20 20-3.7-3.7' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+body.dashboard[data-user-role^="Divisional"] .dw-search--plain input {
+  padding: 0 12px 0 38px;
+  background-image: none;
+  font-size: 14px;
+}
+/* Attendance detail already has a borderless input. Put the border on
+   its wrapper, as on the other attendance search bars. */
+body.dashboard[data-user-role^="Divisional"] .dw-search.am-search-group {
+  --yn-search-detail-padding: 38px;
+  height: 40px;
+  padding-right: 12px;
+  border: 1px solid var(--yn-border);
+  border-radius: 10px;
+  background: var(--yn-bg-surface);
+}
+body.dashboard[data-user-role^="Divisional"] .dw-search.am-search-group:focus-within {
+  border-color: var(--yn-primary);
+}
+body.dashboard[data-user-role^="Divisional"] :is(.ar-history-filters, .inspection-history-tools) input[type="search"] {
+  padding-left: 38px;
+  min-height: 40px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239ca3af' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='7.5'/%3E%3Cpath d='m20 20-3.7-3.7' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-size: 16px;
+  background-position: 12px center;
+  background-repeat: no-repeat;
+}
+body.dashboard[data-user-role^="Divisional"] .dw-toolbar {
+  flex-wrap: wrap;
+}
+body.dashboard[data-user-role^="Divisional"] :is(.ea-card, .ann-card)[hidden] {
+  display: none;
+}
+body.dashboard[data-user-role^="Divisional"] #eaFilters,
+body.dashboard[data-user-role^="Divisional"] .ea-filter-toolbar {
+  margin-bottom: 16px;
+}
+body.dashboard[data-user-role^="Divisional"] #eaNoFilterMatch {
+  margin-bottom: 16px;
+}
+@media (max-width: 620px) {
+  body.dashboard[data-user-role^="Divisional"] :is(.cr-search-group, .me-search-group, .am-search-group, .ann-search-wrap, .dw-toolbar__search) {
+    width: 100%;
+    min-width: 0;
+  }
+}
+/* Dashboard list text was as small as 8–9px; match the other divisional
+   cards while allowing long names and metadata to wrap. */
+body.dashboard[data-user-role^="Divisional"] :is(.dtd-list__item, .dtd-reminder) strong,
+body.dashboard[data-user-role^="Divisional"] .dtd-health__body strong {
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+body.dashboard[data-user-role^="Divisional"] :is(.dtd-muted, .dtd-empty p, .dtd-health__body > div:first-child span),
+body.dashboard[data-user-role^="Divisional"] .dtd-list__item span:not(.dw-status),
+body.dashboard[data-user-role^="Divisional"] .dtd-reminder span:not(.dw-status):not(.dtd-reminder__icon) {
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: normal;
+}
+body.dashboard[data-user-role^="Divisional"] .dtd-health__label {
+  font-size: 10px;
+}
+body.dashboard[data-user-role^="Divisional"] .dtd-health__score span {
+  font-size: 10px;
+}
+body.dashboard[data-user-role^="Divisional"] .dtd-health__body > div:first-child {
+  flex-wrap: wrap;
+}
+body.dashboard[data-user-role^="Divisional"] .dr-report-back {
+  display: flex;
+  justify-content: flex-start;
+}
+body.dashboard[data-user-role^="Divisional"] .dr-summary-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+body.dashboard[data-user-role^="Divisional"] .dr-readable-table {
+  overflow-x: auto;
+}
+body.dashboard[data-user-role^="Divisional"] .dr-readable-table .dw-table {
+  table-layout: auto;
+  min-width: 760px;
+}
+body.dashboard[data-user-role^="Divisional"] .dr-readable-table .dw-table td {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+@media (max-width: 720px) {
+  body.dashboard[data-user-role^="Divisional"] .dr-results__heading {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+}
+@media print {
+  body.dashboard[data-user-role^="Divisional"] :is(.dr-report-back, .dr-summary-actions) {
+    display: none;
+  }
+}
+
+/* Page-level creation actions share the Generate Report / Log Attendance
+   appearance. Do not restyle confirmation, rejection or table-row actions. */
+body.dashboard[data-user-role^="Divisional"] .db-primary-action:not(.ft-btn-authorize) {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 10px 18px;
+  border: 1px solid var(--yn-primary);
+  border-radius: var(--yn-radius);
+  background: var(--yn-primary);
+  color: var(--yn-bg-surface);
+  font-family: var(--yn-font-family);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+body.dashboard[data-user-role^="Divisional"] .db-primary-action:not(.ft-btn-authorize):hover:not(:disabled) {
+  background: var(--yn-primary-hover);
+  border-color: var(--yn-primary-hover);
+}
+body.dashboard[data-user-role^="Divisional"] .db-primary-action:not(.ft-btn-authorize):focus-visible {
+  outline: 2px solid var(--yn-primary);
+  outline-offset: 2px;
+}
+body.dashboard[data-user-role^="Divisional"] .db-primary-action:not(.ft-btn-authorize):disabled {
+  background: var(--yn-primary);
+  border-color: var(--yn-primary);
+  opacity: .55;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+
+/* Some shared views have a native SVG and a divisional-only icon.
+   Show the fallback only when the native icon is absent. */
+body.dashboard[data-user-role^="Divisional"] .db-primary-action > .divisional-create-icon {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 16px;
+}
+body.dashboard[data-user-role^="Divisional"] .db-primary-action:has(> svg) > .divisional-create-icon {
+  display: none;
+}
+body.dashboard[data-user-role^="Divisional"] .db-primary-action:not(.ft-btn-authorize) > svg,
+body.dashboard[data-user-role^="Divisional"] .db-primary-action > .divisional-create-icon > svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  color: inherit;
+  stroke: currentColor;
+}

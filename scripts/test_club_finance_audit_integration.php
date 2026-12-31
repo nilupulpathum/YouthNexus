@@ -47,8 +47,42 @@ $exit=0;try{
  tca($originalReport['audit']->outcome==='WithFindings','financial correction not required for audit completion');
  rca(fn()=>$m->linkCorrection($tr,$d,$id3,$i3,$v3(),$extra,'No authorized void'),'link requires approved void');
  $vr=static function($entry)use($insert,$clubTr,$tr){return $insert("INSERT INTO VoidRequest (entry_id,requested_by,requested_to,scope_direction,reason,status) VALUES (?,?,?,'ClubToDivision','Synthetic audit correction','Pending')",[$entry,$clubTr,$tr]);};
- $voidModel=new DivisionalVoidApprovalModel();$rejected=$vr($income);$voidModel->decide($d,$rejected,$tr,'reject','Synthetic rejection');tca($g3()['followups'][$income]['status']==='Void request: Rejected','rejected request detected');
- $approved=$vr($income);tca($g3()['followups'][$income]['status']==='Void request: Pending','pending request detected');$voidModel->decide($d,$approved,$tr,'approve','Synthetic authorized correction');$voidModel->decide($d,$vr($extra),$tr,'approve','Synthetic authorized correction');
+ require_once __DIR__.'/../app/models/DivisionalDashboardModel.php';
+ $voidModel = new DivisionalVoidApprovalModel();
+ $dashboardModel = new DivisionalDashboardModel();
+ $blocked = $vr($income);
+ $balanceBeforeVoid = $run('SELECT current_balance FROM Ledger WHERE ledger_id=?', [$ledger])->fetchColumn();
+ $run('UPDATE VoidRequest SET requested_to=? WHERE void_request_id=?', [$co, $blocked]);
+ $pending = $voidModel->getPendingRequests($d);
+ tca(count($pending) === 1 && (int)$pending[0]->void_request_id === $blocked
+     && str_contains($pending[0]->review_issue ?? '', 'recorded recipient'), 'misassigned pending request has an explicit review block');
+ try {
+     $voidModel->decide($d, $blocked, $tr, 'approve', '');
+     throw new LogicException('Misassigned request must not be approved');
+ } catch (RuntimeException $e) {
+     tca(str_contains($e->getMessage(), 'recorded recipient'), 'misassignment is not reported as already decided');
+ }
+ tca($run('SELECT status FROM VoidRequest WHERE void_request_id=?', [$blocked])->fetchColumn() === 'Pending'
+     && $run('SELECT current_balance FROM Ledger WHERE ledger_id=?', [$ledger])->fetchColumn() === $balanceBeforeVoid,
+     'refused request preserves pending state and ledger balance');
+ // Repair only this synthetic fixture and reuse it for the ordinary rejection scenario.
+ $run('UPDATE VoidRequest SET requested_to=? WHERE void_request_id=?', [$tr, $blocked]);
+ rca(fn()=>$voidModel->decide($d,$blocked,$co,'approve','Wrong actor'),'Coordinator cannot approve club ledger void');
+ $rejected=$blocked;$voidModel->decide($d,$rejected,$tr,'reject','Synthetic rejection');tca($g3()['followups'][$income]['status']==='Void request: Rejected','rejected request detected');
+ $approved=$vr($income);tca($g3()['followups'][$income]['status']==='Void request: Pending','pending request detected');
+ $pendingBefore = $voidModel->getSummary($d)['pending'];
+ tca($pendingBefore === 1 && $dashboardModel->getSummary($d)['pending_voids'] === 1, 'pending approval shown on both workspace and dashboard');
+ $voidModel->decide($d,$approved,$tr,'approve','Synthetic authorized correction');
+ tca($voidModel->getSummary($d)['pending'] === 0 && $dashboardModel->getSummary($d)['pending_voids'] === 0
+     && count($dashboardModel->getPendingVoidRequests($d)) === 0 && count($voidModel->getPendingRequests($d)) === 0,
+     'approval removes request and updates both pending counts');
+ tca(count(array_filter($voidModel->getDecidedRequests($d), fn($r)=>(int)$r->void_request_id===$approved && $r->status==='Approved')) === 1,
+     'approved request appears exactly once in history');
+ $balanceAfterVoid=$run('SELECT current_balance FROM Ledger WHERE ledger_id=?', [$ledger])->fetchColumn();
+ tca((float)$balanceAfterVoid === (float)$balanceBeforeVoid - 30.0, 'approved income void adjusts club balance exactly once');
+ rca(fn()=>$voidModel->decide($d,$approved,$tr,'approve','Duplicate'),'duplicate void approval refused');
+ tca($run('SELECT current_balance FROM Ledger WHERE ledger_id=?', [$ledger])->fetchColumn() === $balanceAfterVoid, 'duplicate approval does not change balance');
+ $voidModel->decide($d,$vr($extra),$tr,'approve','Synthetic authorized correction');
  tca($g3()['followups'][$income]['status']==='Void approved — replacement not linked','approved void detected automatically');
  $replacement=$add('29.00','Income','Approved',$date,$url);$wrong=$add('28.00','Income','Approved',$date,$url);$noEvidence=$add('29.00','Income','Approved',$date);$run('UPDATE Ledger SET current_balance=current_balance+86 WHERE ledger_id=?',[$ledger]);
  rca(fn()=>$m->linkCorrection($co,$d,$id3,$i3,$v3(),$replacement,'Wrong role'),'Coordinator cannot link');

@@ -129,8 +129,8 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                               maxlength="2000"></textarea>
                 </label>
 
-                <button type="submit" class="dw-button dw-button--primary">
-                    <?= yn_icon('plus') ?>Create inspection
+                <button type="submit" class="dw-button dw-button--primary db-primary-action">
+                    <?= yn_icon('plus') ?> Create inspection
                 </button>
 
             </form>
@@ -161,7 +161,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
                     <input id="inspection-search" type="search" placeholder="Reference or club name" aria-controls="inspection-list">
                 </div>
                 <button class="dw-button dw-button--secondary" type="button" id="inspection-filter-toggle" aria-controls="inspection-filters" aria-expanded="false">Filters<span id="inspection-filter-count" hidden> (1)</span></button>
-                <button class="dw-button dw-button--secondary" type="button" id="inspection-reset" hidden>Clear search and filters</button>
+                <button class="dw-button dw-button--secondary" type="button" id="inspection-reset" hidden><?= str_starts_with((string)$role, 'Divisional') ? 'Reset filters' : 'Clear search and filters' ?></button>
             </div>
             <div class="dw-filter-panel inspection-list-filters" id="inspection-filters" hidden>
                 <h3 class="dw-filter-panel__heading">Filter inspections</h3>

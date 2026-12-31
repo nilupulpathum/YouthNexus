@@ -8,7 +8,8 @@
             document.querySelectorAll('.qi-page [role="tabpanel"]').forEach(panel => {
                 let matches = 0;
                 panel.querySelectorAll('[data-qi-search-row]').forEach(row => {
-                    const match = row.dataset.qiSearchRow.toLocaleLowerCase().includes(query);
+                    const text = (row.dataset.qiSearchRow + " " + row.textContent).toLocaleLowerCase();
+                    const match = query.split(/\s+/).every(term => text.includes(term));
                     row.dataset.filterMatch = String(match);
                     row.hidden = !match;
                     if (match) matches++;

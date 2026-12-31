@@ -140,7 +140,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
       </div>
     </div>
     <div class="dw-filter-actions">
-      <button class="dw-button dw-button--secondary" type="button" data-filter-reset>Reset all</button>
+      <button class="dw-button dw-button--secondary" type="button" data-filter-reset>Reset filters</button>
       <button class="dw-button dw-button--primary" type="button" data-filter-apply>Apply filters</button>
     </div>
   </section>
@@ -155,7 +155,7 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
         <span class="dw-count" data-entry-count><?= count($entries) ?> <?= count($entries) === 1 ? 'entry' : 'entries' ?></span>
       </header>
       <div class="dw-table-wrap">
-        <table class="dw-table dw-ledger-table">
+        <table class="dw-table yn-table dw-ledger-table">
           <thead>
             <tr>
               <th>Date</th>

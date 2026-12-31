@@ -98,6 +98,9 @@ class Divisionalvoidapproval extends Controller {
         } catch (Throwable $exception) {
             $allowed = [
                 'This void request is no longer pending.',
+                'Your officer assignment is no longer valid.',
+                'The recorded requester is not a treasurer assigned to this club. Ask an administrator to verify the original request.',
+                'The recorded recipient is not a treasurer assigned to this division. Ask an administrator to verify the original request.',
                 'The ledger entry is no longer eligible to be voided.',
                 'The club ledger is not active.',
             ];

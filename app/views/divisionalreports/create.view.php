@@ -8,31 +8,29 @@ $currentRoute = 'divisionalreports';
 $pageStyles = [ROOT . '/assets/css/divisional-workflows.css', ROOT . '/assets/css/divisional-reports.css'];
 $pageScripts = [ROOT . '/assets/js/divisional-report-create.js?v=1'];
 
-$preferredTypeName = '';
 $selectedType = null;
 $selectedCategory = '';
 foreach ($catalog as $category => $types) {
     foreach ($types as $type) {
-        if ($selectedType === null || $type->type_name === $preferredTypeName) {
+        if ($selectedType === null) {
             $selectedType = $type;
             $selectedCategory = $category;
         }
-        if ($type->type_name === $preferredTypeName) break 2;
     }
 }
-$isAggregate = false;
 require __DIR__ . '/../layouts/dashboard-start.view.php';
 ?>
 <section class="dw-page dr-create" aria-label="Create divisional report">
   <?php if ($flash): ?><div class="dw-alert dw-alert--<?= $flash['type'] === 'success' ? 'success' : 'error' ?>" role="status"><?= yn_icon($flash['type'] === 'success' ? 'check' : 'info') ?><span><?= $e($flash['message']) ?></span></div><?php endif; ?>
 
+  <div class="dr-report-back"><a class="dw-button dw-button--secondary db-view-button db-view-button--back" href="<?= ROOT ?>/divisionalreports">Back to Reports</a></div>
   <form class="dw-panel dr-create-card" action="<?= ROOT ?>/divisionalreports/generate" method="post" data-report-create-form>
     <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>">
 
     <header class="dr-create-card__header">
       <div>
-        <h2><?= $isAggregate ? 'Aggregate Club Reports' : 'Create New Report' ?></h2>
-        <p>Select the report, reporting period, and output format.</p>
+        <h2>Create New Report</h2>
+        <p>Select a report and period. Preview, PDF and CSV use the same saved report.</p>
       </div>
       <a class="dr-create-card__close" href="<?= ROOT ?>/divisionalreports" aria-label="Close report configuration"><?= yn_icon('close') ?></a>
     </header>
@@ -61,8 +59,8 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
 
         <div class="dw-field dr-create-grid__full">
           <label for="report-scope">Aggregation scope</label>
-          <input id="report-scope" type="text" value="Divisional summary (clubs in <?= $e($division->division_name) ?>)" readonly>
-          <small class="dr-field-note"><?= yn_icon('info') ?><span>The report is restricted to records belonging to <?= $e($division->division_name) ?>.</span></small>
+          <input id="report-scope" type="text" value="Divisional summary (all records in <?= $e($division->division_name) ?>)" readonly>
+          <small class="dr-field-note"><?= yn_icon('info') ?><span>Aggregates the selected report data within <?= $e($division->division_name) ?>. Other divisions are excluded.</span></small>
         </div>
 
         <div class="dw-field">
@@ -80,43 +78,12 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
         </div>
       </div>
 
-      <fieldset class="dr-format-fieldset">
-        <legend>Select output format</legend>
-        <div class="dr-format-grid">
-          <label class="dr-format-option">
-            <input type="radio" name="format" value="PDF">
-            <span class="dr-format-option__surface">
-              <span class="dr-format-option__top"><span class="dr-format-option__icon dr-format-option__icon--blue"><?= yn_icon('file') ?></span><span class="dr-format-option__marker" aria-hidden="true"></span></span>
-              <strong>Printable report (PDF)</strong>
-              <small>Formatted for review, download, and printing.</small>
-            </span>
-          </label>
-
-          <label class="dr-format-option">
-            <input type="radio" name="format" value="CSV">
-            <span class="dr-format-option__surface">
-              <span class="dr-format-option__top"><span class="dr-format-option__icon dr-format-option__icon--green"><?= yn_icon('clipboard') ?></span><span class="dr-format-option__marker" aria-hidden="true"></span></span>
-              <strong>Data spreadsheet (CSV)</strong>
-              <small>Structured report rows for spreadsheet use.</small>
-            </span>
-          </label>
-
-          <label class="dr-format-option">
-            <input type="radio" name="format" value="OnScreen" checked>
-            <span class="dr-format-option__surface">
-              <span class="dr-format-option__top"><span class="dr-format-option__icon dr-format-option__icon--purple"><?= yn_icon('reports') ?></span><span class="dr-format-option__marker" aria-hidden="true"></span></span>
-              <strong>On-screen report</strong>
-              <small>Open the report summary and detailed records.</small>
-            </span>
-          </label>
-        </div>
-      </fieldset>
+      <input type="hidden" name="format" value="OnScreen">
 
       <div class="dr-report-description"><?= yn_icon('info') ?><span data-create-description><?= $selectedType ? $e($selectedType->description) : 'Select a report type.' ?></span></div>
     </div>
 
     <footer class="dr-create-card__footer">
-      <a class="dw-button dw-button--secondary db-view-button db-view-button--back" href="<?= ROOT ?>/divisionalreports">Back to Reports</a>
       <button class="dw-button dw-button--primary db-confirm-action" type="submit" data-create-submit>Generate Report</button>
     </footer>
   </form>

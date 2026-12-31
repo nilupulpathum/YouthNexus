@@ -1,7 +1,7 @@
 <?php
 
 use PHPMailer\PHPMailer\PHPMailer;
-use PHPMailer\PHPMailer\Exception;
+require_once __DIR__ . "/../core/DivisionalRequestGuard.php";
 
 class ClubRegistrationApproval extends Controller {
 
@@ -12,6 +12,7 @@ class ClubRegistrationApproval extends Controller {
         if (($_SESSION['user_role'] ?? '') !== 'DivisionalCoordinator') {
             $this->redirect('home');
         }
+        DivisionalRequestGuard::enforce();
     }
 
     // ---------------------------------------------------------------
@@ -60,6 +61,8 @@ class ClubRegistrationApproval extends Controller {
                 : false;
 
             if (!$application) {
+                ob_end_clean();
+                header('Content-Type: application/json');
                 http_response_code(404);
                 echo json_encode(['error' => 'Application not found in your division.']);
                 exit();
@@ -75,11 +78,8 @@ class ClubRegistrationApproval extends Controller {
                     $applicationId,
                     fn() => $this->model('ExecutiveNomineeModel')->findByApplication($applicationId)
                 ),
-                'assets' => $this->loadReviewCollection(
-                    'assets',
-                    $applicationId,
-                    fn() => $this->model('ClubAssetModel')->findByApplication($applicationId)
-                ),
+                // A failed inventory query must not be misreported as an empty inventory.
+                'assets' => $this->model('DivisionalRegistrationReviewModel')->assetsForApplication($applicationId, $divisionId),
                 'photos' => $this->loadReviewCollection(
                     'photos',
                     $applicationId,
@@ -160,52 +160,63 @@ class ClubRegistrationApproval extends Controller {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !$id) {
             $this->redirect('clubregistrationapproval/index');
         }
-        if (!isset($_POST['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'])) {
+        if (!DivisionalRequestGuard::validCsrf($_POST['csrf_token'] ?? null, $_SESSION['csrf_token'] ?? null)) {
             $this->jsonError('Invalid request. Please refresh the page.');
         }
 
-        $applicationModel = $this->model('ClubApplicationModel');
-        $clubModel          = $this->model('ClubModel');
-        $nomineeModel         = $this->model('ExecutiveNomineeModel');
-        $auditModel             = $this->model('AuditLogModel');
+        $notifications = [];
+        try {
+            $clubCode = $this->withPendingApplication((int) $id, function ($application) use (&$notifications) {
+                $clubModel = $this->model('ClubModel');
+                $nomineeModel = $this->model('ExecutiveNomineeModel');
+                $applicationModel = $this->model('ClubApplicationModel');
 
-        $application = $applicationModel->findById((int)$id);
-        if (!$application || $application->status !== 'Pending') {
-            $this->jsonError('Application not found or already processed.');
+                $divisionName = $clubModel->getDivisionName($application->proposed_division_id);
+                $clubCode = $clubModel->generateClubCode($application->proposed_division_id, $divisionName);
+                $clubId = $clubModel->createFromApplication($application, $clubCode);
+
+                // Preserve the existing account-linking rules, but never skip a failed nominee.
+                $roleMap = ['President' => 'ClubPresident', 'Secretary' => 'ClubSecretary', 'Treasurer' => 'ClubTreasurer'];
+                $nominees = $nomineeModel->findByApplication($application->application_id);
+                $roles = array_map(static fn($nominee) => $nominee->role_type, $nominees);
+                sort($roles);
+                if ($roles !== ['President', 'Secretary', 'Treasurer']) {
+                    throw new DomainException('The application must have exactly one nominee for each executive role.');
+                }
+
+                $assignedUsers = [];
+                foreach ($nominees as $nominee) {
+                    $result = $nomineeModel->promoteToUser($nominee, $clubId, $application->proposed_division_id, $roleMap[$nominee->role_type]);
+                    $userId = (int) $result['user_id'];
+                    if (isset($assignedUsers[$userId])) {
+                        throw new DomainException('Each executive role must have a different account.');
+                    }
+                    $assignedUsers[$userId] = true;
+                    $nomineeModel->setIndexNumber($nominee->nominee_id, $nomineeModel->generateIndexNumber());
+                    $notifications[] = [$nominee, $result, $application->club_name];
+                }
+
+                if (!$applicationModel->markApproved($application->application_id, $_SESSION['user_id'])) {
+                    throw new DomainException('The application status changed before approval was saved.');
+                }
+                $this->model('AuditLogModel')->log($_SESSION['user_id'], 'APPROVE_CLUB', 'ClubApplication', $application->application_id, "Approved '{$application->club_name}', club_code={$clubCode}");
+                return $clubCode;
+            });
+        } catch (DomainException $exception) {
+            $this->jsonError($exception->getMessage());
+        } catch (Throwable $exception) {
+            error_log('[YouthNexus] Club approval rolled back: ' . get_class($exception));
+            $this->jsonError('Approval could not be saved. No partial registration was committed. Check the application details and try again.');
         }
 
-        // 1. Create the real Club row.
-        $divisionName = $clubModel->getDivisionName($application->proposed_division_id);
-        $clubCode     = $clubModel->generateClubCode($application->proposed_division_id, $divisionName);
-        $clubId       = $clubModel->createFromApplication($application, $clubCode);
-
-        // 2. Promote each nominee — new account, or link an existing one by NIC.
-        $roleMap = ['President' => 'ClubPresident', 'Secretary' => 'ClubSecretary', 'Treasurer' => 'ClubTreasurer'];
-        $nominees = $nomineeModel->findByApplication($application->application_id);
-
-        foreach ($nominees as $nominee) {
-            $role = $roleMap[$nominee->role_type] ?? 'ClubMember';
-
-            try {
-                $result = $nomineeModel->promoteToUser($nominee, $clubId, $application->proposed_division_id, $role);
-            } catch (PDOException $e) {
-                // e.g. duplicate email collision that NIC-check didn't catch — skip this nominee, keep going.
-                continue;
-            }
-
-            $indexNumber = $nomineeModel->generateIndexNumber();
-            $nomineeModel->setIndexNumber($nominee->nominee_id, $indexNumber);
-
+        // Email is an external side effect: send only after the database commit.
+        foreach ($notifications as [$nominee, $result, $clubName]) {
             if ($result['linked']) {
-                $this->sendRoleAssignedEmail($nominee->email, $nominee->name, $result['username'], $nominee->role_type, $application->club_name);
+                $this->sendRoleAssignedEmail($nominee->email, $nominee->name, $result['username'], $nominee->role_type, $clubName);
             } else {
-                $this->sendCredentialsEmail($nominee->email, $nominee->name, $result['username'], $result['password'], $nominee->role_type, $application->club_name);
+                $this->sendCredentialsEmail($nominee->email, $nominee->name, $result['username'], $result['password'], $nominee->role_type, $clubName);
             }
         }
-
-        // 3. Mark the application Approved and log it.
-        $applicationModel->markApproved($application->application_id, $_SESSION['user_id']);
-        $auditModel->log($_SESSION['user_id'], 'APPROVE_CLUB', 'ClubApplication', $application->application_id, "Approved '{$application->club_name}', club_code={$clubCode}");
 
         header('Content-Type: application/json');
         echo json_encode(['success' => true, 'club_code' => $clubCode]);
@@ -221,25 +232,29 @@ class ClubRegistrationApproval extends Controller {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !$id) {
             $this->redirect('clubregistrationapproval/index');
         }
-        if (!isset($_POST['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'])) {
+        if (!DivisionalRequestGuard::validCsrf($_POST['csrf_token'] ?? null, $_SESSION['csrf_token'] ?? null)) {
             $this->jsonError('Invalid request. Please refresh the page.');
         }
 
-        $remarks = trim($_POST['remarks'] ?? '');
-        if (empty($remarks)) {
-            $this->jsonError('Please provide a reason for rejecting this application.');
+        $remarks = is_string($_POST['remarks'] ?? null) ? trim($_POST['remarks']) : '';
+        if ($remarks === '' || (function_exists('mb_strlen') ? mb_strlen($remarks) : strlen($remarks)) > 500) {
+            $this->jsonError('Please provide a rejection reason of at most 500 characters.');
         }
 
-        $applicationModel = $this->model('ClubApplicationModel');
-        $auditModel         = $this->model('AuditLogModel');
-
-        $application = $applicationModel->findById((int)$id);
-        if (!$application || $application->status !== 'Pending') {
-            $this->jsonError('Application not found or already processed.');
+        try {
+            $application = $this->withPendingApplication((int) $id, function ($application) use ($remarks) {
+                if (!$this->model('ClubApplicationModel')->markRejected($application->application_id, $_SESSION['user_id'], $remarks)) {
+                    throw new DomainException('The application status changed before rejection was saved.');
+                }
+                $this->model('AuditLogModel')->log($_SESSION['user_id'], 'REJECT_CLUB', 'ClubApplication', $application->application_id, $remarks);
+                return $application;
+            });
+        } catch (DomainException $exception) {
+            $this->jsonError($exception->getMessage());
+        } catch (Throwable $exception) {
+            error_log('[YouthNexus] Club rejection rolled back: ' . get_class($exception));
+            $this->jsonError('Rejection could not be saved. Please try again.');
         }
-
-        $applicationModel->markRejected($application->application_id, $_SESSION['user_id'], $remarks);
-        $auditModel->log($_SESSION['user_id'], 'REJECT_CLUB', 'ClubApplication', $application->application_id, $remarks);
 
         $this->sendRejectionEmail($application->proposer_email, $application->proposer_name, $application->club_name, $remarks);
 
@@ -251,6 +266,27 @@ class ClubRegistrationApproval extends Controller {
     // ---------------------------------------------------------------
     // PRIVATE HELPERS
     // ---------------------------------------------------------------
+
+    /** All decision writes share the singleton PDO transaction and a scoped row lock. */
+    private function withPendingApplication(int $id, callable $decision) {
+        $pdo = Database::getInstance()->getConnection();
+        $pdo->beginTransaction();
+        try {
+            $reviewModel = $this->model('DivisionalRegistrationReviewModel');
+            $application = $reviewModel->lockPending($id, (int) ($_SESSION['division_id'] ?? 0));
+            if (!$application) {
+                throw new DomainException('Application not found in your division or already processed.');
+            }
+            $result = $decision($application);
+            $pdo->commit();
+            return $result;
+        } catch (Throwable $exception) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $exception;
+        }
+    }
 
     private function loadReviewCollection(string $collection, int $applicationId, callable $loader): array {
         try {
@@ -302,7 +338,9 @@ class ClubRegistrationApproval extends Controller {
                 </div></div>";
             $mail->AltBody = "Username: $username\nTemporary Password: $tempPassword";
             $mail->send();
-        } catch (Exception $e) { /* swallow — approval already succeeded, don't fail the whole flow */ }
+        } catch (Throwable $e) {
+            error_log('[YouthNexus] Registration credentials email failed: ' . get_class($e));
+        }
     }
 
     private function sendRoleAssignedEmail($email, $name, $username, $roleType, $clubName) {
@@ -317,7 +355,9 @@ class ClubRegistrationApproval extends Controller {
                 </div></div>";
             $mail->AltBody = "$clubName approved. Your existing account ($username) is now $roleType.";
             $mail->send();
-        } catch (Exception $e) { /* swallow */ }
+        } catch (Throwable $e) {
+            error_log('[YouthNexus] Registration notification email failed: ' . get_class($e));
+        }
     }
 
     private function sendRejectionEmail($email, $proposerName, $clubName, $remarks) {
@@ -335,6 +375,8 @@ class ClubRegistrationApproval extends Controller {
                 </div></div>";
             $mail->AltBody = "Your application for $clubName was not approved.\nReason: $remarks";
             $mail->send();
-        } catch (Exception $e) { /* swallow */ }
+        } catch (Throwable $e) {
+            error_log('[YouthNexus] Registration notification email failed: ' . get_class($e));
+        }
     }
 }

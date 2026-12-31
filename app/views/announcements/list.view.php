@@ -26,7 +26,7 @@ $pageStyles      = [
 if ($isDivisional) {
     $pageStyles[] = ROOT . '/assets/css/divisional-workflows.css';
 }
-$pageScripts     = [ROOT . '/assets/js/announcements.js?v=20260929'];
+$pageScripts     = [ROOT . '/assets/js/announcements.js?v=20261229-search'];
 
 require_once __DIR__ . '/../partials/icons.view.php';
 require __DIR__ . '/../layouts/dashboard-start.view.php';
@@ -401,12 +401,19 @@ $roleLabel = function ($role) {
     </div>
 
 
+    <?php if ($isDivisional): ?>
+        <div class="ann-filter-field">
+            <label for="annFilterSort">Sort by creation date</label>
+            <select id="annFilterSort"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select>
+        </div>
+    <?php endif; ?>
+
     <button
         type="button"
         class="ann-btn ann-btn-secondary"
         id="annClearFilterBtn"
     >
-        Clear Filter
+        <?= $isDivisional ? 'Reset filters' : 'Clear Filter' ?>
     </button>
 
 </div>
@@ -532,6 +539,7 @@ $roleLabel = function ($role) {
                     'UTF-8'
                 ) ?>"
                 data-zone="<?= (int)($a->organizer_zonal_id ?? 0) ?>"
+                <?php if ($isDivisional): ?>data-created="<?= htmlspecialchars((string)$a->created_at, ENT_QUOTES, 'UTF-8') ?>"<?php endif; ?>
             >
 
                 <div class="ann-card-top">

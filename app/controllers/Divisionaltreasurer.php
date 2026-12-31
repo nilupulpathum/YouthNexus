@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . "/../core/DivisionalRequestGuard.php";
 
 class Divisionaltreasurer extends Controller {
     private function requireTreasurer(): void {
@@ -16,6 +17,7 @@ class Divisionaltreasurer extends Controller {
 
     public function index(): void {
         $this->requireTreasurer();
+        DivisionalRequestGuard::enforce();
 
         $divisionId = (int) $_SESSION['division_id'];
         $model = $this->model('DivisionalDashboardModel');

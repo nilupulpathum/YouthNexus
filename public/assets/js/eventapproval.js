@@ -77,6 +77,7 @@
         modalBody.innerHTML = '<div style="text-align:center; padding:30px 0; color:#6b7280;"><p>Loading event information...</p></div>';
         decisionPanel.hidden = true;
         modal.classList.add('open');
+        modal.scrollTop = 0;
         
         fetch((window.ROOT || '') + '/eventapproval/review/' + eventId)
             .then(response => {
@@ -212,13 +213,41 @@
     const statApproved = document.getElementById('statApproved');
     const statRejected = document.getElementById('statRejected');
     const eaList       = document.getElementById('eaPendingList');
-    let pendingListHtml = null;
+    // Cache the original pending cards before filtering or asynchronous tab loads.
+    const pendingListHtml = eaList ? eaList.innerHTML : null;
+    const listSearch = document.getElementById('eaSearch');
+    const organizerFilter = document.getElementById('eaOrganizerFilter');
+    const noFilterMatch = document.getElementById('eaNoFilterMatch');
+
+    function applyListFilters() {
+        if (!eaList) return;
+        const terms = (listSearch?.value || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+        const organizer = organizerFilter?.value || '';
+        const cards = Array.from(eaList.querySelectorAll('.ea-card'));
+        let visible = 0;
+        cards.forEach(card => {
+            const text = card.textContent.toLowerCase();
+            card.hidden = !terms.every(term => text.includes(term)) ||
+                Boolean(organizer && card.dataset.organizer !== organizer);
+            if (!card.hidden) visible++;
+        });
+        if (noFilterMatch) noFilterMatch.hidden = cards.length === 0 || visible > 0;
+    }
+
+    listSearch?.addEventListener('input', applyListFilters);
+    document.getElementById('eaApplyFilters')?.addEventListener('click', applyListFilters);
+    document.getElementById('eaResetFilters')?.addEventListener('click', () => {
+        if (listSearch) listSearch.value = '';
+        if (organizerFilter) organizerFilter.value = '';
+        applyListFilters();
+    });
 
     function setActiveStat(targetCard) {
         [statPending, statApproved, statRejected].forEach(card => {
             if (card) card.classList.remove('is-active');
         });
         if (targetCard) targetCard.classList.add('is-active');
+        if (noFilterMatch) noFilterMatch.hidden = true;
     }
 
     function renderEventGrid(events, type) {
@@ -249,7 +278,7 @@
                 : '';
 
             return `
-                <div class="ea-card" data-event-id="${ev.event_id}">
+                <div class="ea-card" data-event-id="${ev.event_id}" data-organizer="${badgeTypeClass}">
                     <div class="ea-card-top">
                         <span class="ea-badge ${badgeTypeClass}">${badgeTypeLabel}</span>
                         <span class="ea-badge ${badgeClass}">${badgeLabel}</span>
@@ -284,6 +313,7 @@
             if (pendingListHtml !== null && eaList) {
                 eaList.innerHTML = pendingListHtml;
                 attachReviewButtons();
+                applyListFilters();
             }
         });
     }
@@ -291,9 +321,6 @@
     if (statApproved) {
         statApproved.addEventListener('click', function () {
             setActiveStat(statApproved);
-            if (pendingListHtml === null && eaList) {
-                pendingListHtml = eaList.innerHTML;
-            }
             if (eaList) eaList.innerHTML = '<div class="ea-empty-state"><p>Loading approved events...</p></div>';
             fetch((window.ROOT || '') + '/eventapproval/approved')
                 .then(r => r.json())
@@ -301,6 +328,7 @@
                     if (!statApproved.classList.contains('is-active')) return;
                     renderEventGrid(data.events || [], 'Approved');
                     attachReviewButtons();
+                    applyListFilters();
                 })
                 .catch(err => {
                     if (!statApproved.classList.contains('is-active')) return;
@@ -312,9 +340,6 @@
     if (statRejected) {
         statRejected.addEventListener('click', function () {
             setActiveStat(statRejected);
-            if (pendingListHtml === null && eaList) {
-                pendingListHtml = eaList.innerHTML;
-            }
             if (eaList) eaList.innerHTML = '<div class="ea-empty-state"><p>Loading rejected events...</p></div>';
             fetch((window.ROOT || '') + '/eventapproval/rejected')
                 .then(r => r.json())
@@ -322,6 +347,7 @@
                     if (!statRejected.classList.contains('is-active')) return;
                     renderEventGrid(data.events || [], 'Rejected');
                     attachReviewButtons();
+                    applyListFilters();
                 })
                 .catch(err => {
                     if (!statRejected.classList.contains('is-active')) return;
@@ -367,6 +393,7 @@
             confirmBtn.disabled = false;
             confirmBtn.style.opacity = '1';
             if (data.success) {
+                window.YouthNexusDivisionalRefresh?.notify();
                 closeReview();
                 location.reload();
             } else {

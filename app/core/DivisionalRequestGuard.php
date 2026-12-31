@@ -5,13 +5,15 @@ final class DivisionalRequestGuard {
         return is_string($token) && $token !== '' && is_string($expected)
             && $expected !== '' && hash_equals($expected, $token);
     }
+
     public static function active(PDO $pdo, int $user, int $division, string $role): bool {
         if ($user < 1 || $division < 1 || !in_array($role,
-            ['DivisionalTreasurer','DivisionalCoordinator','DivisionalSecretary'], true)) return false;
+            ['DivisionalTreasurer', 'DivisionalCoordinator', 'DivisionalSecretary'], true)) return false;
         $q = $pdo->prepare("SELECT user_id FROM User WHERE user_id=? AND division_id=? AND role=? AND status='Active'");
-        $q->execute([$user,$division,$role]);
-        return (bool)$q->fetchColumn();
+        $q->execute([$user, $division, $role]);
+        return (bool) $q->fetchColumn();
     }
+
     public static function enforce(): void {
         try {
             $ok = self::active(Database::getInstance()->getConnection(),
@@ -19,8 +21,12 @@ final class DivisionalRequestGuard {
                 (string)($_SESSION['user_role'] ?? ''));
         } catch (Throwable $e) {
             error_log('Divisional assignment validation failed: ' . get_class($e));
-            http_response_code(503); exit('Unable to verify your officer assignment.');
+            http_response_code(503);
+            exit('Unable to verify your officer assignment.');
         }
-        if (!$ok) { http_response_code(403); exit('Your officer assignment is no longer valid. Sign in again.'); }
+        if (!$ok) {
+            http_response_code(403);
+            exit('Your officer assignment is no longer valid. Sign in again.');
+        }
     }
 }

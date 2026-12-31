@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . "/../core/DivisionalRequestGuard.php";
 
 class EventApproval extends Controller {
 
@@ -9,6 +10,7 @@ class EventApproval extends Controller {
         if (($_SESSION['user_role'] ?? '') !== 'DivisionalCoordinator') {
             $this->redirect('home');
         }
+        DivisionalRequestGuard::enforce();
     }
 
     public function index() {
@@ -25,7 +27,10 @@ class EventApproval extends Controller {
 
         $eventModel = $this->model('EventModel');
         $divisionId = (int)($_SESSION['division_id'] ?? 0);
-        if ($divisionId < 1) { http_response_code(403); exit('Division assignment required.'); }
+        if ($divisionId < 1) {
+            http_response_code(403);
+            exit('Division assignment required.');
+        }
 
         $cancellationEvents = array_values(array_filter(
             $eventModel->findClubEventsByDivisionAndStatus($divisionId, 'CancellationPending'),
@@ -108,7 +113,7 @@ class EventApproval extends Controller {
             $this->redirect('eventapproval/index');
         }
         
-        if (!isset($_POST['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'])) {
+        if (!DivisionalRequestGuard::validCsrf($_POST['csrf_token'] ?? null, $_SESSION['csrf_token'] ?? null)) {
             $this->jsonError('Invalid request. Please refresh the page.');
         }
 
@@ -154,13 +159,13 @@ class EventApproval extends Controller {
             $this->redirect('eventapproval/index');
         }
         
-        if (!isset($_POST['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'])) {
+        if (!DivisionalRequestGuard::validCsrf($_POST['csrf_token'] ?? null, $_SESSION['csrf_token'] ?? null)) {
             $this->jsonError('Invalid request. Please refresh the page.');
         }
 
-        $remarks = trim($_POST['remarks'] ?? '');
-        if (empty($remarks)) {
-            $this->jsonError('Please provide remarks explaining the rejection.');
+        $remarks = is_string($_POST['remarks'] ?? null) ? trim($_POST['remarks']) : '';
+        if ($remarks === '' || (function_exists('mb_strlen') ? mb_strlen($remarks) : strlen($remarks)) > 500) {
+            $this->jsonError('Please provide rejection remarks of at most 500 characters.');
         }
 
         $eventModel = $this->model('EventModel');
@@ -201,12 +206,11 @@ class EventApproval extends Controller {
     public function cancellation($id = null) {
         $this->requireCoordinator();
         if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !$id
-            || !isset($_POST['csrf_token'])
-            || !hash_equals((string) ($_SESSION['csrf_token'] ?? ''), (string) $_POST['csrf_token'])) {
+            || !DivisionalRequestGuard::validCsrf($_POST['csrf_token'] ?? null, $_SESSION['csrf_token'] ?? null)) {
             $this->jsonError('Invalid request. Please refresh the page.');
         }
-        $decision = (string) ($_POST['decision'] ?? '');
-        $remarks = trim((string) ($_POST['remarks'] ?? ''));
+        $decision = is_string($_POST['decision'] ?? null) ? $_POST['decision'] : '';
+        $remarks = is_string($_POST['remarks'] ?? null) ? trim($_POST['remarks']) : '';
         if (!in_array($decision, ['approve', 'reject'], true) || strlen($remarks) < 5 || strlen($remarks) > 1000) {
             $this->jsonError('Select a decision and provide remarks between 5 and 1000 characters.');
         }

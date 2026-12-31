@@ -13,7 +13,7 @@ $userRole                = $userRole ?? ($_SESSION['user_role'] ?? 'UnassignedUs
 $isDivisional            = str_starts_with((string)$userRole, 'Divisional');
 $isZonal                 = str_starts_with((string)$userRole, 'Zonal');
 $pageStyles              = [
-    ROOT . '/assets/css/attendance.css?v=20260929',
+    ROOT . '/assets/css/attendance.css?v=20261229d',
     ROOT . '/assets/css/divisional-summary-standard.css?v=20260924',
 ];
 if ($isDivisional) {
@@ -238,8 +238,13 @@ require __DIR__ . '/../layouts/dashboard-start.view.php';
             </select>
         </div>
         <div class="am-filter-actions">
-            <button type="button" class="am-btn am-btn-primary" id="amApplyFilterBtn">Apply</button>
-            <button type="button" class="am-btn" id="amClearFilterBtn">Clear</button>
+            <?php if ($isDivisional): ?>
+                <button type="button" class="am-btn" id="amClearFilterBtn">Reset filters</button>
+                <button type="button" class="am-btn am-btn-primary" id="amApplyFilterBtn">Apply filters</button>
+            <?php else: ?>
+                <button type="button" class="am-btn am-btn-primary" id="amApplyFilterBtn">Apply</button>
+                <button type="button" class="am-btn" id="amClearFilterBtn">Clear</button>
+            <?php endif; ?>
         </div>
     </div>
     <?php endif; ?>
